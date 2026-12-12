@@ -1144,7 +1144,6 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
   background:var(--surface-0); position:sticky; top:0; z-index:5;
 }
 .viz-pane{ animation:vizIn var(--dur-3) var(--ease-out); }
-.lens-zone{ padding-top:var(--sp-2); }
 
 /* ---------- 视图切换 Tab ---------- */
 .view-tabs{
@@ -1355,37 +1354,69 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 .insight-patterns strong{ display:block; color:var(--text-1); margin-bottom:var(--sp-2); }
 
 /* ---------- 追问输入区 ---------- */
-.followup{ margin-top:var(--sp-4); }
+.followup{
+  margin-top:var(--sp-6); padding-top:var(--sp-4);
+  border-top:1px solid var(--border-1);
+}
 .followup__label{ font-size:var(--fs-sm); font-weight:700; color:var(--text-2); margin-bottom:var(--sp-2); }
 .followup__row{ display:flex; gap:var(--sp-2); align-items:flex-end; }
 .followup__input{
-  flex:1; min-height:44px; max-height:120px; resize:vertical;
-  padding:var(--sp-3); border:1px solid var(--border-2); border-radius:var(--r-md);
-  background:var(--surface-2); color:var(--text-1); font-size:var(--fs-md);
-  font-family:var(--font-sans); line-height:var(--lh-snug);
+  flex:1 1 auto; min-width:0; min-height:44px; max-height:120px; resize:none;
+  padding:10px var(--sp-3); border:1px solid var(--border-2); border-radius:var(--r-md);
+  background:var(--surface-2); color:var(--text-1); font-size:var(--fs-sm);
+  font-family:var(--font-sans); line-height:22px; box-sizing:border-box; overflow-y:auto;
 }
+.followup__input::placeholder{ color:var(--text-4); opacity:1; }
 .followup__input:focus{ outline:none; border-color:var(--border-gold-strong); }
-.followup__send{ flex:0 0 auto; min-height:44px; }
+.followup__send{ flex:0 0 auto; min-height:44px; padding:0 var(--sp-4); }
 .followup__thread{ display:flex; flex-direction:column; gap:var(--sp-3); margin-top:var(--sp-3); }
 .fu-msg{ padding:var(--sp-3) var(--sp-4); border-radius:var(--r-md); font-size:var(--fs-sm); line-height:var(--lh-snug); }
 .fu-msg--user{ background:var(--surface-3); color:var(--text-1); align-self:flex-end; max-width:92%; }
 .fu-msg--ai{ background:var(--surface-2); border:1px solid var(--border-1); color:var(--text-2); align-self:flex-start; max-width:100%; }
 
-/* ---------- 镜头选择器 ---------- */
-.lens-bar{ margin-bottom:var(--sp-4); }
-.lens-bar__title{ font-size:var(--fs-sm); font-weight:700; color:var(--text-2); margin-bottom:var(--sp-2); }
-.lens-grid{ display:grid; grid-template-columns:repeat(2,1fr); gap:var(--sp-2); }
-.lens-card{
-  text-align:left; padding:var(--sp-3); min-height:64px;
-  border:1px solid var(--border-1); border-radius:var(--r-md); background:var(--surface-1); cursor:pointer;
-  transition:all var(--dur-1) var(--ease-out);
+/* ---------- 镜头条：结果区顶部一行，滚动时吸顶 ---------- */
+.lens-bar{
+  position:sticky; top:calc(-1 * var(--sp-5)); z-index:6;
+  margin-bottom:var(--sp-4);
+  padding:var(--sp-2) 0 6px;
+  background:var(--surface-0);
+  transition:box-shadow 180ms ease;
 }
-.lens-card.is-active{ border-color:var(--border-gold-strong); background:var(--surface-3); box-shadow:var(--shadow-glow); }
-.lens-card:active{ transform:scale(.98); }
-.lens-card__top{ display:flex; align-items:center; gap:var(--sp-2); margin-bottom:4px; }
-.lens-card__icon{ font-size:var(--fs-lg); color:var(--gold-400); }
-.lens-card__name{ font-size:var(--fs-sm); font-weight:700; color:var(--text-1); }
-.lens-card__desc{ font-size:var(--fs-2xs); color:var(--text-4); line-height:var(--lh-snug); }
+/* 吸顶时：底部一条细线 + 渐隐，正文从下方柔和消失，而不是被硬切一刀 */
+.lens-bar::after{
+  content:''; position:absolute; left:0; right:0; top:100%; height:16px;
+  pointer-events:none; opacity:0; transition:opacity 180ms ease;
+  background:linear-gradient(var(--surface-0), rgba(0,0,0,0) 92%);
+}
+.lens-bar.is-stuck{ box-shadow:0 1px 0 var(--border-1); }
+.lens-bar.is-stuck::after{ opacity:1; }
+.lens-grid{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.lens-card{
+  display:flex; align-items:center; justify-content:center; gap:3px;
+  min-width:0; min-height:38px; height:38px; padding:0 4px;
+  border:1px solid var(--border-1); border-radius:var(--r-full);
+  background:var(--surface-1); color:var(--text-3);
+  font-size:var(--fs-xs); font-weight:600; white-space:nowrap; cursor:pointer;
+  transition:color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.lens-card__icon{ font-size:11px; line-height:1; color:var(--gold-500); opacity:.9; }
+.lens-card__name{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.lens-card.is-active{
+  color:var(--gold-100); background:rgba(230,188,107,.13); border-color:var(--gold-400);
+  box-shadow:0 0 0 1px rgba(230,188,107,.18) inset;
+}
+.lens-card.is-active .lens-card__icon{ color:var(--gold-300); opacity:1; }
+/* 素纸是浅底：浅金字会糊在浅金底上，改用深金 */
+[data-theme="paper"] .lens-card.is-active{ color:var(--gold-600); background:rgba(154,109,34,.1); }
+[data-theme="paper"] .lens-card.is-active .lens-card__icon{ color:var(--gold-500); }
+.lens-hint{
+  margin-top:5px; font-size:var(--fs-2xs); color:var(--text-4); line-height:1.5;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+/* 极窄屏：四格挤不下图标，只留名字，保证 4 字不折行 */
+@media (max-width:359px){
+  .lens-card__icon{ display:none; }
+}
 
 /* ---------- 空态 ---------- */
 .viz-empty{ padding:var(--sp-10) var(--sp-4); text-align:center; color:var(--text-4); font-size:var(--fs-sm); }
@@ -1393,7 +1424,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
 
 @media (min-width:560px){
   .scen-grid{ grid-template-columns:repeat(3,1fr); }
-  .lens-grid{ grid-template-columns:repeat(4,1fr); }
+  .lens-grid{ grid-template-columns:repeat(4,minmax(0,1fr)); }
   .metric-grid{ grid-template-columns:repeat(3,1fr); }
 }
 
@@ -2012,6 +2043,12 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
     </div>
 
     <div class="result-content scroll-y" id="resultContent">
+      <!-- AI 镜头条：一条四格，吸在结果区顶部，随时换视角 -->
+      <div class="lens-bar" id="lensBar" hidden>
+        <div class="lens-grid" id="lensGrid" role="tablist" aria-label="分析镜头"></div>
+        <div class="lens-hint" id="lensHint" aria-live="polite"></div>
+      </div>
+
       <div class="prob-panel stagger" id="probPanel" hidden></div>
       <div class="result-placeholder" id="placeholder">正在摆盘…</div>
 
@@ -2027,19 +2064,13 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
       <div class="viz-pane" id="pane-sens" data-pane="sens" hidden></div>
       <div class="viz-pane" id="pane-insight" data-pane="insight" hidden></div>
 
-      <!-- AI 镜头与追问（AI 模式显示） -->
-      <div class="lens-zone" id="lensZone" hidden>
-        <div class="lens-bar">
-          <div class="lens-bar__title">换一个镜头看同一个问题</div>
-          <div class="lens-grid" id="lensGrid"></div>
-        </div>
-        <div class="followup" id="followupZone">
-          <div class="followup__label">针对刚才的分析追问</div>
-          <div class="followup__thread" id="followupThread"></div>
-          <div class="followup__row">
-            <textarea class="followup__input" id="followupInput" rows="1" placeholder="比如：如果我暂时拿不到那个数字，该怎么办？"></textarea>
-            <button type="button" class="btn btn--primary followup__send" id="followupSend" data-action="followupSend">追问</button>
-          </div>
+      <!-- AI 追问（AI 模式显示，留在文末） -->
+      <div class="followup" id="followupZone" hidden>
+        <div class="followup__label">针对刚才的分析追问</div>
+        <div class="followup__thread" id="followupThread"></div>
+        <div class="followup__row">
+          <textarea class="followup__input" id="followupInput" rows="1" placeholder="比如：暂时拿不到这个数" enterkeyhint="send"></textarea>
+          <button type="button" class="btn btn--primary followup__send" id="followupSend" data-action="followupSend">追问</button>
         </div>
       </div>
     </div>
@@ -51073,7 +51104,8 @@ function Viz(){
   var transText = $('transText'), modeBadge = $('modeBadge');
   var modeHint = $('modeHint'), modeHint2 = $('modeHint2');
   var resultTabs = $('resultTabs'), viewTabs = $('viewTabs');
-  var lensZone = $('lensZone'), lensGrid = $('lensGrid');
+  var lensBar = $('lensBar'), lensGrid = $('lensGrid'), lensHint = $('lensHint');
+  var followupZone = $('followupZone');
   var followupInput = $('followupInput'), followupThread = $('followupThread');
   var paneReport = $('pane-report');
 
@@ -51196,9 +51228,19 @@ function Viz(){
   }
 
   /* ---------- 自动滚动与节流渲染 ---------- */
+  var stuckTick = 0;
   resultContent.addEventListener('scroll', function(){
     var dist = resultContent.scrollHeight - resultContent.scrollTop - resultContent.clientHeight;
     follow = dist < 72;
+    /* 镜头条吸顶时补一条分隔线，静态时不留多余横线 */
+    if (!lensBar.hidden && !stuckTick){
+      stuckTick = requestAnimationFrame(function(){
+        stuckTick = 0;
+        if (lensBar.hidden) return;
+        var on = resultContent.scrollTop > 2;
+        if (on !== lensBar.classList.contains('is-stuck')) lensBar.classList.toggle('is-stuck', on);
+      });
+    }
   }, { passive:true });
 
   function scheduleRender(){
@@ -51303,7 +51345,7 @@ function Viz(){
     follow = true;
     topProgress.classList.remove('u-hidden');
     resultTabs.hidden = true;
-    lensZone.hidden = true;
+    setAiZones(false);
     followupThread.innerHTML = '';
     paneReport.innerHTML = '';
     setActiveView('report');
@@ -51351,7 +51393,7 @@ function Viz(){
       stopBtn.hidden = true;
       topProgress.classList.add('u-hidden');
       setStatus('推演完成 · 本地内核', 'done');
-      lensZone.hidden = true;  // 镜头/追问仅 AI 模式
+      setAiZones(false);  // 镜头/追问仅 AI 模式
       afterResultReady();
       /* 本地内核是一次性输出，不是流式。滚到文末会让人从半句话开始读
          （「品、一次沟通、一次试单)」这种开头的观感极差）。
@@ -51400,7 +51442,7 @@ function Viz(){
           paneReport.innerHTML = md.render(fullText);
           chatHistory.push({ role:'assistant', content:fullText });
           copyBtn.hidden = false;
-          lensZone.hidden = false;
+          setAiZones(true);
           renderLensGrid();
           afterResultReady();
           if (follow) resultContent.scrollTop = resultContent.scrollHeight;
@@ -51419,7 +51461,7 @@ function Viz(){
             paneReport.innerHTML = md.render(fullText);
             chatHistory.push({ role:'assistant', content:fullText });
             copyBtn.hidden = false;
-            lensZone.hidden = false;
+            setAiZones(true);
             renderLensGrid();
             afterResultReady();
           }
@@ -51536,17 +51578,26 @@ function Viz(){
     }
   }
 
+  function setAiZones(show){
+    lensBar.hidden = !show;
+    followupZone.hidden = !show;
+    if (!show) lensBar.classList.remove('is-stuck');
+  }
+
   function renderLensGrid(){
     var list = lenses.list();
     var h = '';
     list.forEach(function(l){
-      h += '<button type="button" class="lens-card' + (l.id === lens ? ' is-active' : '') +
-           '" data-action="lens" data-lens="' + l.id + '">' +
-           '<div class="lens-card__top"><span class="lens-card__icon">' + l.icon + '</span>' +
-           '<span class="lens-card__name">' + l.label + '</span></div>' +
-           '<div class="lens-card__desc">' + l.desc + '</div></button>';
+      var on = l.id === lens;
+      h += '<button type="button" class="lens-card' + (on ? ' is-active' : '') +
+           '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '"' +
+           ' data-action="lens" data-lens="' + l.id + '">' +
+           '<span class="lens-card__icon" aria-hidden="true">' + l.icon + '</span>' +
+           '<span class="lens-card__name">' + l.label + '</span></button>';
     });
     lensGrid.innerHTML = h;
+    var cur = lenses.get(lens);
+    if (lensHint) lensHint.textContent = cur ? (cur.label + ' · ' + cur.desc) : '';
   }
 
   /* ---------- 视图切换与可视化渲染 ---------- */
@@ -51756,7 +51807,7 @@ function Viz(){
         paneReport.innerHTML = '';
         probPanel.hidden = true;
         resultTabs.hidden = true;
-        lensZone.hidden = true;
+        setAiZones(false);
         promptInput.value = '';
         topProgress.classList.add('u-hidden');
         stopBtn.hidden = true;
