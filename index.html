@@ -713,6 +713,12 @@ textarea{resize:vertical;}
 }
 .result-footer .btn{flex:1;}
 .result-footer .btn[hidden]{display:none !important;}
+/* 复制反馈：按下后按钮自己说话，不然点完毫无反应像坏了 */
+.result-footer .btn.is-copied{
+  color:var(--gold-400);
+  border-color:var(--gold-400);
+  background:rgba(230,188,107,.1);
+}
 
 /* 概率面板（结果页顶部） */
 .prob-panel{
@@ -51685,22 +51691,57 @@ function Viz(){
   }
 
   /* ---------- 复制 ---------- */
+  /* 以前只复制 fullText（AI 流式文本），本地内核模式下它是空的，
+     点了等于什么都没发生。现在按「AI 原文 → 渲染后正文」取，并给出反馈。 */
+  var copyTimer = 0;
+  function flashCopy(btn, msg){
+    if (!btn) return;
+    if (!btn.getAttribute('data-label')) btn.setAttribute('data-label', btn.textContent);
+    clearTimeout(copyTimer);
+    btn.textContent = msg;
+    btn.classList.add('is-copied');
+    copyTimer = setTimeout(function(){
+      btn.textContent = btn.getAttribute('data-label') || '复制';
+      btn.classList.remove('is-copied');
+    }, 1600);
+  }
+
   function copyResult(){
-    var text = fullText;
-    if (!text.trim()) return;
-    function fallback(){
+    /* 报告视图里复制渲染后的纯文本（所见即所得，不带 ## 和 | 这些符号）；
+       用户切到别的视图时，退回 AI 原文。 */
+    var text = (!paneReport.hidden ? paneReport.innerText : (fullText || paneReport.textContent)) || '';
+    text = text.replace(/\u00a0/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (!text){ flashCopy(copyBtn, '没有内容'); return; }
+
+    /* 先走同步的 execCommand：微信内置浏览器、iOS Safari 都认这条，
+       而且不依赖手势链，比异步 clipboard API 稳。 */
+    function legacy(){
+      var ok = false;
       var ta = document.createElement('textarea');
       ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;outline:none;opacity:0;font-size:16px;';
       document.body.appendChild(ta);
+      var sel = document.getSelection ? document.getSelection() : null;
+      var prev = (sel && sel.rangeCount) ? sel.getRangeAt(0) : null;
       ta.select();
-      try { document.execCommand('copy'); } catch (e) {}
+      try { ta.setSelectionRange(0, 999999); } catch (e) {}
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
       document.body.removeChild(ta);
+      if (sel && prev){ try { sel.removeAllRanges(); sel.addRange(prev); } catch (e) {} }
+      return ok;
     }
+
+    if (legacy()){ flashCopy(copyBtn, '已复制'); return; }
     if (navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).catch(fallback);
-    } else fallback();
+      navigator.clipboard.writeText(text).then(function(){
+        flashCopy(copyBtn, '已复制');
+      }, function(){
+        flashCopy(copyBtn, '复制失败');
+      });
+    } else {
+      flashCopy(copyBtn, '复制失败');
+    }
   }
 
   var promptInput = $('promptInput');
