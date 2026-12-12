@@ -6,6 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="耐良">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a1420'/%3E%3Ccircle cx='32' cy='32' r='13' fill='none' stroke='%23e6bc6b' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23e6bc6b'/%3E%3C/svg%3E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="%23060e18">
 <meta name="theme-color" content="#0a1420">
 <meta name="description" content="耐良 · 冷静下棋：本地决策推演内核，看清每一条路和它各自的概率。">
 <meta name="format-detection" content="telephone=no">
@@ -51906,74 +51909,16 @@ function Viz(){
     lastY = t.clientY;
   }, { passive: false });
 
-  /* 整页橡皮筋：body 已经 fixed，但 iOS 仍会透过滚动容器把整页拽动。
-     规则：触摸起点若落在任何「该方向真的能滚」的容器里，放行；
-     落在不能滚的方向上，吃掉这次移动。 */
-  function findScrollable(el){
-    var node = el;
-    while (node && node !== doc.body && node.nodeType === 1){
-      var ox = '', oy = '';
-      try { var cs = root.getComputedStyle(node); ox = cs.overflowX; oy = cs.overflowY; } catch (e){}
-      var canX = (ox === 'auto' || ox === 'scroll') && node.scrollWidth > node.clientWidth + 1;
-      var canY = (oy === 'auto' || oy === 'scroll') && node.scrollHeight > node.clientHeight + 1;
-      /* 只要有一个方向真能滚，就算命中。横向容器（表格、标签条）以前完全不在
-         白名单里，导致方向判定还没开始就被 preventDefault 吃掉——
-         这是手机上表格怎么都划不动的原因。 */
-      if (canX || canY) return { el: node, x: canX, y: canY };
-      node = node.parentNode;
-    }
-    return null;
-  }
-
-  function touchPoint(e){ return e.touches && e.touches[0]; }
-
-  doc.addEventListener('touchstart', function(e){
-    if (e.touches.length !== 1) return;
-    var s = findScrollable(e.target);
-    if (!s) return;
-    var el = s.el, t0 = touchPoint(e);
-    el.__nlSX = t0.clientX;
-    el.__nlSY = t0.clientY;
-    el.__nlAxis = null;
-  }, { passive: true });
-
+  /* 单指滚动完全交给浏览器，JS 不插手。
+     两个理由：
+     ① 在 touchmove 里读 scrollWidth/scrollHeight 会触发强制同步布局，
+        滚动本该在合成线程跑，被主线程每帧拉回来重排 → 真机卡顿、发粘；
+     ② 一旦 preventDefault，这次触摸产生的 click 会被取消，
+        按钮就变成「点了没反应」。
+     整页锁定交给 CSS：html/body overflow:hidden + body position:fixed
+     + overscroll-behavior:none，实测 iOS 上足够。 */
   doc.addEventListener('touchmove', function(e){
-    if (e.touches.length > 1){
-      if (e.cancelable) e.preventDefault();   /* 双指一律不缩放、不滚动 */
-      return;
-    }
-    var s = findScrollable(e.target);
-    if (!s){
-      if (e.cancelable) e.preventDefault();
-      return;
-    }
-    var el = s.el, t = touchPoint(e);
-    if (typeof el.__nlSY !== 'number'){ el.__nlSX = t.clientX; el.__nlSY = t.clientY; el.__nlAxis = null; }
-
-    var dx = t.clientX - el.__nlSX;
-    var dy = t.clientY - el.__nlSY;
-
-    /* 前 4px 不判方向：手指刚落下时的抖动会被误判成横向，然后整段纵向滚动都失效 */
-    if (!el.__nlAxis){
-      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
-      el.__nlAxis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-    }
-
-    if (el.__nlAxis === 'x'){
-      /* 横向：容器能横向滚就交给浏览器；不能滚（比如纵向列表里的卡片）就吃掉，
-         免得触发 iOS 的「前进/后退」手势把整页拖走 */
-      if (s.x) return;
-      if (e.cancelable) e.preventDefault();
-      return;
-    }
-
-    if (!s.y){ if (e.cancelable) e.preventDefault(); return; }
-
-    var atTop = el.scrollTop <= 0;
-    var atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
-    if ((atTop && dy > 0) || (atBottom && dy < 0)){
-      if (e.cancelable) e.preventDefault();
-    }
+    if (e.touches.length > 1 && e.cancelable) e.preventDefault();
   }, { passive: false });
 
   /* ---------- 3. 视图方向 ---------- */
@@ -52023,10 +51968,25 @@ function Viz(){
 
   /* ---------- 4. 输入聚焦 ---------- */
 
+  /* 向上找最近一个「纵向真的能滚」的容器。
+     之前这里调用的是 inScrollable，而那个函数在重构手势时被删掉了，
+     于是每次触摸都抛 ReferenceError，整条触摸事件链被截断——
+     表现就是「按钮点不动、页面像卡死」。 */
+  function scrollBoxOf(el){
+    var n = el;
+    while (n && n !== doc.body && n.nodeType === 1){
+      var oy = '';
+      try { oy = root.getComputedStyle(n).overflowY; } catch (e){}
+      if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 1) return n;
+      n = n.parentNode;
+    }
+    return null;
+  }
+
   function keepVisible(el){
     setTimeout(function(){
       if (!el || doc.activeElement !== el) return;
-      var box = inScrollable(el) || el.closest('.scroll-y');
+      var box = scrollBoxOf(el) || el.closest('.scroll-y');
       if (!box) return;
       var r = el.getBoundingClientRect();
       var vh = (vv ? vv.height : root.innerHeight) || 0;
