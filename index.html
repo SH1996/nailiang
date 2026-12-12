@@ -1829,37 +1829,44 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
   padding-bottom:6px;
 }
 
-/* 标签条：横向滚动不显滚动条，两端渐隐提示还有更多 */
+/* 标签条：8 个视图排成 4×2 网格，全部可见、全部可点，不需要横向滑动。
+   之前是单行横向滚动 + scroll-snap，两个问题叠在一起：
+   ① snap 强制回吸，手指划一下立刻弹回原位，等于划不动；
+   ② 右侧两个标签被滚出视口，看起来「有按钮但点不到」。
+   4 列在 320px 窄屏上每列仍有 70px，放得下「敏感性」。 */
 .view-tabs{
-  overflow-x:auto;
-  scrollbar-width:none;
-  -webkit-overflow-scrolling:touch;
-  overscroll-behavior-x:contain;
-  scroll-snap-type:x proximity;
-  padding-bottom:2px;
-  mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 14px),transparent 100%);
-  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 10px,#000 calc(100% - 14px),transparent 100%);
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:6px;
+  overflow:visible;
+  scroll-snap-type:none;
+  mask-image:none;
+  -webkit-mask-image:none;
+  padding-bottom:0;
 }
 .view-tabs::-webkit-scrollbar{display:none;}
 .view-tabs__item{
-  scroll-snap-align:center;
-  flex:0 0 auto;
+  min-height:44px;              /* 触控区不小于 44px */
+  justify-content:center;
+  padding:0 2px;
+  gap:3px;
+  font-size:12px;
+  letter-spacing:.01em;
+  scroll-snap-align:none;
   white-space:nowrap;
 }
-/* 当前标签下面一条金色短线，比整块高亮更轻 */
+.view-tabs__item .ico{font-size:11px;opacity:.9;}
+/* 选中态：金底 + 深色字。之前只把文字改成浅金，叠在金底上几乎看不见，
+   于是「哪个是当前页」只能靠猜。 */
 .view-tabs__item.is-active{
   position:relative;
-  color:var(--gold-100);
-}
-.view-tabs__item.is-active::after{
-  content:"";
-  position:absolute;
-  left:50%;bottom:-1px;
-  width:16px;height:2px;
-  margin-left:-8px;
-  border-radius:2px;
+  color:#1a1206;
+  font-weight:800;
+  border-color:var(--gold-400);
   background:var(--gold-400);
+  box-shadow:0 2px 10px -2px rgba(230,188,107,.45);
 }
+.view-tabs__item.is-active .ico{opacity:1;}
 
 /* 正文首行不要顶到标签条：留一口气 */
 .result-content{
@@ -51900,42 +51907,74 @@ function Viz(){
   }, { passive: false });
 
   /* 整页橡皮筋：body 已经 fixed，但 iOS 仍会透过滚动容器把整页拽动。
-     规则：触摸起点若不在可滚动区域内，直接禁止移动。 */
-  function inScrollable(el){
-    while (el && el !== doc.body){
-      if (el.classList && el.classList.contains('scroll-y')) return el;
-      if (el.classList && (el.classList.contains('audit-body'))) return el;
-      el = el.parentNode;
+     规则：触摸起点若落在任何「该方向真的能滚」的容器里，放行；
+     落在不能滚的方向上，吃掉这次移动。 */
+  function findScrollable(el){
+    var node = el;
+    while (node && node !== doc.body && node.nodeType === 1){
+      var ox = '', oy = '';
+      try { var cs = root.getComputedStyle(node); ox = cs.overflowX; oy = cs.overflowY; } catch (e){}
+      var canX = (ox === 'auto' || ox === 'scroll') && node.scrollWidth > node.clientWidth + 1;
+      var canY = (oy === 'auto' || oy === 'scroll') && node.scrollHeight > node.clientHeight + 1;
+      /* 只要有一个方向真能滚，就算命中。横向容器（表格、标签条）以前完全不在
+         白名单里，导致方向判定还没开始就被 preventDefault 吃掉——
+         这是手机上表格怎么都划不动的原因。 */
+      if (canX || canY) return { el: node, x: canX, y: canY };
+      node = node.parentNode;
     }
     return null;
   }
+
+  function touchPoint(e){ return e.touches && e.touches[0]; }
+
+  doc.addEventListener('touchstart', function(e){
+    if (e.touches.length !== 1) return;
+    var s = findScrollable(e.target);
+    if (!s) return;
+    var el = s.el, t0 = touchPoint(e);
+    el.__nlSX = t0.clientX;
+    el.__nlSY = t0.clientY;
+    el.__nlAxis = null;
+  }, { passive: true });
 
   doc.addEventListener('touchmove', function(e){
     if (e.touches.length > 1){
       if (e.cancelable) e.preventDefault();   /* 双指一律不缩放、不滚动 */
       return;
     }
-    var box = inScrollable(e.target);
-    if (!box){
+    var s = findScrollable(e.target);
+    if (!s){
       if (e.cancelable) e.preventDefault();
       return;
     }
-    /* 容器已经到顶/到底还继续拉，就吃掉这次移动，防止带动整页 */
-    var atTop = box.scrollTop <= 0;
-    var atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
-    var y = e.touches[0].clientY;
-    if (!box.__nlLastY) box.__nlLastY = y;
-    var dy = y - box.__nlLastY;
-    box.__nlLastY = y;
+    var el = s.el, t = touchPoint(e);
+    if (typeof el.__nlSY !== 'number'){ el.__nlSX = t.clientX; el.__nlSY = t.clientY; el.__nlAxis = null; }
+
+    var dx = t.clientX - el.__nlSX;
+    var dy = t.clientY - el.__nlSY;
+
+    /* 前 4px 不判方向：手指刚落下时的抖动会被误判成横向，然后整段纵向滚动都失效 */
+    if (!el.__nlAxis){
+      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+      el.__nlAxis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+
+    if (el.__nlAxis === 'x'){
+      /* 横向：容器能横向滚就交给浏览器；不能滚（比如纵向列表里的卡片）就吃掉，
+         免得触发 iOS 的「前进/后退」手势把整页拖走 */
+      if (s.x) return;
+      if (e.cancelable) e.preventDefault();
+      return;
+    }
+
+    if (!s.y){ if (e.cancelable) e.preventDefault(); return; }
+
+    var atTop = el.scrollTop <= 0;
+    var atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
     if ((atTop && dy > 0) || (atBottom && dy < 0)){
       if (e.cancelable) e.preventDefault();
     }
   }, { passive: false });
-
-  doc.addEventListener('touchstart', function(e){
-    var box = inScrollable(e.target);
-    if (box && e.touches.length === 1) box.__nlLastY = e.touches[0].clientY;
-  }, { passive: true });
 
   /* ---------- 3. 视图方向 ---------- */
 
