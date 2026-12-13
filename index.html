@@ -184,6 +184,9 @@
 
 /* ---- 主题变体：素纸（浅色，便于打印前预览） ---- */
 [data-theme="paper"]{
+  --ink-1000:#efe9dd;   /* 页面底：比卡片再深一档，浅色下才分得出层次 */
+  --ink-950:#f2eee4;
+  --ink-875:#faf7f0;
   --ink-900:#f5f2eb;
   --ink-850:#fbf9f4;
   --ink-800:#ffffff;
@@ -1927,6 +1930,321 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
 /* ---- 21. 状态点呼吸：只在推演中活跃 -------------------- */
 .status-dot{flex:0 0 auto;}
 
+/* ===== 10-sections.css ===== */
+/* ============================================================
+   耐良 · 单页结果布局（v3）
+   取消八个视图标签，报告与六个推理模块串成一页；
+   结论摘要置顶，镜头条固定在页头。
+   ============================================================ */
+
+/* ---------- 镜头条：固定区，一行四格 ---------- */
+.lens-bar{
+  flex:0 0 auto;
+  padding:var(--sp-2) var(--sp-5) 6px;
+  background:var(--surface-0);
+  border-bottom:1px solid var(--border-1);
+}
+.lens-grid{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.lens-card{
+  position:relative;
+  display:flex; align-items:center; justify-content:center; gap:3px;
+  min-width:0; min-height:38px; height:38px; padding:0 4px;
+  border:1px solid var(--border-1); border-radius:var(--r-full);
+  background:var(--surface-1); color:var(--text-3);
+  font-size:var(--fs-xs); font-weight:600; white-space:nowrap; cursor:pointer;
+  transition:color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.lens-card__icon{ font-size:11px; line-height:1; color:var(--gold-500); opacity:.9; }
+.lens-card__name{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.lens-card.is-active{
+  color:var(--gold-100); background:rgba(230,188,107,.13); border-color:var(--gold-400);
+  box-shadow:0 0 0 1px rgba(230,188,107,.18) inset;
+}
+.lens-card.is-active .lens-card__icon{ color:var(--gold-300); opacity:1; }
+[data-theme="paper"] .lens-card.is-active{ color:var(--gold-600); background:rgba(154,109,34,.1); }
+[data-theme="paper"] .lens-card.is-active .lens-card__icon{ color:var(--gold-500); }
+
+/* 生成状态点：正在流式 = 金点呼吸；失败 = 红点 */
+.lens-card__dot{
+  position:absolute; top:6px; right:7px; width:6px; height:6px; border-radius:50%;
+}
+.lens-card__dot--live{ background:var(--gold-300); animation:lensDot 1.1s ease-in-out infinite; }
+.lens-card__dot--err{ background:var(--danger-400, #e0625d); }
+@keyframes lensDot{ 0%,100%{opacity:.25; transform:scale(.8);} 50%{opacity:1; transform:scale(1);} }
+
+.lens-row{ display:flex; align-items:center; gap:8px; margin-top:5px; }
+.lens-hint{
+  flex:1 1 auto; min-width:0; font-size:var(--fs-2xs); color:var(--text-4); line-height:1.5;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.lens-prefetch{
+  flex:0 0 auto; font-size:10.5px; color:var(--gold-300);
+  background:transparent; border:1px solid var(--border-gold);
+  border-radius:var(--r-full); padding:3px 8px; cursor:pointer;
+}
+.lens-prefetch[hidden]{ display:none !important; }
+
+@media (max-width:560px){
+  .lens-bar{ padding-left:var(--sp-4); padding-right:var(--sp-4); }
+}
+
+/* 极窄屏：四格挤不下图标，只留名字，保证 4 字不折行 */
+@media (max-width:359px){
+  .lens-card__icon{ display:none; }
+}
+
+/* ---------- 结论摘要 ---------- */
+.verdict{
+  margin-top:var(--sp-2);
+  padding:var(--sp-5);
+  border:1px solid var(--border-gold);
+  border-radius:var(--r-lg);
+  background:
+    radial-gradient(130% 130% at 0% 0%, rgba(230,188,107,.14), rgba(230,188,107,0) 58%),
+    var(--surface-1);
+  box-shadow:var(--shadow-1);
+}
+.verdict__eyebrow{
+  font-size:var(--fs-2xs); letter-spacing:.16em; color:var(--gold-400);
+}
+.verdict__main{ display:flex; align-items:baseline; gap:10px; margin-top:10px; }
+.verdict__id{ font-size:30px; font-weight:800; line-height:1; color:var(--gold-200); }
+.verdict__prob{ font-size:30px; font-weight:800; line-height:1; color:var(--text-1); }
+.verdict__prob small{ font-size:14px; font-weight:600; color:var(--text-3); margin-left:2px; }
+.verdict__path{ font-size:var(--fs-sm); color:var(--text-2); line-height:1.55; margin-top:10px; }
+.verdict__bars{ display:flex; flex-direction:column; gap:7px; margin-top:var(--sp-4); }
+.verdict__bar{ display:grid; grid-template-columns:16px 1fr 38px; align-items:center; gap:8px; }
+.verdict__bar-id{ font-size:11px; font-weight:700; color:var(--text-3); }
+.verdict__track{ display:block; height:6px; border-radius:3px; overflow:hidden; background:rgba(255,255,255,.07); }
+[data-theme="paper"] .verdict__track{ background:rgba(0,0,0,.07); }
+.verdict__fill{ display:block; height:100%; border-radius:3px; background:var(--gold-600); }
+.verdict__fill.is-best{ background:linear-gradient(90deg,var(--gold-500),var(--gold-300)); }
+.verdict__bar-p{ font-size:11px; color:var(--text-4); text-align:right; font-variant-numeric:tabular-nums; }
+.verdict__tags{ display:flex; flex-wrap:wrap; gap:6px; margin-top:var(--sp-4); }
+.verdict__tag{
+  font-size:11px; color:var(--text-3); padding:4px 9px;
+  border:1px solid var(--border-1); border-radius:var(--r-full); background:var(--surface-2);
+}
+.verdict__tag strong{ color:var(--gold-300); font-weight:700; }
+
+/* ---------- 分节骨架：细线 + 金色栏目名，不与正文标题抢层级 ---------- */
+.rsec{
+  margin-top:var(--sp-10);
+  padding-top:var(--sp-5);
+  border-top:1px solid var(--border-1);
+}
+.rsec:first-of-type{ margin-top:var(--sp-6); padding-top:0; border-top:0; }
+.rsec__head{ margin-bottom:var(--sp-4); }
+.rsec__title{
+  display:flex; align-items:center; gap:8px;
+  font-size:var(--fs-sm); font-weight:700; color:var(--gold-300);
+  letter-spacing:.02em; line-height:1.4;
+}
+.rsec__title::before{
+  content:''; flex:0 0 auto; width:14px; height:2px; border-radius:1px; background:var(--gold-500);
+}
+.rsec__sub{
+  font-size:var(--fs-xs); color:var(--text-4); line-height:1.65;
+  margin-top:6px; padding-left:22px;
+}
+.rsec__sub:empty{ display:none; }
+
+/* ---------- 设置：开关行 ---------- */
+.switch{
+  display:flex; align-items:center; gap:var(--sp-4);
+  margin-top:var(--sp-2); padding:var(--sp-3) 0;
+  border-top:1px solid var(--border-1);
+}
+.switch__text{ flex:1 1 auto; min-width:0; }
+.switch__title{ display:block; font-size:var(--fs-sm); font-weight:600; color:var(--text-1); }
+.switch__desc{ display:block; font-size:var(--fs-2xs); color:var(--text-4); line-height:1.55; margin-top:3px; }
+.switch__input{ position:absolute; opacity:0; width:1px; height:1px; }
+.switch__track{
+  flex:0 0 auto; position:relative; width:46px; height:28px; border-radius:999px;
+  background:var(--surface-3); border:1px solid var(--border-2);
+  transition:background-color 180ms ease, border-color 180ms ease;
+}
+.switch__thumb{
+  position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%;
+  background:var(--text-3); transition:transform 180ms ease, background-color 180ms ease;
+}
+.switch__input:checked + .switch__track{ background:var(--gold-400); border-color:var(--gold-400); }
+.switch__input:checked + .switch__track .switch__thumb{ transform:translateX(18px); background:#1a1206; }
+.switch__input:focus-visible + .switch__track{ outline:2px solid var(--gold-400); outline-offset:2px; }
+
+/* ---------- 结论摘要：并列/领先的注脚 ---------- */
+.verdict__note{
+  margin-top:var(--sp-4); padding-top:var(--sp-3);
+  border-top:1px dashed var(--border-1);
+  font-size:var(--fs-xs); color:var(--text-3); line-height:1.65;
+}
+
+/* ---------- 推演：换路 + 结论前置 ---------- */
+.chain-pick{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-bottom:var(--sp-4); }
+.chain-pick__item{
+  display:flex; flex-direction:column; align-items:center; gap:1px;
+  padding:6px 4px; border-radius:10px;
+  border:1px solid var(--border-1); background:var(--surface-2);
+  font-size:10.5px; color:var(--text-4); cursor:pointer;
+}
+.chain-pick__item b{ font-size:13px; font-weight:800; color:var(--text-3); }
+.chain-pick__item.is-active{
+  border-color:var(--gold-400); background:rgba(230,188,107,.12); color:var(--gold-300);
+}
+.chain-pick__item.is-active b{ color:var(--gold-200); }
+
+.chain-lead{
+  font-size:var(--fs-sm); color:var(--text-2); line-height:1.7;
+  padding:12px 14px; margin-bottom:var(--sp-5);
+  border-left:3px solid var(--gold-400); border-radius:0 10px 10px 0;
+  background:linear-gradient(90deg,rgba(230,188,107,.09),rgba(230,188,107,0) 72%);
+}
+.chain-lead b{ color:var(--gold-200); }
+
+.tl__nature{ font-style:normal; font-size:10.5px; color:var(--text-4); margin-left:8px; font-weight:400; }
+
+.chain-note{
+  margin-top:var(--sp-4); padding:10px 12px; border-radius:10px;
+  font-size:var(--fs-xs); line-height:1.65; color:var(--text-2);
+  background:var(--surface-2); border:1px solid var(--border-1);
+}
+.chain-note b{ color:var(--text-1); }
+.chain-note--warn{
+  background:rgba(224,98,93,.1); border-color:rgba(224,98,93,.26); color:#f0b8a8;
+}
+.chain-note--warn b{ color:#f6d2c7; }
+.chain-foot{ margin-top:10px; font-size:var(--fs-2xs); color:var(--text-4); line-height:1.65; }
+
+/* ---------- 敏感性：影响力排序 ---------- */
+.sens-verdict{
+  display:flex; flex-direction:column; gap:5px;
+  padding:12px 14px; margin-bottom:var(--sp-4);
+  border-radius:10px; background:var(--surface-2); border:1px solid var(--border-1);
+}
+.sens-verdict b{ font-size:var(--fs-sm); color:var(--gold-200); }
+.sens-verdict span{ font-size:var(--fs-xs); color:var(--text-2); line-height:1.65; }
+.sens-verdict.is-urgent{ border-color:var(--border-gold-strong); background:rgba(230,188,107,.08); }
+
+.sens-list{ display:flex; flex-direction:column; gap:var(--sp-3); }
+.sens-item{ padding:12px 14px; border-radius:12px; border:1px solid var(--border-1); background:var(--surface-2); }
+.sens-item__top{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.sens-item__name{ font-size:var(--fs-sm); font-weight:700; color:var(--text-1); }
+.sens-item__flag{
+  flex:0 0 auto; font-size:10px; color:var(--gold-300);
+  padding:2px 7px; border:1px solid var(--border-gold); border-radius:999px;
+}
+.sens-item__flag--calm{ color:var(--text-4); border-color:var(--border-1); }
+.sens-item__impact{
+  height:4px; border-radius:2px; overflow:hidden; margin-top:9px;
+  background:rgba(255,255,255,.06);
+}
+[data-theme="paper"] .sens-item__impact{ background:rgba(0,0,0,.07); }
+.sens-item__impact span{ display:block; height:100%; border-radius:2px; background:linear-gradient(90deg,var(--gold-600),var(--gold-300)); }
+.sens-item__ends{
+  display:flex; justify-content:space-between; gap:10px;
+  font-size:11px; color:var(--text-4); margin-top:7px; line-height:1.5;
+}
+.sens-item__ends b{ color:var(--text-2); font-variant-numeric:tabular-nums; }
+.sens-item .sens-knob__range{ margin-top:10px; }
+.sens-quiet{
+  margin-top:var(--sp-3); font-size:var(--fs-2xs); color:var(--text-4);
+  line-height:1.65; padding:8px 10px; border-radius:8px;
+  background:var(--surface-2); border:1px dashed var(--border-1);
+}
+.sens-reset{ margin-top:var(--sp-4); }
+
+/* ---------- 内核：四步讲清怎么算的 ---------- */
+.ker{ list-style:none; display:flex; flex-direction:column; gap:var(--sp-4); margin:0; padding:0; }
+.ker__item{ display:flex; gap:12px; }
+.ker__no{
+  flex:0 0 26px; width:26px; height:26px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-size:12px; font-weight:800; color:#1a1206; background:var(--gold-400);
+}
+.ker__body{ flex:1 1 auto; min-width:0; }
+.ker__title{ font-size:var(--fs-sm); font-weight:700; color:var(--text-1); margin-bottom:5px; }
+.ker__body p{ font-size:var(--fs-sm); color:var(--text-2); line-height:1.72; margin:0 0 8px; }
+.ker__body b{ color:var(--gold-200); }
+.ker__tags{ display:flex; flex-wrap:wrap; gap:6px; }
+.ker__tags span{ font-size:10.5px; color:var(--text-4); padding:3px 8px; border-radius:999px; border:1px solid var(--border-1); }
+.ker__list{ list-style:none; display:flex; flex-direction:column; gap:6px; margin:0 0 8px; padding:0; }
+.ker__list li{ position:relative; padding-left:11px; font-size:var(--fs-xs); color:var(--text-3); line-height:1.65; }
+.ker__list li::before{ content:'·'; position:absolute; left:0; color:var(--gold-400); }
+.ker__list b{ color:var(--text-1); margin-right:5px; }
+.ker__flow{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:10.5px; color:var(--text-3); }
+.ker__flow span{ padding:4px 8px; border-radius:8px; background:var(--surface-2); border:1px solid var(--border-1); }
+.ker__flow i{ color:var(--gold-600); font-style:normal; }
+.ker__caveat{ font-size:var(--fs-2xs); color:var(--text-4); margin-bottom:0 !important; }
+.ker-more{ margin-top:var(--sp-4); border-top:1px solid var(--border-1); padding-top:10px; }
+.ker-more summary{ font-size:var(--fs-xs); color:var(--text-4); cursor:pointer; padding:4px 0; }
+.ker-more .metric-grid{ margin-top:10px; }
+
+/* ---------- 报告骨架（AI 视角刚切过去时） ---------- */
+.skel{ display:flex; flex-direction:column; gap:10px; padding:var(--sp-2) 0; }
+.skel span{
+  height:12px; border-radius:6px;
+  background:linear-gradient(90deg,var(--surface-2) 0%,var(--surface-3) 45%,var(--surface-2) 90%);
+  background-size:220% 100%;
+  animation:skel 1.25s linear infinite;
+}
+.skel span:nth-child(1){ width:88%; }
+.skel span:nth-child(2){ width:96%; }
+.skel span:nth-child(3){ width:72%; }
+.skel span:nth-child(4){ width:90%; }
+@keyframes skel{ from{ background-position:110% 0; } to{ background-position:-110% 0; } }
+
+/* ---------- 单个视角生成失败 ---------- */
+.report-err{
+  padding:var(--sp-4); border-radius:12px;
+  border:1px solid rgba(224,98,93,.3); background:rgba(224,98,93,.08);
+  color:#f0b8a8; font-size:var(--fs-sm); line-height:1.7;
+}
+.report-err span{ color:var(--text-3); font-size:var(--fs-xs); }
+
+/* ---------- 素纸主题：浅底上的浅金一律换成深金 ---------- */
+[data-theme="paper"] .verdict__id,
+[data-theme="paper"] .verdict__tag strong,
+[data-theme="paper"] .rsec__title,
+[data-theme="paper"] .chain-lead b,
+[data-theme="paper"] .sens-verdict b,
+[data-theme="paper"] .ker__body b,
+[data-theme="paper"] .lens-prefetch{ color:var(--gold-600); }
+[data-theme="paper"] .chain-pick__item.is-active{ color:var(--gold-600); }
+[data-theme="paper"] .chain-pick__item.is-active b{ color:var(--gold-600); }
+[data-theme="paper"] .sens-item__flag{ color:var(--gold-600); }
+[data-theme="paper"] .ker__no{ background:var(--gold-500); color:#fff; }
+[data-theme="paper"] .sens-live__best strong{ color:var(--gold-600); }
+
+/* ---------- 素纸主题：页头页脚跟着变浅，别留一条深色bar ---------- */
+[data-theme="paper"] .result-header{
+  background:linear-gradient(180deg, rgba(245,242,235,.97), rgba(245,242,235,.86) 76%, rgba(245,242,235,0));
+}
+[data-theme="paper"] .result-footer{
+  background:linear-gradient(0deg, rgba(239,233,221,.98), rgba(239,233,221,.86) 70%, rgba(239,233,221,0));
+}
+[data-theme="paper"] .lens-bar{ background:var(--ink-900); }
+
+/* 素纸主题：深蓝光晕换成一档淡金，否则浅底上发脏 */
+[data-theme="paper"] .app{
+  background:
+    radial-gradient(120% 70% at 50% -12%, rgba(154,109,34,.07) 0%, transparent 58%),
+    radial-gradient(90% 60% at 8% 108%, rgba(154,109,34,.05) 0%, transparent 62%),
+    linear-gradient(178deg, var(--ink-875) 0%, var(--ink-950) 54%, var(--ink-1000) 100%);
+}
+
+/* 素纸主题：正文里的金色高亮与标题也要压深，否则浅底上看不见 */
+[data-theme="paper"] .md h1,
+[data-theme="paper"] .md h2,
+[data-theme="paper"] .md h3{ color:var(--gold-600); }
+[data-theme="paper"] .md strong,
+[data-theme="paper"] .md th{ color:var(--gold-600); }
+[data-theme="paper"] .md code{ color:var(--gold-600); background:rgba(154,109,34,.08); }
+[data-theme="paper"] .segmented__item[aria-selected="true"]{
+  color:var(--gold-600); background:rgba(154,109,34,.16); box-shadow:none;
+}
+[data-theme="paper"] .view-tabs__item.is-active{ color:#fff; }
+[data-theme="paper"] .lens-card.is-active{ color:var(--gold-600); }
+
 </style>
 </head>
 <body>
@@ -2037,39 +2355,92 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
       </div>
     </div>
 
-    <div class="result-tabs" id="resultTabs" hidden>
-      <!-- AI 镜头条：四个视角，一行放在视图标签之上 -->
-      <div class="lens-bar" id="lensBar" hidden>
-        <div class="lens-grid" id="lensGrid" role="tablist" aria-label="分析镜头"></div>
+    <!-- AI 镜头条：四个视角，一行固定在上方 -->
+    <div class="lens-bar" id="lensBar" hidden>
+      <div class="lens-grid" id="lensGrid" role="tablist" aria-label="分析视角"></div>
+      <div class="lens-row">
         <div class="lens-hint" id="lensHint" aria-live="polite"></div>
-      </div>
-      <div class="view-tabs" id="viewTabs" role="tablist" aria-label="结果视图">
-        <button type="button" class="view-tabs__item is-active" data-action="view" data-view="report" role="tab" aria-selected="true"><span class="ico">▤</span>报告</button>
-        <button type="button" class="view-tabs__item" data-action="view" data-view="prob" role="tab" aria-selected="false"><span class="ico">▥</span>概率</button>
-        <button type="button" class="view-tabs__item" data-action="view" data-view="radar" role="tab" aria-selected="false"><span class="ico">◇</span>风险</button>
-        <button type="button" class="view-tabs__item" data-action="view" data-view="chain" role="tab" aria-selected="false"><span class="ico">⇢</span>推演</button>
-        <button type="button" class="view-tabs__item" data-action="view" data-view="scenario" role="tab" aria-selected="false"><span class="ico">◈</span>情景</button>
-        <button type="button" class="view-tabs__item" data-action="view" data-view="signals" role="tab" aria-selected="false"><span class="ico">✓</span>清单</button>
-        <button type="button" class="view-tabs__item" data-action="view" data-view="sens" role="tab" aria-selected="false"><span class="ico">⌁</span>敏感性</button>
-        <button type="button" class="view-tabs__item" data-action="view" data-view="insight" role="tab" aria-selected="false"><span class="ico">⚙</span>内核</button>
+        <button type="button" class="lens-prefetch" id="lensPrefetch" data-action="prefetchAll">全部生成</button>
       </div>
     </div>
 
     <div class="result-content scroll-y" id="resultContent">
-      <div class="prob-panel stagger" id="probPanel" hidden></div>
       <div class="result-placeholder" id="placeholder">正在摆盘…</div>
 
-      <!-- 报告视图 -->
-      <div class="md viz-pane" id="pane-report" data-pane="report"></div>
+      <!-- 00 结论摘要 -->
+      <div id="verdictCard" hidden></div>
 
-      <!-- 可视化视图（由内核真实数据驱动） -->
-      <div class="viz-pane" id="pane-prob" data-pane="prob" hidden></div>
-      <div class="viz-pane" id="pane-radar" data-pane="radar" hidden></div>
-      <div class="viz-pane" id="pane-chain" data-pane="chain" hidden></div>
-      <div class="viz-pane" id="pane-scenario" data-pane="scenario" hidden></div>
-      <div class="viz-pane" id="pane-signals" data-pane="signals" hidden></div>
-      <div class="viz-pane" id="pane-sens" data-pane="sens" hidden></div>
-      <div class="viz-pane" id="pane-insight" data-pane="insight" hidden></div>
+      <!-- 01 报告 -->
+      <section class="rsec" id="secReport">
+        <div class="rsec__head">
+          <h2 class="rsec__title" id="reportTitle">完整推演</h2>
+          <p class="rsec__sub" id="reportSub">四条路都摊开，重点看最可能的那条怎么走。</p>
+        </div>
+        <div class="md" id="pane-report"></div>
+      </section>
+
+      <!-- 02 概率 -->
+      <section class="rsec" id="secProb">
+        <div class="rsec__head">
+          <h2 class="rsec__title">四条路，各自多少概率</h2>
+          <p class="rsec__sub">灰条是这类事的一般经验，金条是结合你描述后的估计——差值就是你的信息带来的修正。</p>
+        </div>
+        <div id="pane-prob"></div>
+      </section>
+
+      <!-- 03 情景 -->
+      <section class="rsec" id="secScenario">
+        <div class="rsec__head">
+          <h2 class="rsec__title">如果走最可能的那条，会落进哪种局面</h2>
+          <p class="rsec__sub">乐观、中性、悲观三份剧本，外加判断自己走到哪一步的信号。</p>
+        </div>
+        <div id="pane-scenario"></div>
+      </section>
+
+      <!-- 04 推演 -->
+      <section class="rsec" id="secChain">
+        <div class="rsec__head">
+          <h2 class="rsec__title">先落哪一子，之后局面怎么变</h2>
+          <p class="rsec__sub">四步往后推：你出手 → 环境回应 → 局面显形 → 那时再决定。换一条路，推演也跟着换。</p>
+        </div>
+        <div id="pane-chain"></div>
+      </section>
+
+      <!-- 05 风险 -->
+      <section class="rsec" id="secRadar">
+        <div class="rsec__head">
+          <h2 class="rsec__title">代价主要压在哪一维</h2>
+          <p class="rsec__sub">钱、情绪、时间、机会、可逆性、关系——六项里越靠外的越吃紧。</p>
+        </div>
+        <div id="pane-radar"></div>
+      </section>
+
+      <!-- 06 清单 -->
+      <section class="rsec" id="secSignals">
+        <div class="rsec__head">
+          <h2 class="rsec__title">今天做什么，接下来盯什么</h2>
+          <p class="rsec__sub">能立刻做的三件事，加几条能否决判断的信号。勾选会记在这台设备上。</p>
+        </div>
+        <div id="pane-signals"></div>
+      </section>
+
+      <!-- 07 敏感性 -->
+      <section class="rsec" id="secSens">
+        <div class="rsec__head">
+          <h2 class="rsec__title">哪个假设一变，结论就变</h2>
+          <p class="rsec__sub">一次只动一个假设，其余的保持现状。拖滑块，概率会当场重算。</p>
+        </div>
+        <div id="pane-sens"></div>
+      </section>
+
+      <!-- 08 内核 -->
+      <section class="rsec" id="secInsight">
+        <div class="rsec__head">
+          <h2 class="rsec__title">这个结论是怎么算出来的</h2>
+          <p class="rsec__sub">四步摊开：读懂了什么、参照了什么、怎么算的、有多确定。</p>
+        </div>
+        <div id="pane-insight"></div>
+      </section>
 
       <!-- AI 追问（AI 模式显示，留在文末） -->
       <div class="followup" id="followupZone" hidden>
@@ -2123,6 +2494,15 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
       <button type="button" class="theme-dot" data-action="theme" data-theme-value="paper" aria-checked="false" role="radio" aria-label="素纸" title="素纸"></button>
     </div>
   </div>
+
+  <label class="switch" for="cfgPrefetch">
+    <span class="switch__text">
+      <span class="switch__title">后台补齐其余视角</span>
+      <span class="switch__desc">生成完一个视角后，自动把另外三个也生成好，切换时秒开。会多花约三倍 token。</span>
+    </span>
+    <input type="checkbox" id="cfgPrefetch" class="switch__input" checked>
+    <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+  </label>
 
   <p class="privacy-tip">Key 只存在本地浏览器，不会上传到别处。清除浏览器数据会一并删除。</p>
 
@@ -50028,6 +50408,9 @@ function SensitivityEngine(){
     { id:'aversion', label:'风险规避',   lowLabel:'愿意承担',   highLabel:'厌恶风险',   field:'emoWeight',  delta:1.3 }
   ];
 
+  // 对外暴露：把旋钮档位翻译成因子覆盖表（UI 拖动时也要用同一套映射）
+  this.overridesFrom = overridesFrom;
+
   this.knobs = function(){ return KNOBS.map(function(k){
     return { id:k.id, label:k.label, lowLabel:k.lowLabel, highLabel:k.highLabel };
   }); };
@@ -50263,6 +50646,14 @@ function NLCore(){
       paths: rebuilt,
       certainty: pp.certainty
     };
+  };
+
+  /* 拖敏感性滑块时的重算入口：UI 传的是旋钮档位（info/buffer/…），
+     这里先翻译成因子覆盖（infoWeight/buffer/…），再走真实重算。
+     之前 UI 直接把旋钮 id 当因子名传进来，全被过滤掉，所以拖了没反应。 */
+  this.recomputeKnobs = function(levels){
+    if (!sensitivityEngine || typeof sensitivityEngine.overridesFrom !== 'function') return null;
+    return self.recompute(sensitivityEngine.overridesFrom(levels || {}));
   };
 
   /* 元核心：13 引擎全景分析 + 跨引擎投票（延迟初始化） */
@@ -50787,6 +51178,56 @@ function Viz(){
       .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   }
   function num(v){ return Math.round(v * 10) / 10; }
+  function shorten(s, n){
+    s = String(s || '');
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  /* ---------- 0. 结论摘要 ----------
+     一屏之内回答：最可能是哪条、多少概率、代价多大、这个结论有多稳 */
+  this.verdict = function(result){
+    var p = result.prob, paths = result.paths;
+    var best = paths[p.bestIdx] || paths[0];
+    if (!best) return '';
+    var ranked = paths.map(function(x, i){ return { i:i, id:x.id, p:x.p, t:x.t }; })
+      .sort(function(a, b){ return b.p - a.p; });
+    var second = ranked[1];
+    var gap = second ? Math.round((best.p - second.p) * 10) / 10 : 0;
+    var risk = result.risks && result.risks[p.bestIdx];
+    var certainty = Math.round((p.certainty || 0) * 100);
+    var tie = gap <= 5;
+
+    var h = '<div class="verdict">';
+    h += '<div class="verdict__eyebrow">这次推演的结论</div>';
+    h += '<div class="verdict__main"><span class="verdict__id">' + esc(best.id) + '</span>' +
+         '<span class="verdict__prob">' + best.p + '<small>%</small></span></div>';
+    h += '<div class="verdict__path">' + esc(shorten(best.t, 34)) + '</div>';
+
+    h += '<div class="verdict__bars">';
+    ranked.forEach(function(r){
+      h += '<div class="verdict__bar">' +
+           '<span class="verdict__bar-id">' + esc(r.id) + '</span>' +
+           '<span class="verdict__track"><span class="verdict__fill' + (r.i === p.bestIdx ? ' is-best' : '') +
+           '" style="width:' + Math.max(2, r.p) + '%"></span></span>' +
+           '<span class="verdict__bar-p">' + r.p + '%</span></div>';
+    });
+    h += '</div>';
+
+    h += '<div class="verdict__tags">';
+    h += '<span class="verdict__tag">代价 <strong>' + esc(risk ? risk.level : '—') + '</strong></span>';
+    h += '<span class="verdict__tag">第二名 <strong>' + esc(second ? second.id + ' ' + second.p + '%' : '—') + '</strong></span>';
+    h += '<span class="verdict__tag">确定性 <strong>' + certainty + '%</strong></span>';
+    h += '</div>';
+
+    if (tie){
+      h += '<div class="verdict__note">前两名只差 ' + gap + ' 个百分点，实际可以当作并列。先补上缺的那个数字，再决定。' +
+           '</div>';
+    } else if (gap >= 15){
+      h += '<div class="verdict__note">第一条领先第二名 ' + gap + ' 个百分点，排序比较清楚。</div>';
+    }
+    h += '</div>';
+    return h;
+  };
 
   /* ---------- 1. 先验 vs 后验概率对比条 ----------
      展示贝叶斯调整：灰条是先验，金条是后验，直观看到「证据如何改变判断」 */
@@ -50902,33 +51343,56 @@ function Viz(){
     return h;
   };
 
-  /* ---------- 3. 多步推演时间线 ----------
-     把「你→环境→局面→后续」四步画成可读的时间轴 */
+  /* ---------- 3. 往后推几步（可换路） ----------
+     先给结论，再摊开四步；标出最便宜的回退点 */
   this.chainTimeline = function(result, focusIdx){
-    var chains = result.chains;
+    var chains = result.chains, paths = result.paths;
     if (!chains || !chains.length) return '';
-    focusIdx = focusIdx || 0;
+    focusIdx = Math.max(0, Math.min(chains.length - 1, focusIdx || 0));
     var c = chains[focusIdx];
+    var p = paths[focusIdx] || {};
+
     var h = '<div class="viz-card">';
-    h += '<div class="viz-card__head"><span class="viz-card__title">往后推几步</span>' +
-         '<span class="viz-card__badge">' + esc(c.id) + ' 这条路</span></div>';
-    h += '<p class="viz-card__hint">像下棋一样，依次假设你落子、环境回应、局面演化。点上方步骤看每一手的推演。</p>';
+
+    // 换一条路看推演
+    h += '<div class="chain-pick" role="tablist" aria-label="选择路径">';
+    paths.forEach(function(x, i){
+      h += '<button type="button" class="chain-pick__item' + (i === focusIdx ? ' is-active' : '') +
+           '" role="tab" aria-selected="' + (i === focusIdx ? 'true' : 'false') + '"' +
+           ' data-action="chainFocus" data-index="' + i + '">' +
+           '<b>' + esc(x.id) + '</b><span>' + x.p + '%</span></button>';
+    });
+    h += '</div>';
+
+    // 结论前置：说代价和窗口，不重复第 3 步的原文
+    var risk = result.risks && result.risks[focusIdx];
+    h += '<p class="chain-lead">如果走 <b>' + esc(p.id || '?') + '</b>：代价' +
+         esc(risk ? risk.level : '—') + '，' +
+         (c.narrowing ? '到第 3 步以后就很难掉头了' : '第 3 步开始定型，之前都还能退') + '。</p>';
+
     h += '<div class="tl">';
+    var nature = { '你':'你能控制', '环境':'你控制不了，只能看反应', '局面':'开始固化，改起来变贵', '后续':'这时候才需要决定' };
     c.steps.forEach(function(s, i){
       var actorCls = {'你':'self','环境':'env','局面':'board','后续':'next'}[s.actor] || 'env';
       h += '<div class="tl__item tl__item--' + actorCls + (i === 0 ? ' is-first' : '') + '">';
-      h += '<div class="tl__node"><span>' + (i+1) + '</span></div>';
-      h += '<div class="tl__body"><div class="tl__actor">' + esc(s.actor) + '</div>' +
+      h += '<div class="tl__node"><span>' + (i + 1) + '</span></div>';
+      h += '<div class="tl__body"><div class="tl__actor">' + esc(s.actor) +
+           '<em class="tl__nature">' + esc(nature[s.actor] || '') + '</em></div>' +
            '<div class="tl__text">' + esc(s.text) + '</div></div>';
       h += '</div>';
     });
     h += '</div>';
+
     if (c.narrowing){
-      h += '<div class="tl__narrow">⚠ 这条路的局面会越走越窄：' + esc(c.evolve || '反馈没有按预期出现') + '</div>';
+      h += '<div class="chain-note chain-note--warn"><b>分水岭在第 2 步。</b>环境一旦没按预期回应，就别再往这条路上加码。</div>';
+    } else {
+      h += '<div class="chain-note"><b>最便宜的回退点在第 1、2 步之间。</b>这时候停下，代价最小；等到第 3 步，改主意的成本就高了。</div>';
     }
+    h += '<p class="chain-foot">第 4 步才需要做真正的决定。现在不用把后面几步都答应下来。</p>';
     h += '</div>';
     return h;
   };
+
 
   /* ---------- 4. 三情景卡片 ----------
      乐观/中性/悲观，概率来自情景引擎基于脆弱度的推导 */
@@ -50994,78 +51458,159 @@ function Viz(){
     return h;
   };
 
-  /* ---------- 6. 敏感性面板（滑块 + 实时重算） ---------- */
+  /* ---------- 6. 敏感性：哪个假设一变，结论就变 ---------- */
   this.sensitivityPanel = function(sens, levels, liveResult){
     if (!sens) return '';
     levels = levels || {};
-    var h = '<div class="viz-card">';
-    h += '<div class="viz-card__head"><span class="viz-card__title">假设敏感性</span>' +
-         '<span class="viz-card__badge">拖动即重算</span></div>';
-    h += '<p class="viz-card__hint">' + esc(sens.summary) + '</p>';
+    /* 影响力太小（<3 个百分点）的假设不摆滑块：拖了也看不出变化，
+       只会让人以为坏了。归到末尾一句话里。 */
+    var activeRows = sens.rows.filter(function(r){ return r.swing >= 3; });
+    if (!activeRows.length) activeRows = sens.rows.slice(0, 1);
+    var quietRows = sens.rows.filter(function(r){ return activeRows.indexOf(r) === -1; });
+    var maxSwing = 1;
+    activeRows.forEach(function(r){ if (r.swing > maxSwing) maxSwing = r.swing; });
+    var top = activeRows[0];
 
-    // 实时概率预览
+    var h = '<div class="viz-card">';
+
+    // 结论：先告诉用户该担心哪个
+    h += '<div class="sens-verdict' + (top && top.flip ? ' is-urgent' : '') + '">';
+    if (top && top.flip){
+      h += '<b>结论对「' + esc(top.label) + '」最敏感</b>' +
+           '<span>把这个假设推到另一头，最可能的路会从 ' + esc(sens.baseBestId) + ' 换成别的。这是第一个该去核实的东西。</span>';
+    } else {
+      h += '<b>结论比较稳</b>' +
+           '<span>把任何一个假设推到极端，最可能的仍然大概率是 ' + esc(sens.baseBestId) + '，只是概率会浮动。</span>';
+    }
+    h += '</div>';
+
+    // 当前假设下的实时结果
     if (liveResult){
-      h += '<div class="sens-live"><div class="sens-live__label">当前假设下</div><div class="sens-live__bars">';
-      liveResult.paths.forEach(function(p, i){
-        h += '<div class="sens-live__bar"><span>' + esc(p.id) + '</span>' +
+      var changed = liveResult.bestIdx !== -1 && liveResult.paths[liveResult.bestIdx];
+      h += '<div class="sens-live"><div class="sens-live__label">按你现在的拖动</div><div class="sens-live__bars">';
+      liveResult.paths.forEach(function(pp, i){
+        h += '<div class="sens-live__bar"><span>' + esc(pp.id) + '</span>' +
              '<div class="sens-live__track"><div class="sens-live__fill' + (i === liveResult.bestIdx ? ' is-best' : '') +
-             '" style="--p:' + liveResult.posteriors[i] + '%"></div></div>' +
+             '" style="width:' + Math.max(2, liveResult.posteriors[i]) + '%"></div></div>' +
              '<span class="sens-live__num">' + liveResult.posteriors[i] + '%</span></div>';
       });
       h += '</div><div class="sens-live__best">最可能 → <strong>' +
-           esc(liveResult.paths[liveResult.bestIdx] ? liveResult.paths[liveResult.bestIdx].id : '?') + '</strong></div></div>';
+           esc(changed ? liveResult.paths[liveResult.bestIdx].id : '?') + '</strong></div></div>';
     }
 
-    // 四个旋钮
-    h += '<div class="sens-knobs">';
-    sens.rows.forEach(function(row){
+    // 四个假设：按影响力排序，每个都给出「推到头会怎样」
+    h += '<div class="sens-list">';
+    activeRows.forEach(function(row){
       var lv = levels[row.id] || 0;
-      h += '<div class="sens-knob">';
-      h += '<div class="sens-knob__head"><span class="sens-knob__label">' + esc(row.label) +
-           (row.flip ? ' <span class="sens-knob__flag">会改判</span>' : '') + '</span>' +
-           '<span class="sens-knob__swing">摆动 ' + row.swing + '%</span></div>';
+      var width = Math.max(8, Math.round(row.swing / maxSwing * 100));
+      h += '<div class="sens-item' + (row.flip ? ' is-flip' : '') + '">';
+      h += '<div class="sens-item__top">' +
+           '<span class="sens-item__name">' + esc(row.label) + '</span>' +
+           (row.flip ? '<span class="sens-item__flag">拖到头会换答案</span>'
+                     : '<span class="sens-item__flag sens-item__flag--calm">只动概率</span>') + '</div>';
+      h += '<div class="sens-item__impact" title="能移动 ' + row.swing + ' 个百分点"><span style="width:' + width + '%"></span></div>';
+      h += '<div class="sens-item__ends">' +
+           '<span>' + esc(row.lowLabel) + ' <b>' + row.lowP + '%</b></span>' +
+           '<span>' + esc(row.highLabel) + ' <b>' + row.highP + '%</b></span></div>';
       h += '<input type="range" class="sens-knob__range" min="-1" max="1" step="1" value="' + lv +
            '" data-action="sensSlide" data-knob="' + row.id + '" aria-label="' + esc(row.label) + '">';
-      h += '<div class="sens-knob__scale"><span>' + esc(row.lowLabel) + '</span><span>现状</span><span>' + esc(row.highLabel) + '</span></div>';
       h += '</div>';
     });
     h += '</div>';
+
+    if (quietRows.length){
+      h += '<p class="sens-quiet">这次结论对「' +
+           quietRows.map(function(r){ return esc(r.label); }).join('」「') +
+           '」几乎不敏感（拖到头也只动不到 3 个百分点），可以不必纠结。</p>';
+    }
+
     h += '<button type="button" class="btn btn--sm btn--outline sens-reset" data-action="sensReset">恢复现状</button>';
-    h += '<div class="viz-card__foot">' + esc(sens.note) + '</div>';
+    h += '<p class="chain-foot">一次只动一个假设，其余保持现状，用的是同一套算法重算——这是在看结论稳不稳，不是新的预测。</p>';
     h += '</div>';
     return h;
   };
 
-  /* ---------- 7. 内核计算过程透视（结构化指标卡） ---------- */
+
+  /* ---------- 7. 内核透视：结论是怎么算出来的 ----------
+     不罗列指标，按「读懂 → 参照 → 计算 → 可信度」四步讲人话 */
   this.insightCards = function(result){
-    var a = result.analysis, p = result.prob;
+    var a = result.analysis, p = result.prob, paths = result.paths;
+    var best = paths[p.bestIdx] || paths[0];
+    var ranked = paths.map(function(x, i){ return { i:i, id:x.id, p:x.p }; }).sort(function(x, y){ return y.p - x.p; });
+    var second = ranked[1];
+    var gap = second ? Math.round((best.p - second.p) * 10) / 10 : 0;
+    var certainty = Math.round((p.certainty || 0) * 100);
+    var toneMap = { negative:'偏负面', positive:'偏正面', neutral:'平稳' };
+    var urgMap = { high:'时间很紧', medium:'有点赶但还来得及', low:'时间相对宽裕' };
+    var revMap = { high:'这一步很难回头', medium:'回头要付一点代价', low:'随时可以退回来' };
+    var iter = p.simulation && p.simulation.iterations ? p.simulation.iterations : 0;
+
     var h = '<div class="viz-card">';
-    h += '<div class="viz-card__head"><span class="viz-card__title">内核透视</span>' +
-         '<span class="viz-card__badge">可核查</span></div>';
-    h += '<div class="metric-grid">';
-    function metric(label, val, sub){
-      h += '<div class="metric"><div class="metric__val">' + esc(val) + '</div>' +
-           '<div class="metric__label">' + esc(label) + '</div>' +
-           (sub ? '<div class="metric__sub">' + esc(sub) + '</div>' : '') + '</div>';
-    }
-    metric('主领域', a.domainName, '置信 ' + Math.round(a.domainConfidence * 100) + '%');
-    metric('情绪基调', a.emotion.tone === 'negative' ? '偏负面' : a.emotion.tone === 'positive' ? '偏正面' : '平稳',
-           '强度 ' + Math.round(a.emotion.intensity * 100) + '%');
-    metric('紧迫度', {high:'高',medium:'中',low:'低'}[a.urgency], '');
-    metric('可逆性', {high:'难回头',medium:'一般',low:'易回头'}[a.reversibility], '');
-    metric('排序确定性', Math.round(p.certainty * 100) + '%', '一二名概率差');
-    metric('命中规则', a.rules.length + ' 条', a.rules.length ? a.rules.map(function(r){return r.id;}).slice(0,2).join('、') : '无');
-    h += '</div>';
-    h += '<div class="insight-flow">';
-    ['分词 '+a.tokens.length, '领域 '+a.domain, '规则 '+a.rules.length, '贝叶斯', '蒙特卡洛 '+p.simulation.iterations].forEach(function(s, i, arr){
-      h += '<span class="insight-flow__node">' + esc(s) + '</span>';
-      if (i < arr.length - 1) h += '<span class="insight-flow__arrow">→</span>';
-    });
-    h += '</div>';
+    h += '<ol class="ker">';
+
+    // 1 读懂
+    h += '<li class="ker__item"><span class="ker__no">1</span><div class="ker__body">' +
+         '<div class="ker__title">先读懂你的问题</div>' +
+         '<p>判成 <b>' + esc(a.domainName) + '</b> 这一类；语气' + esc(toneMap[a.emotion.tone] || '平稳') +
+         '（强度 ' + Math.round(a.emotion.intensity * 100) + '%）；' + esc(urgMap[a.urgency] || '') +
+         '；' + esc(revMap[a.reversibility] || '') + '。</p>' +
+         '<div class="ker__tags"><span>切出 ' + a.tokens.length + ' 个词</span>' +
+         '<span>命中 ' + a.rules.length + ' 条经验</span>' +
+         (a.hasMoney ? '<span>你提到了金额</span>' : '<span>没提具体金额</span>') +
+         '</div></div></li>';
+
+    // 2 参照
+    h += '<li class="ker__item"><span class="ker__no">2</span><div class="ker__body">' +
+         '<div class="ker__title">参照了哪些经验</div>';
     if (a.patterns.length){
-      h += '<div class="insight-patterns"><strong>匹配到的典型情境</strong>' +
-           a.patterns.map(function(cp){ return '<div>· ' + esc(cp.name) + '：' + esc(cp.hint) + '</div>'; }).join('') + '</div>';
+      h += '<p>这件事和下面这些常见情境对得上，它们的走法被拿来当起点：</p>' +
+           '<ul class="ker__list">' + a.patterns.map(function(cp){
+             return '<li><b>' + esc(cp.name) + '</b>' + esc(cp.hint) + '</li>';
+           }).join('') + '</ul>';
+    } else {
+      h += '<p>没有完全对得上的现成情境，所以更多依赖你描述里的具体线索，参考价值会低一些。</p>';
     }
+    h += '</div></li>';
+
+    // 3 计算
+    h += '<li class="ker__item"><span class="ker__no">3</span><div class="ker__body">' +
+         '<div class="ker__title">四条路和概率是怎么来的</div>' +
+         '<p>' + paths.length + ' 条路的起点是「' + esc(a.domainName) + '」这类事的一般走法（先验），' +
+         '再按你描述里的线索逐条加减，得到上面的概率（后验）' +
+         (iter ? '，最后用 ' + iter + ' 次随机抽样确认排序没有抖' : '') + '。</p>' +
+         '<div class="ker__flow"><span>领域先验</span><i>→</i><span>贝叶斯修正</span><i>→</i><span>抽样验证</span><i>→</i><span>' + esc(best.id) + ' ' + best.p + '%</span></div>' +
+         '</div></li>';
+
+    // 4 可信度
+    h += '<li class="ker__item"><span class="ker__no">4</span><div class="ker__body">' +
+         '<div class="ker__title">这个结论有多可信</div>';
+    if (gap <= 5){
+      h += '<p>第一名 <b>' + esc(best.id) + '</b> 和第二名 <b>' + esc(second ? second.id : '—') + '</b> 只差 ' +
+           gap + ' 个百分点，确定性 ' + certainty + '%。<b>请把它们当作并列</b>，先补上缺的那个数字，再排序。</p>';
+    } else {
+      h += '<p>第一名 <b>' + esc(best.id) + '</b> 领先第二名 ' + gap + ' 个百分点，确定性 ' + certainty +
+           '%。排序方向清楚，但概率本身仍是估计，不是命运。</p>';
+    }
+    h += '<p class="ker__caveat">凡是数字都可能更新：只要你补进一个新事实，重推一次，排序就可能变。</p>';
+    h += '</div></li>';
+
+    h += '</ol>';
+
+    // 想较真的人可以看原始指标
+    h += '<details class="ker-more"><summary>看原始指标</summary><div class="metric-grid">';
+    function metric(label, val, sub){
+      return '<div class="metric"><div class="metric__val">' + esc(val) + '</div>' +
+             '<div class="metric__label">' + esc(label) + '</div>' +
+             (sub ? '<div class="metric__sub">' + esc(sub) + '</div>' : '') + '</div>';
+    }
+    h += metric('主领域', a.domainName, '置信 ' + Math.round((a.domainConfidence || 0) * 100) + '%');
+    h += metric('情绪强度', Math.round(a.emotion.intensity * 100) + '%', toneMap[a.emotion.tone] || '平稳');
+    h += metric('紧迫度', { high:'高', medium:'中', low:'低' }[a.urgency] || '—', '');
+    h += metric('可逆性', { high:'难回头', medium:'一般', low:'易回头' }[a.reversibility] || '—', '');
+    h += metric('排序确定性', certainty + '%', '一二名概率差 ' + gap + ' 点');
+    h += metric('命中规则', a.rules.length + ' 条', a.rules.length ? a.rules.map(function(r){ return r.id; }).slice(0, 3).join('、') : '无');
+    h += '</div></details>';
+
     h += '</div>';
     return h;
   };
@@ -51096,22 +51641,22 @@ function Viz(){
   /* ---------- 实例与 DOM ---------- */
   var core = new NLCore();
   var md = new Markdown();
-  var ai = new AIBridge();
   var viz = new Viz();
   var lenses = new LensManager();
 
   function $(id){ return document.getElementById(id); }
   var views = { home:$('view-home'), transition:$('view-transition'), result:$('view-result') };
   var resultContent = $('resultContent'), placeholder = $('placeholder');
-  var probPanel = $('probPanel');
+  var verdictCard = $('verdictCard');
+  var reportTitle = $('reportTitle'), reportSub = $('reportSub');
   var statusDot = $('statusDot'), statusText = $('statusText');
   var stopBtn = $('stopBtn'), copyBtn = $('copyBtn'), topProgress = $('topProgress');
   var overlay = $('overlay'), sheet = $('settingsSheet');
   var cfgBase = $('cfgBaseUrl'), cfgKey = $('cfgApiKey'), cfgModel = $('cfgModel');
+  var cfgPrefetch = $('cfgPrefetch');
   var transText = $('transText'), modeBadge = $('modeBadge');
   var modeHint = $('modeHint'), modeHint2 = $('modeHint2');
-  var resultTabs = $('resultTabs'), viewTabs = $('viewTabs');
-  var lensBar = $('lensBar'), lensGrid = $('lensGrid'), lensHint = $('lensHint');
+  var lensBar = $('lensBar'), lensGrid = $('lensGrid'), lensHint = $('lensHint'), lensPrefetch = $('lensPrefetch');
   var followupZone = $('followupZone');
   var followupInput = $('followupInput'), followupThread = $('followupThread');
   var paneReport = $('pane-report');
@@ -51119,7 +51664,6 @@ function Viz(){
   /* ---------- 状态 ---------- */
   var mode = 'local';
   var lens = 'full';
-  var activeView = 'report';
   var fullText = '';
   var running = false;
   var follow = true;
@@ -51135,12 +51679,19 @@ function Viz(){
   var sensLevels = { info:0, urgency:0, buffer:0, aversion:0 };
   var sensLive = null;
   var signalChecked = {};
-  var chatHistory = [];       // [{role, content}] 追问上下文
+  var chatHistory = [];       // [{role, content}] 追问上下文（跟随当前视角）
   var signalKeyForQuestion = '';
+
+  /* 四个视角的独立状态：text 是流式累积的正文，chat 是各自独立的追问上下文 */
+  var lensStore = {};
+  var lensQueue = [];
+  var lensWorkers = 0;
+  var LENS_WORKERS = 2;
+  var primaryBridge = null;   // 当前主请求，供「停止」中断
 
   /* ---------- 配置 ---------- */
   function loadConfig(){
-    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, theme:'ink' };
+    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, theme:'ink', prefetch:true };
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (raw){
@@ -51150,6 +51701,7 @@ function Viz(){
           if (typeof o.apiKey === 'string') cfg.apiKey = o.apiKey.trim();
           if (typeof o.model === 'string' && o.model.trim()) cfg.model = o.model.trim();
           if (typeof o.theme === 'string') cfg.theme = o.theme;
+          if (typeof o.prefetch === 'boolean') cfg.prefetch = o.prefetch;
         }
       }
     } catch (e) {}
@@ -51162,7 +51714,8 @@ function Viz(){
         baseUrl: cfgBase.value.trim() || DEFAULT_BASE,
         apiKey: cfgKey.value.trim(),
         model: cfgModel.value.trim() || DEFAULT_MODEL,
-        theme: loadConfig().theme
+        theme: loadConfig().theme,
+        prefetch: !!(cfgPrefetch && cfgPrefetch.checked)
       }));
       return true;
     } catch (e) { return false; }
@@ -51173,6 +51726,7 @@ function Viz(){
     cfgBase.value = c.baseUrl;
     cfgKey.value = c.apiKey;
     cfgModel.value = c.model;
+    if (cfgPrefetch) cfgPrefetch.checked = c.prefetch !== false;
     applyTheme(c.theme, false);
   }
 
@@ -51245,30 +51799,10 @@ function Viz(){
     renderScheduled = true;
     requestAnimationFrame(function(){
       renderScheduled = false;
-      paneReport.innerHTML = md.render(fullText);
-      if (follow) resultContent.scrollTop = resultContent.scrollHeight;
+      var st = lensStore[lens];
+      if (mode === 'ai' && st) paneReport.innerHTML = md.render(st.text || '');
+      else paneReport.innerHTML = md.render(fullText);
     });
-  }
-
-  /* ---------- 概率面板 ---------- */
-  function renderProbPanel(result){
-    var paths = result.paths, best = result.prob.bestIdx;
-    var h = '<div class="prob-panel__head"><span class="prob-panel__title">棋盘概率 · 本地内核</span>' +
-            '<span class="badge badge--gold">' + result.analysis.domainName + '</span></div>';
-    paths.forEach(function(p, i){
-      h += '<div class="prob-line">' +
-             '<span class="prob-line__label">' + p.id + '</span>' +
-             '<div class="prob-bar prob-bar--animate"><div class="prob-bar__fill' +
-               (i === best ? ' prob-bar__fill--best' : '') +
-               '" style="--p:' + p.p + '%"></div></div>' +
-             '<span class="prob-line__value">' + p.p + '%</span>' +
-           '</div>';
-    });
-    h += '<div class="prob-panel__foot">先验经贝叶斯调整后的估计 · ' +
-         result.prob.simulation.iterations + ' 次蒙特卡洛抽样 · ' +
-         '最可能是 <strong>' + (paths[best] ? paths[best].id : 'A') + '</strong></div>';
-    probPanel.innerHTML = h;
-    probPanel.hidden = false;
   }
 
   /* ---------- 错误展示 ---------- */
@@ -51281,12 +51815,10 @@ function Viz(){
          '<button type="button" class="btn btn--sm btn--outline" data-action="settings">去设置</button>' +
          '<button type="button" class="btn btn--sm" data-action="back">返回首页</button>' +
          '</div></div>';
-    setActiveView('report');
     paneReport.innerHTML = h;
     placeholder.style.display = 'none';
     copyBtn.hidden = true;
-    resultTabs.hidden = true;
-    if (follow) resultContent.scrollTop = resultContent.scrollHeight;
+    scrollToSection('secReport');
   }
 
   function esc(s){
@@ -51334,18 +51866,19 @@ function Viz(){
     radarFocus = 0;
     chainFocus = 0;
     sensLevels = { info:0, urgency:0, buffer:0, aversion:0 };
+    resetLensStore();
     placeholder.style.display = 'block';
     placeholder.textContent = '正在摆盘…';
-    probPanel.hidden = true;
-    probPanel.innerHTML = '';
+    verdictCard.hidden = true;
+    verdictCard.innerHTML = '';
     copyBtn.hidden = true;
     follow = true;
     topProgress.classList.remove('u-hidden');
-    resultTabs.hidden = true;
     setAiZones(false);
     followupThread.innerHTML = '';
     paneReport.innerHTML = '';
-    setActiveView('report');
+    setReportShell(null, null);
+    resultContent.scrollTop = 0;
 
     showView('transition');
     setStatus('冷静推演中…');
@@ -51358,10 +51891,201 @@ function Viz(){
     });
   }
 
-  /* ---------- 一次推演完成后的公共收尾 ---------- */
+  function resetLensStore(){
+    Object.keys(lensStore).forEach(function(k){
+      var st = lensStore[k];
+      if (st && st.bridge){ try { st.bridge.abort(); } catch (e) {} }
+    });
+    lensStore = {};
+    lensQueue = [];
+    lensWorkers = 0;
+    primaryBridge = null;
+  }
+
+  /* ---------- 一次结果可渲染 ---------- */
   function afterResultReady(){
-    resultTabs.hidden = false;
     renderAllViz();
+    renderVerdict();
+  }
+
+  function renderVerdict(){
+    if (!lastResult) return;
+    verdictCard.innerHTML = viz.verdict(lastResult);
+    verdictCard.hidden = false;
+  }
+
+  /* ---------- 报告外壳：标题跟着视角走 ---------- */
+  function setReportShell(meta, st){
+    if (!reportTitle) return;
+    if (mode === 'ai' && meta){
+      reportTitle.textContent = meta.label;
+      /* 视角说明已经在上面那行小字里了，这里只报进度，避免同一句话说两遍 */
+      reportSub.textContent = (st && st.state === 'streaming') ? '正在生成这个视角的正文…' : '';
+    } else {
+      reportTitle.textContent = '完整推演';
+      reportSub.textContent = '四条路都摊开，重点看最可能的那条怎么走。';
+    }
+  }
+
+  function renderReportForLens(){
+    var st = lensStore[lens];
+    var meta = lenses.get(lens);
+    if (mode !== 'ai'){ setReportShell(null, null); return; }
+    if (!st){ setReportShell(meta, null); return; }
+    setReportShell(meta, st);
+    if (st.state === 'streaming' && !st.text){
+      paneReport.innerHTML = '<div class="skel"><span></span><span></span><span></span><span></span></div>';
+      copyBtn.hidden = true;
+      return;
+    }
+    paneReport.innerHTML = md.render(st.text || '');
+    copyBtn.hidden = !(st.text || '').trim();
+  }
+
+  /* ---------- 视角状态机：每个视角各自缓存、各自上下文 ---------- */
+  function lensState(id){
+    if (!lensStore[id]){
+      lensStore[id] = { state:'idle', text:'', chat:null, bridge:null, err:null, fuHTML:'' };
+    }
+    return lensStore[id];
+  }
+
+  function startLens(id, isPrimary, onFinish){
+    var st = lensState(id);
+    if (st.state === 'streaming' || st.state === 'done'){ if (onFinish) onFinish(); return; }
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ if (onFinish) onFinish(); return; }
+
+    var meta = lenses.get(id) || lenses.get('full');
+    var ctx = (lastResult && !lastResult.error) ? core.aiContext(lastResult) : '';
+    var system = lenses.systemFor(id, ctx);
+    var bridge = new AIBridge();
+
+    st.state = 'streaming';
+    st.text = '';
+    st.err = null;
+    st.bridge = bridge;
+    st.chat = [{ role:'system', content:system }];
+    if (isPrimary) primaryBridge = bridge;
+
+    renderLensGrid();
+    if (id === lens){ renderReportForLens(); }
+
+    bridge.stream({
+      baseUrl: cfg.baseUrl,
+      apiKey: cfg.apiKey,
+      model: cfg.model,
+      question: currentQuestion,
+      systemPrompt: system,
+      onStatus: function(t){ if (isPrimary && running) setStatus(t); },
+      onDelta: function(t){
+        st.text += t;
+        if (id === lens) scheduleRender();
+      },
+      onDone: function(){
+        st.state = 'done';
+        st.bridge = null;
+        if (!st.chat) st.chat = [];
+        st.chat.push({ role:'assistant', content:st.text });
+        if (isPrimary){
+          running = false;
+          stopBtn.hidden = true;
+          topProgress.classList.add('u-hidden');
+          primaryBridge = null;
+          if (st.text.trim()) setStatus('推演完成 · ' + (meta ? meta.label : 'AI'), 'done');
+          else setStatus('已结束，但没有内容', 'stopped');
+        }
+        if (id === lens) renderReportForLens();
+        renderLensGrid();
+        if (isPrimary) prefetchRest();
+        if (onFinish) onFinish();
+      },
+      onError: function(info){
+        st.bridge = null;
+        if (info.type === 'abort'){
+          running = false;
+          stopBtn.hidden = true;
+          topProgress.classList.add('u-hidden');
+          primaryBridge = null;
+          st.state = st.text.trim() ? 'done' : 'idle';
+          if (st.text.trim() && !st.chat.some(function(m){ return m.role === 'assistant' && m.content === st.text; })){
+            st.chat.push({ role:'assistant', content:st.text });
+          }
+          if (id === lens) renderReportForLens();
+          renderLensGrid();
+          if (onFinish) onFinish();
+          return;
+        }
+        st.state = 'error';
+        st.err = info;
+        if (id === lens){
+          paneReport.innerHTML = '<div class="report-err">这个视角没生成成功：' + esc(info.title) +
+            '<br><span>点一下上方的「' + esc(meta ? meta.label : '') + '」可以重试；也可以先看别的视角。</span></div>';
+          copyBtn.hidden = true;
+        }
+        if (isPrimary){
+          running = false;
+          stopBtn.hidden = true;
+          topProgress.classList.add('u-hidden');
+          primaryBridge = null;
+          setStatus('出错了', 'error');
+          showError(info);
+        }
+        renderLensGrid();
+        if (onFinish) onFinish();
+      }
+    });
+  }
+
+  /* 主视角好了之后，把其余三个排进后台队列（并发 2） */
+  function prefetchRest(){
+    var cfg = loadConfig();
+    if (cfg.prefetch !== false){
+      lenses.list().forEach(function(l){
+        if (l.id === 'full') return;
+        var st = lensStore[l.id];
+        if (!st || st.state === 'idle' || st.state === 'error') enqueueLens(l.id);
+      });
+    }
+    pumpQueue();
+  }
+
+  function enqueueLens(id, front){
+    var st = lensStore[id];
+    if (st && (st.state === 'streaming' || st.state === 'done')) return;
+    var i = lensQueue.indexOf(id);
+    if (i !== -1) lensQueue.splice(i, 1);
+    if (front) lensQueue.unshift(id); else lensQueue.push(id);
+  }
+
+  function pumpQueue(){
+    while (lensWorkers < LENS_WORKERS && lensQueue.length){
+      var id = lensQueue.shift();
+      var st = lensStore[id];
+      if (st && (st.state === 'streaming' || st.state === 'done')) continue;
+      lensWorkers++;
+      startLens(id, false, function(){
+        lensWorkers--;
+        pumpQueue();
+      });
+    }
+    updatePrefetchBtn();
+  }
+
+  function updatePrefetchBtn(){
+    if (!lensPrefetch) return;
+    var pending = 0, live = 0;
+    lenses.list().forEach(function(l){
+      var st = lensStore[l.id];
+      if (st && st.state === 'done') return;
+      if (st && st.state === 'streaming') { live++; return; }
+      if (l.id !== lens) pending++;
+    });
+    var show = mode === 'ai' && !!lastResult && (pending > 0 || live > 0);
+    lensPrefetch.hidden = !show;
+    if (live) lensPrefetch.textContent = '生成中 ' + live + '/3';
+    else if (pending >= 3) lensPrefetch.textContent = '全部生成';
+    else lensPrefetch.textContent = '补齐 ' + pending + ' 个';
   }
 
   /* ---------- 本地内核推演 ---------- */
@@ -51383,14 +52107,13 @@ function Viz(){
       fullText = result.markdown;
       lastScenario = core.scenario(result);
       lastSens = core.sensitivity(result);
-      renderProbPanel(result);
       paneReport.innerHTML = md.render(fullText);
       copyBtn.hidden = false;
       running = false;
       stopBtn.hidden = true;
       topProgress.classList.add('u-hidden');
       setStatus('推演完成 · 本地内核', 'done');
-      setAiZones(false);  // 镜头/追问仅 AI 模式
+      setAiZones(false);
       afterResultReady();
       /* 本地内核是一次性输出，不是流式。滚到文末会让人从半句话开始读
          （「品、一次沟通、一次试单)」这种开头的观感极差）。
@@ -51406,92 +52129,54 @@ function Viz(){
     stopBtn.hidden = false;
     setStatus('AI 正在接入…');
 
-    // 本地内核先给一份概率骨架，AI 负责深度叙述
+    /* 本地内核先给整页骨架：摘要、概率、情景、清单立刻可读；
+       AI 只负责把「报告」这一节换成更贴合语境的叙述。 */
     var local = core.run(question);
     if (local && !local.error){
       lastResult = local;
       lastScenario = core.scenario(local);
       lastSens = core.sensitivity(local);
-      renderProbPanel(local);
+      afterResultReady();
     }
 
-    var ctx = (local && !local.error) ? core.aiContext(local) : '';
-    var system = lenses.systemFor(lens, ctx);
-    chatHistory = [{ role:'system', content:system }];
-
-    ai.stream({
-      baseUrl: cfg.baseUrl,
-      apiKey: cfg.apiKey,
-      model: cfg.model,
-      question: question,
-      systemPrompt: system,
-      onStatus: function(t){ setStatus(t); },
-      onDelta: function(text){
-        fullText += text;
-        scheduleRender();
-      },
-      onDone: function(){
-        running = false;
-        topProgress.classList.add('u-hidden');
-        stopBtn.hidden = true;
-        if (fullText.trim()){
-          setStatus('推演完成 · AI 深度分析', 'done');
-          paneReport.innerHTML = md.render(fullText);
-          chatHistory.push({ role:'assistant', content:fullText });
-          copyBtn.hidden = false;
-          setAiZones(true);
-          renderLensGrid();
-          afterResultReady();
-          if (follow) resultContent.scrollTop = resultContent.scrollHeight;
-        } else {
-          setStatus('已结束，但没有内容', 'stopped');
-          showError({ title:'没有收到分析内容', lines:['接口连接成功但未返回文本，请检查模型名是否正确。'] });
-        }
-      },
-      onError: function(info){
-        running = false;
-        topProgress.classList.add('u-hidden');
-        stopBtn.hidden = true;
-        if (info.type === 'abort'){
-          setStatus('已停止', 'stopped');
-          if (fullText.trim()){
-            paneReport.innerHTML = md.render(fullText);
-            chatHistory.push({ role:'assistant', content:fullText });
-            copyBtn.hidden = false;
-            setAiZones(true);
-            renderLensGrid();
-            afterResultReady();
-          }
-          return;
-        }
-        setStatus('出错了', 'error');
-        showError(info);
-      }
-    });
+    lens = 'full';
+    setAiZones(true);
+    lensState('full');
+    renderLensGrid();
+    startLens('full', true);
   }
 
-  /* ---------- 追问 ---------- */
+  /* ---------- 追问（跟着当前视角的上下文走） ---------- */
+  var fuBusy = false;
   function sendFollowup(){
-    if (running) return;
+    if (running || fuBusy) return;
     var q = (followupInput.value || '').trim();
     if (!q) return;
     var cfg = loadConfig();
     if (!cfg.apiKey){ openSettings(); return; }
 
-    // 显示用户气泡
+    var st = lensState(lens);
+    if (!st.chat) st.chat = [];
+    chatHistory = st.chat;
+
     var u = document.createElement('div');
     u.className = 'fu-msg fu-msg--user';
     u.textContent = q;
     followupThread.appendChild(u);
     followupInput.value = '';
+    followupInput.style.height = '';
     followupThread.scrollTop = followupThread.scrollHeight;
 
-    chatHistory.push({ role:'user', content:q });
     var ctx = (lastResult && !lastResult.error) ? core.aiContext(lastResult) : '';
     var system = lenses.followupSystem(ctx);
-    chatHistory[0] = { role:'system', content:system };
+    if (!chatHistory.length || chatHistory[0].role !== 'system'){
+      chatHistory.unshift({ role:'system', content:system });
+    } else {
+      chatHistory[0] = { role:'system', content:system };
+    }
+    chatHistory.push({ role:'user', content:q });
 
-    running = true;
+    fuBusy = true;
     followupSend.disabled = true;
     setStatus('AI 正在回应…');
     var acc = '';
@@ -51499,9 +52184,9 @@ function Viz(){
     aiMsg.className = 'fu-msg fu-msg--ai md';
     followupThread.appendChild(aiMsg);
     var scheduled = false;
-    var localFollow = true;
+    var bridge = new AIBridge();
 
-    ai.stream({
+    bridge.stream({
       baseUrl: cfg.baseUrl,
       apiKey: cfg.apiKey,
       model: cfg.model,
@@ -51520,14 +52205,15 @@ function Viz(){
         }
       },
       onDone: function(){
-        running = false;
+        fuBusy = false;
         followupSend.disabled = false;
         chatHistory.push({ role:'assistant', content:acc });
+        st.fuHTML = followupThread.innerHTML;
         setStatus('追问完成', 'done');
         aiMsg.innerHTML = md.render(acc);
       },
       onError: function(info){
-        running = false;
+        fuBusy = false;
         followupSend.disabled = false;
         if (info.type === 'abort'){
           setStatus('已停止', 'stopped');
@@ -51540,39 +52226,30 @@ function Viz(){
     });
   }
 
-  /* ---------- 镜头切换：用同一问题 + 新镜头重推 ---------- */
+  /* ---------- 镜头切换：有缓存直接秒开，没有就插队生成 ---------- */
   function setLens(next){
+    if (!next) return;
+    if (fuBusy){ setStatus('等这次追问回应完再换视角', 'stopped'); return; }
+    if (lens === next.id && lensState(lens).state !== 'error') return;
+
+    var prev = lensStore[lens];
+    if (prev) prev.fuHTML = followupThread.innerHTML;
+
     lens = next.id;
+    var st = lensState(lens);
+    chatHistory = st.chat || [];
+    followupThread.innerHTML = st.fuHTML || '';
     renderLensGrid();
-    if (lastResult && mode === 'ai' && loadConfig().apiKey){
-      // 用新镜头重新分析同一问题
-      fullText = '';
-      chatHistory = [];
-      followupThread.innerHTML = '';
-      running = true;
-      stopBtn.hidden = false;
-      setStatus('换镜头重推中…');
-      var cfg = loadConfig();
-      var ctx = core.aiContext(lastResult);
-      var system = lenses.systemFor(lens, ctx);
-      chatHistory = [{ role:'system', content:system }];
-      ai.stream({
-        baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model,
-        question: currentQuestion, systemPrompt: system,
-        onDelta: function(t){ fullText += t; scheduleRender(); },
-        onDone: function(){
-          running = false; stopBtn.hidden = true;
-          paneReport.innerHTML = md.render(fullText);
-          chatHistory.push({ role:'assistant', content:fullText });
-          setStatus('换镜头完成 · ' + next.label, 'done');
-          setActiveView('report');
-        },
-        onError: function(info){
-          running = false; stopBtn.hidden = true;
-          if (info.type !== 'abort'){ setStatus('出错了', 'error'); showError(info); }
-        }
-      });
-    }
+    renderReportForLens();
+    scrollToSection('secReport');
+
+    if (mode !== 'ai' || !lastResult) return;
+    if (st.state === 'done'){ setStatus('已切到 · ' + next.label, 'done'); return; }
+    if (st.state === 'streaming'){ setStatus('这个视角还在生成，先看已有部分', 'running'); return; }
+    st.state = 'idle';
+    enqueueLens(lens, true);
+    pumpQueue();
+    setStatus('正在生成 · ' + next.label);
   }
 
   function setAiZones(show){
@@ -51585,30 +52262,31 @@ function Viz(){
     var h = '';
     list.forEach(function(l){
       var on = l.id === lens;
+      var st = lensStore[l.id];
+      var dot = '';
+      if (mode === 'ai' && st){
+        if (st.state === 'streaming') dot = '<span class="lens-card__dot lens-card__dot--live" aria-label="生成中"></span>';
+        else if (st.state === 'error') dot = '<span class="lens-card__dot lens-card__dot--err" aria-label="失败"></span>';
+      }
       h += '<button type="button" class="lens-card' + (on ? ' is-active' : '') +
            '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '"' +
            ' data-action="lens" data-lens="' + l.id + '">' +
            '<span class="lens-card__icon" aria-hidden="true">' + l.icon + '</span>' +
-           '<span class="lens-card__name">' + l.label + '</span></button>';
+           '<span class="lens-card__name">' + l.label + '</span>' + dot + '</button>';
     });
     lensGrid.innerHTML = h;
     var cur = lenses.get(lens);
     if (lensHint) lensHint.textContent = cur ? ('当前视角：' + cur.desc) : '';
+    updatePrefetchBtn();
   }
 
-  /* ---------- 视图切换与可视化渲染 ---------- */
-  function setActiveView(name){
-    activeView = name;
-    document.querySelectorAll('[data-pane]').forEach(function(el){
-      el.hidden = el.getAttribute('data-pane') !== name;
-    });
-    document.querySelectorAll('[data-action="view"]').forEach(function(btn){
-      var on = btn.getAttribute('data-view') === name;
-      btn.classList.toggle('is-active', on);
-      btn.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    resultContent.scrollTop = 0;
-    follow = true;
+  /* ---------- 章节定位 ---------- */
+  function scrollToSection(id){
+    var el = $(id);
+    if (!el) return;
+    var top = el.getBoundingClientRect().top - resultContent.getBoundingClientRect().top + resultContent.scrollTop - 10;
+    resultContent.scrollTop = Math.max(0, top);
+    follow = false;
   }
 
   function renderAllViz(){
@@ -51658,11 +52336,7 @@ function Viz(){
 
   function recomputeSens(){
     if (!lastResult) return;
-    var ov = {};
-    Object.keys(sensLevels).forEach(function(k){
-      if (sensLevels[k]) ov[k] = sensLevels[k];
-    });
-    var r = core.recompute(ov);
+    var r = core.recomputeKnobs(sensLevels);
     if (r && r.posteriors){
       sensLive = { paths:r.paths, posteriors:r.posteriors, bestIdx:r.bestIdx };
       // 只更新实时条，不整块重绘（避免滑块失焦）
@@ -51774,13 +52448,20 @@ function Viz(){
       case 'saveSettings': persistConfig(); closeSettings(); break;
       case 'theme': applyTheme(el.getAttribute('data-theme-value'), true); break;
 
-      case 'view':
-        setActiveView(el.getAttribute('data-view'));
-        break;
-
       case 'lens':
         var l = lenses.get(el.getAttribute('data-lens'));
         setLens(l);
+        break;
+
+      case 'chainFocus':
+        chainFocus = parseInt(el.getAttribute('data-index'), 10) || 0;
+        if (lastResult) $('pane-chain').innerHTML = viz.chainTimeline(lastResult, chainFocus);
+        break;
+
+      case 'prefetchAll':
+        lenses.list().forEach(function(l){ if (l.id !== 'full') enqueueLens(l.id); });
+        pumpQueue();
+        setStatus('正在补齐其余视角');
         break;
 
       case 'radarFocus':
@@ -51812,16 +52493,18 @@ function Viz(){
       case 'stop':
         if (!running) return;
         clearTransition();
-        ai.abort();
+        if (primaryBridge){ try { primaryBridge.abort(); } catch (e) {} }
         running = false;
         topProgress.classList.add('u-hidden');
         stopBtn.hidden = true;
         setStatus('已停止', 'stopped');
-        if (fullText.trim()) copyBtn.hidden = false;
+        var stStop = lensStore[lens];
+        if (stStop && stStop.text.trim()) copyBtn.hidden = false;
         break;
 
       case 'back':
-        if (running){ clearTransition(); ai.abort(); running = false; }
+        if (running){ clearTransition(); if (primaryBridge){ try { primaryBridge.abort(); } catch (e) {} } running = false; }
+        resetLensStore();
         pendingStart = false;
         topProgress.classList.add('u-hidden');
         stopBtn.hidden = true;
@@ -51829,15 +52512,16 @@ function Viz(){
         break;
 
       case 'newQuestion':
-        if (running){ clearTransition(); ai.abort(); running = false; }
+        if (running){ clearTransition(); if (primaryBridge){ try { primaryBridge.abort(); } catch (e) {} } running = false; }
+        resetLensStore();
         pendingStart = false;
         fullText = '';
         lastResult = null;
         lastScenario = null;
         lastSens = null;
         paneReport.innerHTML = '';
-        probPanel.hidden = true;
-        resultTabs.hidden = true;
+        verdictCard.hidden = true;
+        verdictCard.innerHTML = '';
         setAiZones(false);
         promptInput.value = '';
         topProgress.classList.add('u-hidden');
@@ -51885,7 +52569,7 @@ function Viz(){
   /* ---------- 初始化 ---------- */
   fillConfigForm();
   setMode('local');
-  setActiveView('report');
+  setReportShell(null, null);
   $('dictSizeLabel').textContent = (core.dictSize() / 10000).toFixed(1) + ' 万+';
 })();
 
