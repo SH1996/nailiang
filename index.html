@@ -696,9 +696,6 @@ textarea{resize:vertical;}
 }
 .result-status__text span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 
-.mode-switch{margin-top:var(--sp-3);display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);}
-.mode-switch__hint{font-size:var(--fs-2xs);color:var(--text-4);}
-
 .result-content{
   flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
   padding:var(--sp-6) var(--sp-5) calc(var(--sp-16) + var(--safe-bottom));
@@ -1867,8 +1864,6 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
   min-height:26px;
 }
 .result-status__text{font-size:var(--fs-xs);}
-.mode-switch{margin-top:6px;}
-.mode-switch__hint{display:none;}
 .result-tabs{
   padding-top:6px;
   padding-bottom:6px;
@@ -2465,13 +2460,7 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
         </div>
       </div>
 
-      <div class="mode-switch">
-        <div class="segmented" id="resultModeSwitch" role="tablist" aria-label="切换推演方式">
-          <button type="button" class="segmented__item" data-action="mode" data-mode="local" aria-selected="true" role="tab">本地内核</button>
-          <button type="button" class="segmented__item" data-action="mode" data-mode="ai" aria-selected="false" role="tab">AI 深度分析</button>
-        </div>
-        <span class="mode-switch__hint" id="modeHint2">切换后用同一问题重推</span>
-      </div>
+      <!-- 推演方式已收进设置面板；此处只保留当前模式徽标（modeBadge） -->
 
       <!-- 分节跳转：结果页各章节快速定位 -->
       <nav class="jump-bar" id="jumpBar" aria-label="结果章节导航" hidden></nav>
@@ -51842,7 +51831,7 @@ function Viz(){
   var cfgBase = $('cfgBaseUrl'), cfgKey = $('cfgApiKey'), cfgModel = $('cfgModel');
   var cfgPrefetch = $('cfgPrefetch');
   var transText = $('transText'), modeBadge = $('modeBadge');
-  var modeHint = $('modeHint'), modeHint2 = $('modeHint2');  // modeHint 已从首页移除，可能为 null
+  var modeHint = $('modeHint');  // 首页提示已移除，可能为 null
   var cfgModeSwitch = $('cfgModeSwitch');
   var settingsMode = 'ai';   // 设置里持久化的默认方式；结果页的临时切换不改它
   var lensBar = $('lensBar'), lensGrid = $('lensGrid'), lensHint = $('lensHint'), lensPrefetch = $('lensPrefetch');
@@ -52741,16 +52730,12 @@ function Viz(){
   }
 
   /* ---------- 模式切换 ----------
-     persist=true 表示这是设置面板里改「默认方式」，写入并保存；
-     结果页的临时切换只影响当前会话，不动默认偏好。 */
+     模式只在设置面板里选择（默认 AI），结果页不再放切换框。
+     persist=true 表示把当前方式写入默认偏好并保存。 */
   function setMode(next, persist){
     mode = next === 'ai' ? 'ai' : 'local';
     syncModeButtons(mode);
     modeBadge.textContent = mode === 'ai' ? 'AI 深度分析' : '本地内核';
-    if (modeHint) modeHint.textContent = mode === 'ai'
-      ? 'AI 模式：需填写 API Key，联网获取更贴合语境的深度分析，还能切换镜头追问。'
-      : '本地内核：离线可用，基于真实词库与贝叶斯推理，立即出结果。';
-    if (modeHint2) modeHint2.textContent = mode === 'ai' ? '切换后用同一问题重推' : '离线可推，无需联网';
     if (persist){
       settingsMode = mode;
       persistConfig();
@@ -52884,8 +52869,8 @@ function Viz(){
         break;
 
       case 'mode':
-        /* 设置面板里改的是「默认方式」→ 持久化；结果页切换只影响当前会话 */
-        setMode(el.getAttribute('data-mode'), !!el.closest('[data-mode-source="settings"]'));
+        /* 只有设置面板里有模式按钮，切换即写入默认偏好 */
+        setMode(el.getAttribute('data-mode'), true);
         break;
 
       case 'start':
