@@ -2245,6 +2245,43 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
 [data-theme="paper"] .view-tabs__item.is-active{ color:#fff; }
 [data-theme="paper"] .lens-card.is-active{ color:var(--gold-600); }
 
+/* ---------- 结论摘要：概率诚实说明 ---------- */
+.verdict__honest{
+  margin-top:var(--sp-3); padding-top:9px;
+  border-top:1px dashed var(--border-1);
+  font-size:var(--fs-2xs); color:var(--text-4); line-height:1.6;
+}
+
+/* ---------- 首页顶栏：体检入口常驻可见 ---------- */
+.topbar__actions{ display:flex; align-items:center; gap:6px; }
+.topbar__probe{
+  display:inline-flex; align-items:center; gap:5px;
+  min-height:30px; padding:0 10px; border-radius:999px;
+  border:1px solid var(--border-1); background:rgba(255,255,255,.03);
+  color:var(--text-3); font-size:var(--fs-xs); font-weight:600;
+  cursor:pointer; transition:border-color 160ms ease,color 160ms ease;
+}
+.topbar__probe .kernel-probe__dot{ width:6px;height:6px;flex-basis:6px; }
+.topbar__probe:active{ border-color:var(--border-gold); color:var(--gold-300); }
+.foot-note__audit{ color:var(--gold-300); }
+
+/* ---------- 首页空输入提示 ---------- */
+.input-error{
+  margin:8px 2px 0; font-size:var(--fs-xs); line-height:1.5;
+  color:#f0b8a8;
+}
+.input-error.is-shake{ animation:errShake 320ms var(--ease-out); }
+@keyframes errShake{ 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+
+/* ---------- 首页最近推演 ---------- */
+.chip--recent{ border-color:var(--border-gold); color:var(--gold-300); }
+[data-theme="paper"] .chip--recent{ color:var(--gold-600); }
+
+/* ---------- 结果状态栏：去追问快捷入口 ---------- */
+.result-status__actions{ display:flex; align-items:center; gap:6px; }
+#jumpFollowup{ color:var(--gold-300); border-color:var(--border-gold); }
+[data-theme="paper"] #jumpFollowup{ color:var(--gold-600); }
+
 </style>
 </head>
 <body>
@@ -2261,7 +2298,12 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
         <span class="brand__name">耐良</span>
         <span class="brand__tag">冷静下棋</span>
       </div>
-      <button type="button" class="btn btn--ghost btn--sm" data-action="settings">设置</button>
+      <div class="topbar__actions">
+        <button type="button" class="topbar__probe" data-action="audit" aria-label="内核体检">
+          <span class="kernel-probe__dot" aria-hidden="true"></span><span>体检</span>
+        </button>
+        <button type="button" class="btn btn--ghost btn--sm" data-action="settings">设置</button>
+      </div>
     </div>
 
     <div class="home-body scroll-y">
@@ -2277,7 +2319,10 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
           <span class="field__hint">越具体越好</span>
         </label>
         <textarea id="promptInput" class="textarea" placeholder="比如：我该不该现在辞职，去做那个自由职业的机会？"></textarea>
+        <p class="input-error" id="promptError" hidden>先写下你的问题，或点上面的示例，再开始推演。</p>
       </div>
+
+      <div class="home-section" id="recentZone" hidden></div>
 
       <div class="home-section">
         <div class="section-label">试着摆一局</div>
@@ -2300,15 +2345,9 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
         </p>
       </div>
 
-      <button type="button" class="kernel-probe" data-action="audit">
-        <span class="kernel-probe__dot" aria-hidden="true"></span>
-        <span class="kernel-probe__label">内核体检</span>
-        <span class="kernel-probe__meta" id="kernelMeta">正在统计…</span>
-        <span class="kernel-probe__chev" aria-hidden="true">›</span>
-      </button>
-
       <p class="foot-note">
         内核含 <strong id="dictSizeLabel">3 万+</strong> 条真实词条 · 八大决策领域 · 六维风险模型<br>
+        <span class="foot-note__audit" id="kernelMeta">正在统计…</span><br>
         AI 模式需先在「设置」填写 API Key。Key 只存在本机浏览器。
       </p>
     </div>
@@ -2343,7 +2382,10 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
           <span class="status-dot" id="statusDot" aria-hidden="true"></span>
           <span id="statusText">准备中…</span>
         </div>
-        <button type="button" class="btn btn--ghost btn--sm" id="stopBtn" data-action="stop">停止</button>
+        <div class="result-status__actions">
+          <button type="button" class="btn btn--ghost btn--sm" id="jumpFollowup" data-action="jumpFollowup" hidden>去追问 ↓</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="stopBtn" data-action="stop">停止</button>
+        </div>
       </div>
 
       <div class="mode-switch">
@@ -2498,9 +2540,9 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
   <label class="switch" for="cfgPrefetch">
     <span class="switch__text">
       <span class="switch__title">后台补齐其余视角</span>
-      <span class="switch__desc">生成完一个视角后，自动把另外三个也生成好，切换时秒开。会多花约三倍 token。</span>
+      <span class="switch__desc">默认关闭。开启后一次推演会发 4 个请求、多花约 3 倍 token，换来回切换时秒开。按需开启。</span>
     </span>
-    <input type="checkbox" id="cfgPrefetch" class="switch__input" checked>
+    <input type="checkbox" id="cfgPrefetch" class="switch__input">
     <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
   </label>
 
@@ -3150,7 +3192,7 @@ NLData.RULES = [
   {id:"irreversible_signed", when:["已经签","已经答应","已经承诺","已交","付了","定了"], effect:{reversibility:2, riskUp:1}, note:"已发生不可逆动作，可逆性下降"},
   {id:"irreversible_none", when:["还没签","还没定","只是想","考虑中","在想"], effect:{reversibility:-2}, note:"尚未承诺，可逆性高"},
   {id:"money_pressure", when:["首付","月供","贷款","债务","还款","房贷","现金"], effect:{finWeight:2}, note:"财务维度权重提高"},
-  {id:"family_factor", when:["孩子","父母","婆媳","家里","老人","家庭"], effect:{relWeight:2, emoWeight:1}, note:"家庭关系维度权重提高"},
+  {id:"family_factor", when:["孩子","父母","婆媳","家里","老人","家庭","养家","要养","抚养","养活","赡养","一家"], effect:{relWeight:2, emoWeight:1}, note:"家庭关系维度权重提高"},
   {id:"time_long", when:["三个月","半年","一年","几年","长期","多年"], effect:{timeWeight:2}, note:"时间维度权重提高"},
   {id:"emotion_negative", when:["焦虑","崩溃","睡不着","心累","撑不住","绝望"], effect:{emoWeight:2, calmFirst:1}, note:"强负面情绪：先安抚再分析"},
   {id:"info_lack", when:["不知道","不清楚","不了解","没信息","没查","不确定"], effect:{infoWeight:2}, note:"信息不足：优先信息收集路径"},
@@ -3165,7 +3207,8 @@ NLData.RULES = [
   {id:"cash_buffer", when:["存款","积蓄","应急金","攒了","有积蓄","半年生活费"], effect:{buffer:1, finWeight:-1}, note:"现金缓冲充足"},
   {id:"cash_tight", when:["没钱","紧张","月光","借","欠款","刷信用卡"], effect:{buffer:-1, finWeight:2, riskUp:1}, note:"现金紧张，抗风险能力低"},
   {id:"option_compare", when:["或者","还是","两个选择","A 还是","B 还是","对比","比较"], effect:{compare:1}, note:"多方案比较情境"},
-  {id:"fear_regret", when:["后悔","错过","来不及","遗憾","不甘"], effect:{emoWeight:1, regret:1}, note:"后悔恐惧驱动，需区分情绪与事实"}
+  {id:"fear_regret", when:["后悔","错过","来不及","遗憾","不甘"], effect:{emoWeight:1, regret:1}, note:"后悔恐惧驱动，需区分情绪与事实"},
+  {id:"hesitant", when:["纠结","犹豫","拿不准","举棋不定","下不了决心","很矛盾","纠结要不要"], effect:{emoWeight:1.2, calmFirst:0.6, infoWeight:1}, note:"纠结状态：先稳住、补信息，别急着定"}
 ];
 
 /* ---------- 案例模式：典型情境 → 领域权重 + 强调点 ---------- */
@@ -49796,6 +49839,17 @@ function BayesEngine(){
       a -= 0.4; reasons.push('现金缓冲不足，高投入路径的容错空间很小');
     }
 
+    // 家庭责任重 → 稳妥低风险路径加分，激进切换减分
+    // （relWeight 由「孩子/父母/家庭/老人」等规则抬高，是有家人要顾的真实信号）
+    if ((f.relWeight || 0) > 1.2){
+      if (/稳住|维持|等待|观望|准备|暗中|保守|保留|兼职|试水/.test(path.t)){
+        a += 0.3; reasons.push('有家人要顾，稳妥、可回头的路径更适配');
+      }
+      if (/全力|一次性|直接|切换|辞职|全押|孤注/.test(path.t)){
+        a -= 0.28; reasons.push('有家庭责任，高波动路径的容错空间有限');
+      }
+    }
+
     // 重复模式 → 单次沟通类减分
     if (f.pattern > 0 && /沟通|谈一次|结构化沟通/.test(path.t)){
       a -= 0.35; reasons.push('存在重复模式，单次沟通难以改变局面');
@@ -49847,7 +49901,7 @@ function BayesEngine(){
     var affinities = paths.map(function(p){ return self.pathAffinity(p, analysis); });
 
     var likelihoods = affinities.map(function(a){
-      return Math.exp(clamp(a.affinity, -1.6, 1.6) * 0.68);
+      return Math.exp(clamp(a.affinity, -1.6, 1.6) * 0.9);
     });
     var unnorm = priors.map(function(p, i){ return p * likelihoods[i]; });
     var sum = unnorm.reduce(function(a, b){ return a + b; }, 0) || 1;
@@ -50243,8 +50297,11 @@ function ReportBuilder(){
     out.push('## 四、最可能的那条路');
     out.push('### ' + best.id + '、' + best.t);
     out.push(causal.chain);
-    out.push('\n**我对它的把握**：' + Math.round(prob.certainty * 100) +
-      '% 的相对确定性（基于第一名与第二名的概率差）。这不是对结果的把握，是对当前信息下排序的把握。');
+    var sortedP = paths.map(function(x){ return x.p; }).sort(function(a, b){ return b - a; });
+    var lead = Math.round((sortedP[0] - (sortedP[1] || 0)) * 10) / 10;
+    out.push('\n**我有多确定**：第一名领先第二名 ' + lead + ' 个百分点。' +
+      (lead <= 5 ? '差距落在误差范围内，可以当作并列，别押单一答案。'
+                 : '排序方向较清楚，但这只是当前信息下的估计，不是对结果的把握。'));
     out.push('\n**这不是必然。** 两个可能改变它的变量：');
     out.push(causal.variables.map(function(v, i){ return (i + 1) + '. ' + v; }).join('\n'));
     out.push('\n' + causal.caveat);
@@ -51194,7 +51251,6 @@ function Viz(){
     var second = ranked[1];
     var gap = second ? Math.round((best.p - second.p) * 10) / 10 : 0;
     var risk = result.risks && result.risks[p.bestIdx];
-    var certainty = Math.round((p.certainty || 0) * 100);
     var tie = gap <= 5;
 
     var h = '<div class="verdict">';
@@ -51216,15 +51272,21 @@ function Viz(){
     h += '<div class="verdict__tags">';
     h += '<span class="verdict__tag">代价 <strong>' + esc(risk ? risk.level : '—') + '</strong></span>';
     h += '<span class="verdict__tag">第二名 <strong>' + esc(second ? second.id + ' ' + second.p + '%' : '—') + '</strong></span>';
-    h += '<span class="verdict__tag">确定性 <strong>' + certainty + '%</strong></span>';
+    /* 「确定性 X%」会被读成「这个结论只有 X% 可信」——方向正好反了。
+       改成人话：直接说前两名差多少点、够不够拉开。 */
+    h += '<span class="verdict__tag">领先幅度 <strong>' +
+         (tie ? '并列' : ('差 ' + gap + ' 点')) + '</strong></span>';
     h += '</div>';
 
     if (tie){
-      h += '<div class="verdict__note">前两名只差 ' + gap + ' 个百分点，实际可以当作并列。先补上缺的那个数字，再决定。' +
+      h += '<div class="verdict__note">前两名只差 ' + gap + ' 个百分点，可以当作并列。这类事别押注单一答案，先补上最缺的那个信息再定。' +
            '</div>';
     } else if (gap >= 15){
-      h += '<div class="verdict__note">第一条领先第二名 ' + gap + ' 个百分点，排序比较清楚。</div>';
+      h += '<div class="verdict__note">第一条领先第二名 ' + gap + ' 个百分点，排序比较清楚——但仍是估计，不是定数。</div>';
+    } else {
+      h += '<div class="verdict__note">第一条略领先 ' + gap + ' 个百分点，差距不大。这几个数字是排序参考，不是精确测算。</div>';
     }
+    h += '<div class="verdict__honest">这些百分比是结合你描述的排序估计，换个说法或补一条信息就会变。看相对高低，别看小数点。</div>';
     h += '</div>';
     return h;
   };
@@ -51539,7 +51601,6 @@ function Viz(){
     var ranked = paths.map(function(x, i){ return { i:i, id:x.id, p:x.p }; }).sort(function(x, y){ return y.p - x.p; });
     var second = ranked[1];
     var gap = second ? Math.round((best.p - second.p) * 10) / 10 : 0;
-    var certainty = Math.round((p.certainty || 0) * 100);
     var toneMap = { negative:'偏负面', positive:'偏正面', neutral:'平稳' };
     var urgMap = { high:'时间很紧', medium:'有点赶但还来得及', low:'时间相对宽裕' };
     var revMap = { high:'这一步很难回头', medium:'回头要付一点代价', low:'随时可以退回来' };
@@ -51586,10 +51647,10 @@ function Viz(){
          '<div class="ker__title">这个结论有多可信</div>';
     if (gap <= 5){
       h += '<p>第一名 <b>' + esc(best.id) + '</b> 和第二名 <b>' + esc(second ? second.id : '—') + '</b> 只差 ' +
-           gap + ' 个百分点，确定性 ' + certainty + '%。<b>请把它们当作并列</b>，先补上缺的那个数字，再排序。</p>';
+           gap + ' 个百分点，<b>请把它们当作并列</b>——这个差距落在误差范围内，先补上缺的那个数字再排序。</p>';
     } else {
-      h += '<p>第一名 <b>' + esc(best.id) + '</b> 领先第二名 ' + gap + ' 个百分点，确定性 ' + certainty +
-           '%。排序方向清楚，但概率本身仍是估计，不是命运。</p>';
+      h += '<p>第一名 <b>' + esc(best.id) + '</b> 领先第二名 ' + gap +
+           ' 个百分点，排序方向比较清楚；但这仍是当前信息下的估计，不是命运。</p>';
     }
     h += '<p class="ker__caveat">凡是数字都可能更新：只要你补进一个新事实，重推一次，排序就可能变。</p>';
     h += '</div></li>';
@@ -51607,7 +51668,7 @@ function Viz(){
     h += metric('情绪强度', Math.round(a.emotion.intensity * 100) + '%', toneMap[a.emotion.tone] || '平稳');
     h += metric('紧迫度', { high:'高', medium:'中', low:'低' }[a.urgency] || '—', '');
     h += metric('可逆性', { high:'难回头', medium:'一般', low:'易回头' }[a.reversibility] || '—', '');
-    h += metric('排序确定性', certainty + '%', '一二名概率差 ' + gap + ' 点');
+    h += metric('一二名差距', gap + ' 点', gap <= 5 ? '在误差范围内，算并列' : '差距清楚，但仍非定数');
     h += metric('命中规则', a.rules.length + ' 条', a.rules.length ? a.rules.map(function(r){ return r.id; }).slice(0, 3).join('、') : '无');
     h += '</div></details>';
 
@@ -51628,6 +51689,7 @@ function Viz(){
 
   var STORE_KEY = 'nailiang_settings_v1';
   var SIG_KEY = 'nailiang_signals_v1';
+  var HISTORY_KEY = 'nailiang_recent_v1';
   var DEFAULT_BASE = 'https://api.deepseek.com/v1';
   var DEFAULT_MODEL = 'deepseek-flash';
 
@@ -51691,7 +51753,7 @@ function Viz(){
 
   /* ---------- 配置 ---------- */
   function loadConfig(){
-    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, theme:'ink', prefetch:true };
+    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, theme:'ink', prefetch:false };
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (raw){
@@ -51726,7 +51788,7 @@ function Viz(){
     cfgBase.value = c.baseUrl;
     cfgKey.value = c.apiKey;
     cfgModel.value = c.model;
-    if (cfgPrefetch) cfgPrefetch.checked = c.prefetch !== false;
+    if (cfgPrefetch) cfgPrefetch.checked = c.prefetch === true;
     applyTheme(c.theme, false);
   }
 
@@ -51760,10 +51822,42 @@ function Viz(){
     try { localStorage.setItem(SIG_KEY, JSON.stringify(all)); } catch (e) {}
   }
 
+  /* ---------- 最近推演的问题（跨会话保留，最多 5 条） ---------- */
+  function loadRecent(){
+    try {
+      var raw = localStorage.getItem(HISTORY_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.slice(0, 5) : [];
+    } catch (e) { return []; }
+  }
+  function rememberQuestion(q){
+    q = String(q || '').trim();
+    if (!q) return;
+    var arr = loadRecent().filter(function(x){ return x !== q; });
+    arr.unshift(q);
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(arr.slice(0, 5))); } catch (e) {}
+  }
+  function renderRecent(){
+    var box = $('recentZone');
+    if (!box) return;
+    var arr = loadRecent();
+    if (!arr.length){ box.hidden = true; return; }
+    box.hidden = false;
+    var h = '<div class="section-label">最近推演</div><div class="examples">';
+    arr.forEach(function(q, i){
+      var short = q.length > 18 ? q.slice(0, 18) + '…' : q;
+      h += '<button type="button" class="chip chip--recent" data-action="recent" data-index="' + i +
+           '" title="' + esc(q) + '">' + esc(short) + '</button>';
+    });
+    h += '</div>';
+    box.innerHTML = h;
+  }
+
   /* ---------- 视图 ---------- */
   function showView(name){
     Object.keys(views).forEach(function(k){ views[k].classList.remove('active'); });
     views[name].classList.add('active');
+    if (name === 'home') renderRecent();
   }
 
   /* ---------- 设置面板 ---------- */
@@ -51848,7 +51942,17 @@ function Viz(){
 
   /* ---------- 开始推演 ---------- */
   function startAnalysis(question){
+    /* 空输入曾经静默失败：按钮像坏了一样。先明确提示，再聚焦输入框。 */
+    if (!question || !String(question).trim()){
+      var pe = $('promptError');
+      if (pe){ pe.hidden = false; pe.classList.remove('is-shake'); void pe.offsetWidth; pe.classList.add('is-shake'); }
+      if ($('promptInput')) $('promptInput').focus();
+      return;
+    }
+    var peOk = $('promptError'); if (peOk) peOk.hidden = true;
+
     currentQuestion = question;
+    rememberQuestion(question);
     var cfg = loadConfig();
 
     if (mode === 'ai' && !cfg.apiKey){
@@ -52040,7 +52144,7 @@ function Viz(){
   /* 主视角好了之后，把其余三个排进后台队列（并发 2） */
   function prefetchRest(){
     var cfg = loadConfig();
-    if (cfg.prefetch !== false){
+    if (cfg.prefetch === true){
       lenses.list().forEach(function(l){
         if (l.id === 'full') return;
         var st = lensStore[l.id];
@@ -52255,6 +52359,7 @@ function Viz(){
   function setAiZones(show){
     lensBar.hidden = !show;
     followupZone.hidden = !show;
+    var jf = $('jumpFollowup'); if (jf) jf.hidden = !show;
   }
 
   function renderLensGrid(){
@@ -52433,14 +52538,18 @@ function Viz(){
         if (EXAMPLES[idx]){ promptInput.value = EXAMPLES[idx]; promptInput.focus(); }
         break;
 
+      case 'recent':
+        var ri = parseInt(el.getAttribute('data-index'), 10);
+        var recent = loadRecent();
+        if (recent[ri]){ promptInput.value = recent[ri]; promptInput.focus(); }
+        break;
+
       case 'mode':
         setMode(el.getAttribute('data-mode'));
         break;
 
       case 'start':
-        var q = promptInput.value.trim();
-        if (!q){ promptInput.focus(); return; }
-        startAnalysis(q);
+        startAnalysis(promptInput.value.trim());
         break;
 
       case 'settings': openSettings(); break;
@@ -52531,6 +52640,11 @@ function Viz(){
         setTimeout(function(){ promptInput.focus(); }, 120);
         break;
 
+      case 'jumpFollowup':
+        scrollToSection('followupZone');
+        if (followupInput) setTimeout(function(){ try { followupInput.focus({ preventScroll:true }); } catch (e) {} }, 120);
+        break;
+
       case 'copy': copyResult(); break;
     }
   });
@@ -52548,6 +52662,9 @@ function Viz(){
   });
 
   document.addEventListener('input', function(e){
+    if (e.target === promptInput){
+      var pe = $('promptError'); if (pe && !pe.hidden) pe.hidden = true;
+    }
     if (e.target === followupInput){
       followupInput.style.height = 'auto';
       followupInput.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
@@ -52570,6 +52687,7 @@ function Viz(){
   fillConfigForm();
   setMode('local');
   setReportShell(null, null);
+  renderRecent();
   $('dictSizeLabel').textContent = (core.dictSize() / 10000).toFixed(1) + ' 万+';
 })();
 
