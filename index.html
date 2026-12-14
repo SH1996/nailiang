@@ -2330,6 +2330,16 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
 .snapshot-card__body{ font-size:var(--fs-sm); color:var(--text-2); line-height:var(--lh-relaxed); white-space:pre-wrap; }
 .snapshot-card__act{ display:flex; gap:var(--sp-2); margin-top:var(--sp-3); }
 .snapshot-card__act .btn{ flex:1; }
+
+/* 首页示例按分类分组 */
+.ex-groups{ display:flex; flex-direction:column; gap:var(--sp-4); margin-top:var(--sp-2); }
+.ex-group{ border-left:2px solid var(--border-gold); padding-left:var(--sp-3); }
+.ex-group__cat{
+  font-size:var(--fs-2xs); font-weight:700; color:var(--gold-300);
+  letter-spacing:var(--tracking-wide); margin-bottom:var(--sp-2);
+}
+[data-theme="paper"] .ex-group__cat{ color:var(--gold-600); }
+.ex-group .examples{ margin-top:0; gap:var(--sp-2); }
 </style>
 </head>
 <body>
@@ -2371,24 +2381,41 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
       <div class="home-section" id="snapshotZone" hidden></div>
 
       <div class="home-section">
-        <div class="section-label">试着摆一局</div>
-        <div class="examples">
-          <button type="button" class="chip" data-action="example" data-index="0">要不要辞职</button>
-          <button type="button" class="chip" data-action="example" data-index="1">关系要不要继续</button>
-          <button type="button" class="chip" data-action="example" data-index="2">买房时机</button>
-          <button type="button" class="chip" data-action="example" data-index="3">外地 offer</button>
+        <div class="section-label">试着摆一局 · 挑一个话题</div>
+        <div class="ex-groups">
+          <div class="ex-group">
+            <div class="ex-group__cat">职业与事业</div>
+            <div class="examples">
+              <button type="button" class="chip" data-action="example" data-group="0" data-index="0">要不要辞职</button>
+              <button type="button" class="chip" data-action="example" data-group="0" data-index="1">外地 offer</button>
+              <button type="button" class="chip" data-action="example" data-group="0" data-index="2">转行焦虑</button>
+            </div>
+          </div>
+          <div class="ex-group">
+            <div class="ex-group__cat">关系与情感</div>
+            <div class="examples">
+              <button type="button" class="chip" data-action="example" data-group="1" data-index="0">关系要不要继续</button>
+              <button type="button" class="chip" data-action="example" data-group="1" data-index="1">该不该摊牌</button>
+              <button type="button" class="chip" data-action="example" data-group="1" data-index="2">异地要不要坚持</button>
+            </div>
+          </div>
+          <div class="ex-group">
+            <div class="ex-group__cat">钱与大事</div>
+            <div class="examples">
+              <button type="button" class="chip" data-action="example" data-group="2" data-index="0">买房时机</button>
+              <button type="button" class="chip" data-action="example" data-group="2" data-index="1">要不要投资</button>
+              <button type="button" class="chip" data-action="example" data-group="2" data-index="2">提前还贷</button>
+            </div>
+          </div>
+          <div class="ex-group">
+            <div class="ex-group__cat">人生选择</div>
+            <div class="examples">
+              <button type="button" class="chip" data-action="example" data-group="3" data-index="0">读研还是工作</button>
+              <button type="button" class="chip" data-action="example" data-group="3" data-index="1">要不要创业</button>
+              <button type="button" class="chip" data-action="example" data-group="3" data-index="2">留下还是回家</button>
+            </div>
+          </div>
         </div>
-      </div>
-
-      <div class="home-section">
-        <div class="section-label">推演方式</div>
-        <div class="segmented" id="modeSwitch" role="tablist" aria-label="推演方式">
-          <button type="button" class="segmented__item" data-action="mode" data-mode="local" aria-selected="true" role="tab">本地内核</button>
-          <button type="button" class="segmented__item" data-action="mode" data-mode="ai" aria-selected="false" role="tab">AI 深度分析</button>
-        </div>
-        <p class="field__hint" id="modeHint" style="margin-top:var(--sp-3);line-height:var(--lh-snug)">
-          本地内核：离线可用，基于真实词库与贝叶斯推理，立即出结果。
-        </p>
       </div>
 
       <p class="foot-note">
@@ -2560,6 +2587,17 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
   <div class="sheet__head">
     <h2 class="sheet__title">设置</h2>
     <p class="sheet__desc">本地内核开箱即用；AI 模式需要兼容 OpenAI 的接口。</p>
+  </div>
+
+  <div class="field" data-mode-source="settings">
+    <span class="field__label">默认推演方式</span>
+    <div class="segmented" id="cfgModeSwitch" role="tablist" aria-label="默认推演方式">
+      <button type="button" class="segmented__item" data-action="mode" data-mode="local" aria-selected="false" role="tab">本地内核</button>
+      <button type="button" class="segmented__item" data-action="mode" data-mode="ai" aria-selected="true" role="tab">AI 深度分析</button>
+    </div>
+    <p class="field__hint" style="margin-top:var(--sp-3);line-height:var(--lh-snug)">
+      默认用哪种方式推演。本地内核离线即可用；AI 深度分析更贴合你的描述，需先填写 API Key。
+    </p>
   </div>
 
   <label class="field" for="cfgBaseUrl">
@@ -51756,11 +51794,28 @@ function Viz(){
   var DEFAULT_BASE = 'https://api.deepseek.com/v1';
   var DEFAULT_MODEL = 'deepseek-flash';
 
-  var EXAMPLES = [
-    '我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。',
-    '这段关系要不要继续？我们总是为同一件事吵架，我已经很累了，但我又怕后悔。',
-    '现在是不是买房的好时机？首付差 20 万，担心房价继续跌，家里人也催。',
-    '是否该接受外地的高薪 offer，搬离现在的城市？'
+  /* 首页示例按四个分类组织，每类三条具体问题；越具体越能推演出有用的结果 */
+  var EXAMPLE_GROUPS = [
+    [ /* 职业与事业 */
+      '我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。',
+      '外地有个高薪 offer，比现在多 40%，但要搬离生活的城市、离开家人，该不该接？',
+      '在现在的岗位干了五年，没晋升也不开心，想转行又怕一切归零，该不该换赛道？'
+    ],
+    [ /* 关系与情感 */
+      '这段关系要不要继续？我们总是为同一件事吵架，我已经很累了，但我又怕后悔。',
+      '我怀疑伴侣隐瞒了一件对我很重要的事，要不要摊牌问清楚？怕问了反而把关系推到尽头。',
+      '异地恋一年，见面很少，对方也没给出明确的未来计划，要不要继续等下去？'
+    ],
+    [ /* 钱与大事 */
+      '现在是不是买房的好时机？首付差 20 万，担心房价继续跌，家里人也催。',
+      '手上有 20 万闲钱，是投进股票基金，还是留着当现金缓冲？我风险承受力一般。',
+      '房贷还有 20 年，手里攒了一笔钱，要不要提前还贷？还是拿去做别的更划算？'
+    ],
+    [ /* 人生选择 */
+      '是继续读研还是直接工作？家里条件一般，读研要两年，我很纠结哪个对长远更好。',
+      '有个朋友拉我一起创业，我有点心动但也没把握，要不要入伙？我现在的工作还算稳定。',
+      '在大城市打拼还是回老家发展？大城市机会多但压力大，回去安稳但圈子小。'
+    ]
   ];
 
   /* ---------- 实例与 DOM ---------- */
@@ -51781,7 +51836,9 @@ function Viz(){
   var cfgBase = $('cfgBaseUrl'), cfgKey = $('cfgApiKey'), cfgModel = $('cfgModel');
   var cfgPrefetch = $('cfgPrefetch');
   var transText = $('transText'), modeBadge = $('modeBadge');
-  var modeHint = $('modeHint'), modeHint2 = $('modeHint2');
+  var modeHint = $('modeHint'), modeHint2 = $('modeHint2');  // modeHint 已从首页移除，可能为 null
+  var cfgModeSwitch = $('cfgModeSwitch');
+  var settingsMode = 'ai';   // 设置里持久化的默认方式；结果页的临时切换不改它
   var lensBar = $('lensBar'), lensGrid = $('lensGrid'), lensHint = $('lensHint'), lensPrefetch = $('lensPrefetch');
   var followupZone = $('followupZone');
   var followupInput = $('followupInput'), followupThread = $('followupThread');
@@ -51817,7 +51874,7 @@ function Viz(){
 
   /* ---------- 配置 ---------- */
   function loadConfig(){
-    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, theme:'ink', prefetch:false };
+    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, theme:'ink', prefetch:false, mode:'ai' };
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (raw){
@@ -51828,6 +51885,7 @@ function Viz(){
           if (typeof o.model === 'string' && o.model.trim()) cfg.model = o.model.trim();
           if (typeof o.theme === 'string') cfg.theme = o.theme;
           if (typeof o.prefetch === 'boolean') cfg.prefetch = o.prefetch;
+          if (o.mode === 'local' || o.mode === 'ai') cfg.mode = o.mode;
         }
       }
     } catch (e) {}
@@ -51841,7 +51899,8 @@ function Viz(){
         apiKey: cfgKey.value.trim(),
         model: cfgModel.value.trim() || DEFAULT_MODEL,
         theme: loadConfig().theme,
-        prefetch: !!(cfgPrefetch && cfgPrefetch.checked)
+        prefetch: !!(cfgPrefetch && cfgPrefetch.checked),
+        mode: settingsMode
       }));
       return true;
     } catch (e) { return false; }
@@ -51849,11 +51908,20 @@ function Viz(){
 
   function fillConfigForm(){
     var c = loadConfig();
+    settingsMode = (c.mode === 'local' || c.mode === 'ai') ? c.mode : 'ai';
     cfgBase.value = c.baseUrl;
     cfgKey.value = c.apiKey;
     cfgModel.value = c.model;
     if (cfgPrefetch) cfgPrefetch.checked = c.prefetch === true;
+    syncModeButtons(settingsMode);
     applyTheme(c.theme, false);
+  }
+
+  /* 同步所有模式按钮的选中态；modeSwitch 已在首页删除，只剩设置面板与结果页两处 */
+  function syncModeButtons(m){
+    document.querySelectorAll('[data-action="mode"]').forEach(function(btn){
+      btn.setAttribute('aria-selected', btn.getAttribute('data-mode') === m ? 'true' : 'false');
+    });
   }
 
   function applyTheme(theme, save){
@@ -52021,6 +52089,7 @@ function Viz(){
     });
     /* 配置恢复默认并同步表单（fillConfigForm 内部会重新 loadConfig） */
     fillConfigForm();
+    setMode(settingsMode, false);   // 模式也恢复到默认 AI
     signalChecked = {};
     hideSnapshot();
     renderRecent();
@@ -52665,18 +52734,21 @@ function Viz(){
     }
   }
 
-  /* ---------- 模式切换 ---------- */
-  function setMode(next){
+  /* ---------- 模式切换 ----------
+     persist=true 表示这是设置面板里改「默认方式」，写入并保存；
+     结果页的临时切换只影响当前会话，不动默认偏好。 */
+  function setMode(next, persist){
     mode = next === 'ai' ? 'ai' : 'local';
-    document.querySelectorAll('[data-action="mode"]').forEach(function(btn){
-      btn.setAttribute('aria-selected', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
-    });
+    syncModeButtons(mode);
     modeBadge.textContent = mode === 'ai' ? 'AI 深度分析' : '本地内核';
-    var hint = mode === 'ai'
+    if (modeHint) modeHint.textContent = mode === 'ai'
       ? 'AI 模式：需填写 API Key，联网获取更贴合语境的深度分析，还能切换镜头追问。'
       : '本地内核：离线可用，基于真实词库与贝叶斯推理，立即出结果。';
-    modeHint.textContent = hint;
-    modeHint2.textContent = mode === 'ai' ? '切换后用同一问题重推' : '离线可推，无需联网';
+    if (modeHint2) modeHint2.textContent = mode === 'ai' ? '切换后用同一问题重推' : '离线可推，无需联网';
+    if (persist){
+      settingsMode = mode;
+      persistConfig();
+    }
   }
 
   /* ---------- 复制 ---------- */
@@ -52778,8 +52850,10 @@ function Viz(){
 
     switch (action){
       case 'example':
-        var idx = parseInt(el.getAttribute('data-index'), 10);
-        if (EXAMPLES[idx]){ promptInput.value = EXAMPLES[idx]; promptInput.focus(); }
+        var g = parseInt(el.getAttribute('data-group'), 10) || 0;
+        var idx = parseInt(el.getAttribute('data-index'), 10) || 0;
+        var grp = EXAMPLE_GROUPS[g];
+        if (grp && grp[idx]){ promptInput.value = grp[idx]; promptInput.focus(); }
         break;
 
       case 'recent':
@@ -52804,7 +52878,8 @@ function Viz(){
         break;
 
       case 'mode':
-        setMode(el.getAttribute('data-mode'));
+        /* 设置面板里改的是「默认方式」→ 持久化；结果页切换只影响当前会话 */
+        setMode(el.getAttribute('data-mode'), !!el.closest('[data-mode-source="settings"]'));
         break;
 
       case 'start':
@@ -52948,7 +53023,7 @@ function Viz(){
 
   /* ---------- 初始化 ---------- */
   fillConfigForm();
-  setMode('local');
+  setMode(settingsMode, false);   // 默认方式来自设置，默认 AI
   setReportShell(null, null);
   renderRecent();
   $('dictSizeLabel').textContent = (core.dictSize() / 10000).toFixed(1) + ' 万+';
