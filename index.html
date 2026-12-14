@@ -2129,6 +2129,10 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
 .sens-item{ padding:12px 14px; border-radius:12px; border:1px solid var(--border-1); background:var(--surface-2); }
 .sens-item__top{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .sens-item__name{ font-size:var(--fs-sm); font-weight:700; color:var(--text-1); }
+.sens-item__plain{
+  font-size:var(--fs-2xs); color:var(--text-4); line-height:var(--lh-snug);
+  margin-top:4px;
+}
 .sens-item__flag{
   flex:0 0 auto; font-size:10px; color:var(--gold-300);
   padding:2px 7px; border:1px solid var(--border-gold); border-radius:999px;
@@ -50559,18 +50563,19 @@ function ScenarioEngine(){
 function SensitivityEngine(){
 
   // 四个可调假设旋钮：每个旋钮对应 analysis 上真实存在的因子
+  // plain 是给用户看的大白话解释，只用于敏感性面板展示，不参与任何计算
   var KNOBS = [
-    { id:'info',     label:'信息完备度', lowLabel:'信息缺口大', highLabel:'信息已补齐', field:'infoWeight', delta:1.4 },
-    { id:'urgency',  label:'时间压力',   lowLabel:'时间宽裕',   highLabel:'迫在眉睫',   field:'urgency',    delta:1.8 },
-    { id:'buffer',   label:'现金缓冲',   lowLabel:'缓冲偏薄',   highLabel:'缓冲充足',   field:'buffer',     delta:1.5 },
-    { id:'aversion', label:'风险规避',   lowLabel:'愿意承担',   highLabel:'厌恶风险',   field:'emoWeight',  delta:1.3 }
+    { id:'info',     label:'信息完备度', plain:'你知道得越全，判断就越有底气；缺口大就只能靠猜', lowLabel:'信息缺口大', highLabel:'信息已补齐', field:'infoWeight', delta:1.4 },
+    { id:'urgency',  label:'时间压力',   plain:'这事被催得越急，越容易仓促拍板；越宽裕越能从容选', lowLabel:'时间宽裕',   highLabel:'迫在眉睫',   field:'urgency',    delta:1.8 },
+    { id:'buffer',   label:'现金缓冲',   plain:'手里能动的钱越厚，越扛得住折腾和等待；越薄越输不起', lowLabel:'缓冲偏薄',   highLabel:'缓冲充足',   field:'buffer',     delta:1.5 },
+    { id:'aversion', label:'风险规避',   plain:'你越怕出错，就越想选稳当的那条；越不怕就越敢搏', lowLabel:'愿意承担',   highLabel:'厌恶风险',   field:'emoWeight',  delta:1.3 }
   ];
 
   // 对外暴露：把旋钮档位翻译成因子覆盖表（UI 拖动时也要用同一套映射）
   this.overridesFrom = overridesFrom;
 
-  this.knobs = function(){ return KNOBS.map(function(k){
-    return { id:k.id, label:k.label, lowLabel:k.lowLabel, highLabel:k.highLabel };
+    this.knobs = function(){ return KNOBS.map(function(k){
+    return { id:k.id, label:k.label, plain:k.plain, lowLabel:k.lowLabel, highLabel:k.highLabel };
   }); };
 
   // 把一组旋钮值翻译成因子覆盖表。level ∈ {-1, 0, 1}
@@ -50612,7 +50617,7 @@ function SensitivityEngine(){
       var flip = (loBestId !== baseBestId || hiBestId !== baseBestId);
 
       return {
-        id: k.id, label: k.label,
+        id: k.id, label: k.label, plain: k.plain,
         lowLabel: k.lowLabel, highLabel: k.highLabel,
         baseP: baseBestP,
         lowP: loP, highP: hiP,
@@ -51671,6 +51676,7 @@ function Viz(){
            '<span class="sens-item__name">' + esc(row.label) + '</span>' +
            (row.flip ? '<span class="sens-item__flag">拖到头会换答案</span>'
                      : '<span class="sens-item__flag sens-item__flag--calm">只动概率</span>') + '</div>';
+      if (row.plain) h += '<div class="sens-item__plain">（' + esc(row.plain) + '）</div>';
       h += '<div class="sens-item__impact" title="能移动 ' + row.swing + ' 个百分点"><span style="width:' + width + '%"></span></div>';
       h += '<div class="sens-item__ends">' +
            '<span>' + esc(row.lowLabel) + ' <b>' + row.lowP + '%</b></span>' +
