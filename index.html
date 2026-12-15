@@ -2273,8 +2273,33 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
 @keyframes errShake{ 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
 
 /* ---------- 首页最近推演 ---------- */
-.chip--recent{ border-color:var(--border-gold); color:var(--gold-300); }
-[data-theme="paper"] .chip--recent{ color:var(--gold-600); }
+/* 最近推演：竖向列表，向左滑露出删除按钮 */
+.recent-list{ display:flex; flex-direction:column; gap:var(--sp-2); margin-top:var(--sp-3); }
+.recent-row{ position:relative; overflow:hidden; border-radius:var(--r-full); touch-action:pan-y; }
+.recent-row__main{
+  position:relative; z-index:1; display:block; width:100%; text-align:left;
+  min-height:var(--touch-min);
+  padding:var(--sp-2) var(--sp-4);
+  border:1px solid var(--border-gold);
+  border-radius:var(--r-full);
+  background:var(--surface-raised);
+  color:var(--gold-300);
+  font-size:var(--fs-sm); font-weight:500;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  cursor:pointer; transform:translateX(0); transition:transform .22s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+[data-theme="paper"] .recent-row__main{ color:var(--gold-600); }
+.recent-row.is-open .recent-row__main{ transform:translateX(-78px); }
+.recent-row__del{
+  position:absolute; top:0; right:0; bottom:0; width:78px;
+  display:flex; align-items:center; justify-content:center;
+  border:0; border-radius:0; background:#c8372d; color:#fff;
+  font-size:var(--fs-sm); font-weight:700; cursor:pointer;
+  transform:translateX(100%); transition:transform .22s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.recent-row.is-open .recent-row__del{ transform:translateX(0); }
 
 /* ---------- 结果状态栏：去追问快捷入口 ---------- */
 .result-status__actions{ display:flex; align-items:center; gap:6px; }
@@ -52362,16 +52387,72 @@ function Viz(){
     var box = $('recentZone');
     if (!box) return;
     var arr = loadRecent();
-    if (!arr.length){ box.hidden = true; return; }
+    if (!arr.length){ box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
-    var h = '<div class="section-label">最近推演</div><div class="examples">';
+    var h = '<div class="section-label">最近推演</div><div class="recent-list">';
     arr.forEach(function(s, i){
-      var short = s.q.length > 18 ? s.q.slice(0, 18) + '…' : s.q;
-      h += '<button type="button" class="chip chip--recent" data-action="recent" data-index="' + i +
-           '" title="' + esc(s.q) + '">' + esc(short) + '</button>';
+      var short = s.q.length > 24 ? s.q.slice(0, 24) + '…' : s.q;
+      h += '<div class="recent-row" data-index="' + i + '">' +
+           '<button type="button" class="recent-row__main" data-action="recent" data-index="' + i +
+           '" title="' + esc(s.q) + '">' + esc(short) + '</button>' +
+           '<button type="button" class="recent-row__del" data-action="recentDel" data-index="' + i +
+           '" aria-label="删除这条记录">删除</button>' +
+           '</div>';
     });
     h += '</div>';
     box.innerHTML = h;
+  }
+  /* 最近推演左滑删除（Pointer Events，触屏与桌面鼠标通用） */
+  var recentSwipeSuppress = 0;
+  function closeOtherRecentRows(box, keep){
+    var rows = box.querySelectorAll('.recent-row.is-open');
+    for (var i = 0; i < rows.length; i++){ if (rows[i] !== keep) rows[i].classList.remove('is-open'); }
+  }
+  function initRecentSwipe(){
+    var box = $('recentZone');
+    if (!box) return;
+    var DEL_W = 78, drag = null;
+    box.addEventListener('pointerdown', function(e){
+      var row = e.target.closest ? e.target.closest('.recent-row') : null;
+      if (!row) return;
+      if (e.target.closest('.recent-row__del')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      var main = row.querySelector('.recent-row__main');
+      if (!main) return;
+      drag = {
+        row: row, main: main, id: e.pointerId,
+        sx: e.clientX, sy: e.clientY,
+        base: row.classList.contains('is-open') ? -DEL_W : 0,
+        active: false, decided: false
+      };
+    });
+    box.addEventListener('pointermove', function(e){
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (!drag.decided){
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        if (Math.abs(dy) >= Math.abs(dx)){ drag = null; return; } /* 纵向滚动交给页面 */
+        drag.decided = true; drag.active = true;
+        try { drag.row.setPointerCapture(e.pointerId); } catch (err) {}
+        closeOtherRecentRows(box, drag.row);
+      }
+      var x = Math.max(-DEL_W, Math.min(0, drag.base + dx));
+      drag.main.style.transition = 'none';
+      drag.main.style.transform = 'translateX(' + x + 'px)';
+      if (e.cancelable) e.preventDefault();
+    });
+    function finish(e){
+      if (!drag || e.pointerId !== drag.id) return;
+      var d = drag; drag = null;
+      if (!d.active) return;
+      var finalX = d.base + (e.clientX - d.sx);
+      d.main.style.transition = '';
+      d.main.style.transform = '';
+      d.row.classList.toggle('is-open', finalX < -DEL_W / 2);
+      recentSwipeSuppress = Date.now();
+    }
+    box.addEventListener('pointerup', finish);
+    box.addEventListener('pointercancel', finish);
   }
   /* 首页就地展示上次结论快照：点开即看，不重新推演、不烧 token */
   function showSnapshot(s){
@@ -53208,12 +53289,32 @@ function Viz(){
         break;
 
       case 'recent':
+        if (Date.now() - recentSwipeSuppress < 350) break;
+        var rowEl = el.closest ? el.closest('.recent-row') : null;
+        if (rowEl && rowEl.classList.contains('is-open')){
+          rowEl.classList.remove('is-open');
+          break;
+        }
         var ri = parseInt(el.getAttribute('data-index'), 10);
         var recent = loadRecent();
         if (recent[ri]){
           promptInput.value = recent[ri].q;
           showSnapshot(recent[ri]);
           promptInput.focus();
+        }
+        break;
+
+      case 'recentDel':
+        var di = parseInt(el.getAttribute('data-index'), 10);
+        var dlist = loadRecent();
+        if (di >= 0 && di < dlist.length){
+          var removedQ = dlist[di].q;
+          dlist.splice(di, 1);
+          writeRecent(dlist);
+          var szEl = $('snapshotZone');
+          var sqEl = szEl && !szEl.hidden ? szEl.querySelector('.snapshot-card__q') : null;
+          if (sqEl && sqEl.textContent === removedQ) hideSnapshot();
+          renderRecent();
         }
         break;
 
@@ -53415,6 +53516,7 @@ function Viz(){
   setMode(settingsMode, false);   // 默认方式来自设置，默认 AI
   setReportShell(null, null);
   renderRecent();
+  initRecentSwipe();
   refreshHot(false);   // 加载缓存或联网获取热点话题
   scheduleHot();       // 每 30 分钟自动刷新
   $('dictSizeLabel').textContent = (core.dictSize() / 10000).toFixed(1) + ' 万+';
