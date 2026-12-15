@@ -2323,6 +2323,70 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
 [data-theme="paper"] .jump-chip.is-active{ color:var(--gold-600); }
 .jump-chip:active{ transform:scale(.96); }
 
+/* ---- 章节导航：紧凑指示条 + 竖向抽屉菜单（手机友好） ---- */
+.nav-strip{
+  display:flex; align-items:center; gap:10px; min-height:40px;
+  padding:6px 12px; margin-top:2px;
+  border:1px solid var(--border-1); border-radius:12px;
+  background:var(--surface-1); cursor:pointer; user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.nav-strip:active{ opacity:.75; }
+.nav-strip__idx{
+  font-family:var(--font-mono); font-size:11px; font-weight:700;
+  color:var(--gold-400); letter-spacing:.02em; flex:0 0 auto;
+}
+[data-theme="paper"] .nav-strip__idx{ color:var(--gold-600); }
+.nav-strip__name{
+  font-size:13px; font-weight:600; color:var(--text-1);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1 1 auto;
+}
+.nav-strip__dots{ display:flex; align-items:center; gap:3px; flex:0 0 auto; }
+.nav-strip__dot{ width:4px; height:4px; border-radius:50%; background:var(--text-4); transition:all .2s ease; }
+.nav-strip__dot.is-on{ width:12px; border-radius:3px; background:var(--gold-400); }
+[data-theme="paper"] .nav-strip__dot.is-on{ background:var(--gold-600); }
+.nav-strip__caret{
+  font-size:10px; color:var(--text-3); flex:0 0 auto; transition:transform .2s ease;
+}
+.nav-strip.is-open .nav-strip__caret{ transform:rotate(180deg); }
+
+/* 竖向章节菜单：底部抽屉 */
+.nav-sheet-overlay{
+  position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.5);
+  opacity:0; visibility:hidden; transition:opacity .22s ease, visibility .22s ease;
+}
+.nav-sheet-overlay.is-open{ opacity:1; visibility:visible; }
+.nav-sheet{
+  position:fixed; left:0; right:0; bottom:0; z-index:71;
+  max-height:70vh; display:flex; flex-direction:column;
+  padding:8px 16px calc(24px + var(--safe-bottom,0px));
+  background:#141417; border:1px solid var(--border-1);
+  border-bottom:0; border-radius:20px 20px 0 0;
+  transform:translateY(102%); transition:transform .26s cubic-bezier(.22,.9,.3,1);
+  box-shadow:0 -16px 40px rgba(0,0,0,.55);
+}
+[data-theme="paper"] .nav-sheet{ background:#fbf9f4; }
+.nav-sheet.is-open{ transform:translateY(0); }
+.nav-sheet__grab{ width:38px; height:4px; border-radius:4px; background:var(--border-2); margin:4px auto 12px; flex:0 0 auto; }
+.nav-sheet__title{ font-size:12px; color:var(--text-3); margin:0 4px 8px; letter-spacing:.04em; font-weight:600; }
+.nav-sheet__list{ overflow-y:auto; -webkit-overflow-scrolling:touch; }
+.nav-item{
+  display:flex; align-items:center; gap:14px; width:100%; min-height:50px;
+  padding:8px 12px; border:0; border-radius:12px; background:transparent;
+  color:var(--text-2); font-size:15px; font-weight:600; text-align:left;
+  cursor:pointer; -webkit-tap-highlight-color:transparent;
+}
+.nav-item__n{
+  font-family:var(--font-mono); font-size:12px; font-weight:700;
+  color:var(--text-4); width:22px; flex:0 0 auto;
+}
+.nav-item__t{ flex:1 1 auto; }
+.nav-item.is-active{ background:rgba(230,188,107,.1); color:var(--gold-300); }
+[data-theme="paper"] .nav-item.is-active{ color:var(--gold-600); }
+.nav-item.is-active .nav-item__n{ color:var(--gold-400); }
+[data-theme="paper"] .nav-item.is-active .nav-item__n{ color:var(--gold-600); }
+.nav-item:active{ opacity:.7; }
+
 /* 设置面板里的次级入口：内核体检 / 清除数据 */
 .settings-extras{ display:flex; flex-direction:column; gap:var(--sp-2); margin-top:var(--sp-4); }
 .settings-extra{
@@ -4319,8 +4383,13 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
 
       <!-- 推演方式已收进设置面板；此处只保留当前模式徽标（modeBadge） -->
 
-      <!-- 分节跳转：结果页各章节快速定位 -->
-      <nav class="jump-bar" id="jumpBar" aria-label="结果章节导航" hidden></nav>
+      <!-- 分节跳转：紧凑指示条，点开竖向章节菜单 -->
+      <nav class="nav-strip" id="navStrip" data-action="navToggle" role="button" tabindex="0" aria-haspopup="dialog" aria-label="章节导航，点开选择章节" hidden>
+        <span class="nav-strip__idx" id="navIdx">01 / 09</span>
+        <span class="nav-strip__name" id="navName">结论</span>
+        <span class="nav-strip__dots" id="navDots" aria-hidden="true"></span>
+        <span class="nav-strip__caret" aria-hidden="true">▾</span>
+      </nav>
     </div>
 
     <!-- AI 镜头条：四个视角，一行固定在上方 -->
@@ -4572,6 +4641,14 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
     <span id="auditStatus">准备就绪</span>
     <span id="auditElapsed">—</span>
   </div>
+</div>
+
+<!-- 章节导航抽屉：点顶部指示条弹出，竖向大触控区 -->
+<div class="nav-sheet-overlay" id="navOverlay" data-action="navClose"></div>
+<div class="nav-sheet" id="navSheet" role="dialog" aria-modal="true" aria-label="选择章节">
+  <div class="nav-sheet__grab"></div>
+  <p class="nav-sheet__title">跳到章节</p>
+  <div class="nav-sheet__list" id="navList"></div>
 </div>
 
 <script>
@@ -53736,7 +53813,9 @@ function Viz(){
   var reportTitle = $('reportTitle'), reportSub = $('reportSub');
   var statusDot = $('statusDot'), statusText = $('statusText');
   var stopBtn = $('stopBtn'), copyBtn = $('copyBtn'), topProgress = $('topProgress');
-  var exportBtn = $('exportBtn'), jumpBar = $('jumpBar');
+  var exportBtn = $('exportBtn');
+  var navStrip = $('navStrip'), navIdx = $('navIdx'), navName = $('navName');
+  var navDots = $('navDots'), navSheet = $('navSheet'), navOverlay = $('navOverlay'), navList = $('navList');
   var overlay = $('overlay'), sheet = $('settingsSheet');
   var cfgBase = $('cfgBaseUrl'), cfgKey = $('cfgApiKey'), cfgModel = $('cfgModel');
   var cfgPrefetch = $('cfgPrefetch');
@@ -54110,7 +54189,36 @@ function Viz(){
   /* 历史快照：每条 { q, t, mode, verdict, ts }。
      旧版本存的是纯字符串数组，loadRecent 负责升级成对象，保证向后兼容。
      verdict 是结论摘要的纯文本，轻得很——绝不把 3MB 内核塞进 localStorage。 */
+
+  /* 墓碑：删除过的问题 q 永久记一笔，任何写入路径都不许把它加回来。
+     手机上曾出现「删掉后重新打开又复活」——根因是有写回路径把记录塞回，
+     这里在「写入口」和「渲染口」双重拦截，彻底根治。 */
+  var TOMB_KEY = 'nailiang_tombstone_v1';
+  var TOMB_MAX = 300;
+  function loadTomb(){
+    try {
+      var raw = localStorage.getItem(TOMB_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function addTomb(q){
+    q = String(q || '').trim();
+    if (!q) return;
+    var arr = loadTomb();
+    if (arr.indexOf(q) >= 0) return;
+    arr.unshift(q);
+    if (arr.length > TOMB_MAX) arr = arr.slice(0, TOMB_MAX);
+    try { localStorage.setItem(TOMB_KEY, JSON.stringify(arr)); } catch (e) {}
+  }
+  function isTombed(q, tomb){
+    q = String(q || '').trim();
+    if (!q) return false;
+    var arr = tomb || loadTomb();
+    return arr.indexOf(q) >= 0;
+  }
   function loadRecent(){
+    var tomb = loadTomb();
     try {
       var raw = localStorage.getItem(HISTORY_KEY);
       var arr = raw ? JSON.parse(raw) : [];
@@ -54119,15 +54227,17 @@ function Viz(){
         if (typeof x === 'string') return { q:x, t:0, mode:'local', verdict:'' };
         if (!x || typeof x !== 'object') return null;
         return { q:String(x.q || ''), t:Number(x.t || 0) || 0, mode:(x.mode === 'ai' ? 'ai' : 'local'), verdict:String(x.verdict || '') };
-      }).filter(function(x){ return x && x.q; });
+      }).filter(function(x){ return x && x.q && !isTombed(x.q, tomb); });
     } catch (e) { return []; }
   }
   function writeRecent(arr){
-    try { localStorage.setItem(HISTORY_KEY, JSON.stringify((arr || []).slice(0, 5))); } catch (e) {}
+    var tomb = loadTomb();
+    var safe = (arr || []).filter(function(x){ return x && x.q && !isTombed(x.q, tomb); });
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(safe.slice(0, 5))); } catch (e) {}
   }
   function rememberQuestion(q, m){
     q = String(q || '').trim();
-    if (!q) return;
+    if (!q || isTombed(q)) return;
     var arr = loadRecent().filter(function(x){ return x.q !== q; });
     arr.unshift({ q:q, t:0, mode:(m === 'ai' ? 'ai' : 'local'), verdict:'', ts:Date.now() });
     writeRecent(arr);
@@ -54135,7 +54245,7 @@ function Viz(){
   /* 结果就绪后回填这条快照的结论文本与模式 */
   function updateRecentVerdict(q, verdictText, m){
     q = String(q || '').trim();
-    if (!q || !verdictText) return;
+    if (!q || !verdictText || isTombed(q)) return;
     var arr = loadRecent();
     for (var i = 0; i < arr.length; i++){
       if (arr[i].q === q){ arr[i].verdict = verdictText; arr[i].mode = (m === 'ai' ? 'ai' : 'local'); arr[i].ts = Date.now(); break; }
@@ -54255,6 +54365,7 @@ function Viz(){
 
   /* ---------- 视图 ---------- */
   function showView(name){
+    if (typeof closeNav === 'function') closeNav();
     Object.keys(views).forEach(function(k){ views[k].classList.remove('active'); });
     views[name].classList.add('active');
     if (name === 'home') renderRecent();
@@ -54292,7 +54403,7 @@ function Viz(){
       return;
     }
     disarmClear();
-    [STORE_KEY, SIG_KEY, HISTORY_KEY].forEach(function(k){
+    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY].forEach(function(k){
       try { localStorage.removeItem(k); } catch (e) {}
     });
     /* 配置恢复默认并同步表单（fillConfigForm 内部会重新 loadConfig） */
@@ -54325,9 +54436,23 @@ function Viz(){
   }
 
   /* ---------- 自动滚动与节流渲染 ---------- */
+  var navScrollTick = false;
+  function syncNavOnScroll(){
+    navScrollTick = false;
+    if (!navStrip || navStrip.hidden || (navSheet && navSheet.classList.contains('is-open'))) return;
+    var list = jumpList();
+    var top = resultContent.getBoundingClientRect().top + 24;
+    var cur = list[0] ? list[0].id : '';
+    for (var i = 0; i < list.length; i++){
+      var el = $(list[i].id);
+      if (el && el.getBoundingClientRect().top <= top) cur = list[i].id;
+    }
+    if (cur && cur !== navActiveId) markJumpActive(cur);
+  }
   resultContent.addEventListener('scroll', function(){
     var dist = resultContent.scrollHeight - resultContent.scrollTop - resultContent.clientHeight;
     follow = dist < 72;
+    if (!navScrollTick){ navScrollTick = true; requestAnimationFrame(syncNavOnScroll); }
   }, { passive:true });
 
   function scheduleRender(){
@@ -54863,25 +54988,58 @@ function Viz(){
     { id:'secSens', label:'敏感性' },
     { id:'secInsight', label:'内核' }
   ];
+  /* 当前可跳转章节（AI 模式末尾多一个「追问」） */
+  function jumpList(){
+    var list = JUMP_SECTIONS.slice();
+    if (mode === 'ai') list.push({ id:'followupZone', label:'追问' });
+    return list;
+  }
+  var navActiveId = 'verdictCard';
   function renderJumpBar(){
-    if (!jumpBar) return;
+    if (!navStrip) return;
+    var list = jumpList();
+    /* 进度点：一章一个点，当前章拉长 */
+    var dots = '';
+    for (var i = 0; i < list.length; i++) dots += '<span class="nav-strip__dot"></span>';
+    if (navDots) navDots.innerHTML = dots;
+    /* 抽屉里的竖向章节列表：序号 + 名称，大触控区 */
     var h = '';
-    JUMP_SECTIONS.forEach(function(s){
-      h += '<button type="button" class="jump-chip" data-action="jump" data-target="' + s.id + '">' + s.label + '</button>';
+    list.forEach(function(s, i){
+      h += '<button type="button" class="nav-item" data-action="navPick" data-target="' + s.id + '">' +
+           '<span class="nav-item__n">' + ('0' + (i + 1)).slice(-2) + '</span>' +
+           '<span class="nav-item__t">' + s.label + '</span></button>';
     });
-    if (mode === 'ai'){
-      h += '<button type="button" class="jump-chip" data-action="jump" data-target="followupZone">追问</button>';
-    }
-    jumpBar.innerHTML = h;
-    jumpBar.hidden = false;
-    markJumpActive('verdictCard');
+    if (navList) navList.innerHTML = h;
+    navStrip.hidden = false;
+    markJumpActive(navActiveId);
   }
   function markJumpActive(id){
-    if (!jumpBar) return;
-    var chips = jumpBar.querySelectorAll('.jump-chip');
-    for (var i = 0; i < chips.length; i++){
-      chips[i].classList.toggle('is-active', chips[i].getAttribute('data-target') === id);
+    navActiveId = id;
+    var list = jumpList();
+    var idx = 0;
+    for (var i = 0; i < list.length; i++){ if (list[i].id === id){ idx = i; break; } }
+    if (navIdx) navIdx.textContent = ('0' + (idx + 1)).slice(-2) + ' / ' + ('0' + list.length).slice(-2);
+    if (navName) navName.textContent = (list[idx] && list[idx].label) || '';
+    if (navDots){
+      var ds = navDots.querySelectorAll('.nav-strip__dot');
+      for (var j = 0; j < ds.length; j++) ds[j].classList.toggle('is-on', j === idx);
     }
+    if (navList){
+      var items = navList.querySelectorAll('.nav-item');
+      for (var k = 0; k < items.length; k++) items[k].classList.toggle('is-active', items[k].getAttribute('data-target') === id);
+    }
+  }
+  function openNav(){
+    if (!navSheet) return;
+    renderJumpBar();
+    navStrip && navStrip.classList.add('is-open');
+    navSheet.classList.add('is-open');
+    navOverlay && navOverlay.classList.add('is-open');
+  }
+  function closeNav(){
+    navStrip && navStrip.classList.remove('is-open');
+    navSheet && navSheet.classList.remove('is-open');
+    navOverlay && navOverlay.classList.remove('is-open');
   }
 
   function renderAllViz(){
@@ -55086,7 +55244,8 @@ function Viz(){
         var dlist = loadRecent();
         if (di >= 0 && di < dlist.length){
           var removedQ = dlist[di].q;
-          dlist.splice(di, 1);
+          addTomb(removedQ);                 /* 先立墓碑：任何写回路径都别想再加回来 */
+          dlist = dlist.filter(function(x){ return x.q !== removedQ; });  /* 按 q 删，防止索引错位删错 */
           writeRecent(dlist);
           var szEl = $('snapshotZone');
           var sqEl = szEl && !szEl.hidden ? szEl.querySelector('.snapshot-card__q') : null;
@@ -55102,7 +55261,14 @@ function Viz(){
         if (replayQ){ setMode('local'); startAnalysis(replayQ); }
         break;
 
-      case 'jump':
+      case 'navToggle':
+        if (navSheet && navSheet.classList.contains('is-open')) closeNav(); else openNav();
+        break;
+      case 'navClose':
+        closeNav();
+        break;
+      case 'navPick':
+        closeNav();
         scrollToSection(el.getAttribute('data-target'));
         break;
 
@@ -55281,7 +55447,14 @@ function Viz(){
   });
 
   document.addEventListener('keydown', function(e){
-    if (e.key === 'Escape' && sheet.classList.contains('is-open')) closeSettings();
+    if (e.key === 'Escape'){
+      if (navSheet && navSheet.classList.contains('is-open')) closeNav();
+      else if (sheet.classList.contains('is-open')) closeSettings();
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === navStrip){
+      e.preventDefault();
+      openNav();
+    }
     if (e.key === 'Enter' && e.target === followupInput && !e.shiftKey){
       e.preventDefault();
       sendFollowup();
