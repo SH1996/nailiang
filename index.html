@@ -403,7 +403,7 @@ textarea{resize:vertical;}
   -webkit-appearance:none;appearance:none;
 }
 .input{min-height:var(--touch-min);}
-.textarea{min-height:152px;line-height:var(--lh-body);}
+.textarea{height:92px;min-height:92px;max-height:92px;overflow-y:auto;line-height:var(--lh-body);}
 .input:hover,.textarea:hover{border-color:var(--border-2);}
 .input:focus,.textarea:focus{
   outline:none;
@@ -1026,7 +1026,7 @@ textarea{resize:vertical;}
   .orb-stage{gap:var(--sp-5);}
   .hero{margin-bottom:var(--sp-5);}
   .hero__title{font-size:var(--fs-2xl);}
-  .textarea{min-height:104px;}
+  .textarea{height:78px;min-height:78px;max-height:78px;}
   .sheet{max-height:96dvh;}
 }
 
@@ -2330,7 +2330,7 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
 .snapshot-card__act{ display:flex; gap:var(--sp-2); margin-top:var(--sp-3); }
 .snapshot-card__act .btn{ flex:1; }
 
-/* ---------- 首页热点话题：横向从右往左滚动 ---------- */
+/* ---------- 首页热点话题：从上往下竖向滚动 ---------- */
 .hot-head{ display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); }
 .hot-refresh{
   flex:none; border:1px solid var(--border-2); background:transparent;
@@ -2341,33 +2341,36 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
 .hot-refresh.is-busy{ opacity:.5; pointer-events:none; }
 .hot-viewport{
   position:relative; overflow:hidden; margin-top:var(--sp-2);
-  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 6%,#000 94%,transparent 100%);
-  mask-image:linear-gradient(90deg,transparent 0,#000 6%,#000 94%,transparent 100%);
+  height:252px;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 11%,#000 89%,transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 0,#000 11%,#000 89%,transparent 100%);
 }
 .hot-track{
-  display:flex; gap:var(--sp-2); width:max-content;
-  animation:hotScroll 46s linear infinite;
+  display:flex; flex-direction:column; width:100%;
+  animation:hotScroll var(--hot-dur,84s) linear infinite;
   will-change:transform;
 }
 .hot-viewport.is-paused .hot-track,
-.hot-viewport:hover .hot-track{ animation-play-state:paused; }
-@keyframes hotScroll{ from{transform:translateX(0)} to{transform:translateX(-50%)} }
+.hot-viewport:hover .hot-track,
+.hot-viewport:active .hot-track{ animation-play-state:paused; }
+@keyframes hotScroll{ from{transform:translateY(0)} to{transform:translateY(-50%)} }
+.hot-group{ display:flex; flex-direction:column; gap:var(--sp-2); padding-bottom:var(--sp-2); }
 .hot-chip{
-  flex:none; max-width:min(78vw,320px); text-align:left;
+  flex:none; width:100%; text-align:left;
   display:flex; flex-direction:column; gap:3px;
-  padding:9px 13px; border-radius:14px;
+  padding:10px 13px; border-radius:14px;
   border:1px solid var(--border-2); background:var(--surface-2, rgba(255,255,255,.04));
   color:var(--text-1); cursor:pointer;
 }
-.hot-chip:active{ transform:scale(.97); }
+.hot-chip:active{ transform:scale(.99); }
 .hot-chip__tag{
   font-size:var(--fs-2xs); font-weight:700; color:var(--gold-300);
   letter-spacing:.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
 [data-theme="paper"] .hot-chip__tag{ color:var(--gold-600); }
 .hot-chip__q{
-  font-size:var(--fs-xs); color:var(--text-2); line-height:1.45;
-  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  font-size:var(--fs-sm); color:var(--text-2); line-height:1.5;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
 }
 .hot-status{
   margin-top:var(--sp-2); font-size:var(--fs-2xs); color:var(--text-4);
@@ -52070,8 +52073,10 @@ function Viz(){
              '<span class="hot-chip__tag">' + esc(tag) + '</span>' +
              '<span class="hot-chip__q">' + esc(q) + '</span></button>';
     }).join('');
-    /* 两份相同内容，配合 translateX(-50%) 实现无缝循环 */
-    hotTrack.innerHTML = one + one;
+    /* 两份相同内容，配合 translateY(-50%) 实现竖向无缝循环；按条数放慢速度看得清 */
+    var group = '<div class="hot-group">' + one + '</div>';
+    hotTrack.innerHTML = group + group;
+    hotTrack.style.setProperty('--hot-dur', Math.max(56, items.length * 3.5 * 2) + 's');
     hotTrack.style.animation = 'none';
     void hotTrack.offsetWidth;
     hotTrack.style.animation = '';
