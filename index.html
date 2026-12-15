@@ -2323,69 +2323,90 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
 [data-theme="paper"] .jump-chip.is-active{ color:var(--gold-600); }
 .jump-chip:active{ transform:scale(.96); }
 
-/* ---- 章节导航：紧凑指示条 + 竖向抽屉菜单（手机友好） ---- */
-.nav-strip{
-  display:flex; align-items:center; gap:10px; min-height:40px;
-  padding:6px 12px; margin-top:2px;
-  border:1px solid var(--border-1); border-radius:12px;
-  background:var(--surface-1); cursor:pointer; user-select:none;
+/* ---- 章节导航：右下角毛玻璃悬浮切换器 -------------------------
+   一个虚化胶囊浮在结果页右侧，手指上下滑动切章，点开弹出虚化菜单。
+   不占顶部、不铺满屏幕，直接叠在原来的界面上。 ------------------- */
+.fab-nav{
+  position:fixed; z-index:60; right:calc(12px + var(--safe-right,0px));
+  bottom:calc(88px + var(--safe-bottom,0px));
+  display:flex; flex-direction:column; align-items:flex-end; gap:10px;
   -webkit-tap-highlight-color:transparent;
 }
-.nav-strip:active{ opacity:.75; }
-.nav-strip__idx{
-  font-family:var(--font-mono); font-size:11px; font-weight:700;
-  color:var(--gold-400); letter-spacing:.02em; flex:0 0 auto;
+.fab-nav[hidden]{ display:none !important; }
+/* 胶囊：虚化玻璃质感 */
+.fab-pill{
+  display:flex; align-items:center; gap:8px; min-height:48px;
+  padding:0 15px 0 13px; border-radius:999px; cursor:pointer;
+  border:1px solid rgba(230,188,107,.38);
+  background:rgba(24,24,28,.52);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:0 8px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
+  color:var(--gold-300); user-select:none; touch-action:none;
+  transition:transform .16s ease, background .16s ease;
 }
-[data-theme="paper"] .nav-strip__idx{ color:var(--gold-600); }
-.nav-strip__name{
-  font-size:13px; font-weight:600; color:var(--text-1);
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1 1 auto;
+.fab-pill:active{ transform:scale(.96); }
+.fab-pill__n{
+  font-family:var(--font-mono); font-size:13px; font-weight:700;
+  letter-spacing:.02em; min-width:20px;
 }
-.nav-strip__dots{ display:flex; align-items:center; gap:3px; flex:0 0 auto; }
-.nav-strip__dot{ width:4px; height:4px; border-radius:50%; background:var(--text-4); transition:all .2s ease; }
-.nav-strip__dot.is-on{ width:12px; border-radius:3px; background:var(--gold-400); }
-[data-theme="paper"] .nav-strip__dot.is-on{ background:var(--gold-600); }
-.nav-strip__caret{
-  font-size:10px; color:var(--text-3); flex:0 0 auto; transition:transform .2s ease;
+.fab-pill__sep{ width:1px; height:16px; background:rgba(230,188,107,.3); }
+.fab-pill__name{ font-size:13px; font-weight:700; white-space:nowrap; }
+.fab-pill__hint{
+  font-size:9px; line-height:1.1; text-align:center; color:var(--text-3);
+  letter-spacing:.02em; opacity:.85;
 }
-.nav-strip.is-open .nav-strip__caret{ transform:rotate(180deg); }
+.fab-pill__arrow{ font-size:11px; color:var(--gold-400); transition:transform .2s ease; }
+.fab-nav.is-open .fab-pill__arrow{ transform:rotate(180deg); }
+[data-theme="paper"] .fab-pill{
+  background:rgba(251,249,244,.72); color:var(--gold-600);
+  border-color:rgba(154,109,34,.4);
+}
+[data-theme="paper"] .fab-pill__sep{ background:rgba(154,109,34,.3); }
 
-/* 竖向章节菜单：底部抽屉 */
-.nav-sheet-overlay{
-  position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.5);
-  opacity:0; visibility:hidden; transition:opacity .22s ease, visibility .22s ease;
+/* 章节菜单：同样是虚化玻璃，从胶囊上方浮出 */
+.fab-menu{
+  width:172px; max-height:58vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  padding:8px; border-radius:18px;
+  border:1px solid rgba(230,188,107,.3);
+  background:rgba(18,18,22,.66);
+  -webkit-backdrop-filter:blur(22px) saturate(1.35);
+  backdrop-filter:blur(22px) saturate(1.35);
+  box-shadow:0 14px 44px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+  opacity:0; visibility:hidden; transform:translateY(10px) scale(.97);
+  transform-origin:bottom right;
+  transition:opacity .2s ease, transform .22s cubic-bezier(.22,.9,.3,1), visibility .2s ease;
 }
-.nav-sheet-overlay.is-open{ opacity:1; visibility:visible; }
-.nav-sheet{
-  position:fixed; left:0; right:0; bottom:0; z-index:71;
-  max-height:70vh; display:flex; flex-direction:column;
-  padding:8px 16px calc(24px + var(--safe-bottom,0px));
-  background:#141417; border:1px solid var(--border-1);
-  border-bottom:0; border-radius:20px 20px 0 0;
-  transform:translateY(102%); transition:transform .26s cubic-bezier(.22,.9,.3,1);
-  box-shadow:0 -16px 40px rgba(0,0,0,.55);
+.fab-menu.is-open{ opacity:1; visibility:visible; transform:none; }
+[data-theme="paper"] .fab-menu{
+  background:rgba(251,249,244,.8); border-color:rgba(154,109,34,.32);
 }
-[data-theme="paper"] .nav-sheet{ background:#fbf9f4; }
-.nav-sheet.is-open{ transform:translateY(0); }
-.nav-sheet__grab{ width:38px; height:4px; border-radius:4px; background:var(--border-2); margin:4px auto 12px; flex:0 0 auto; }
-.nav-sheet__title{ font-size:12px; color:var(--text-3); margin:0 4px 8px; letter-spacing:.04em; font-weight:600; }
-.nav-sheet__list{ overflow-y:auto; -webkit-overflow-scrolling:touch; }
-.nav-item{
-  display:flex; align-items:center; gap:14px; width:100%; min-height:50px;
-  padding:8px 12px; border:0; border-radius:12px; background:transparent;
-  color:var(--text-2); font-size:15px; font-weight:600; text-align:left;
+.fab-menu__title{
+  font-size:10px; color:var(--text-3); letter-spacing:.06em;
+  font-weight:600; padding:4px 8px 6px;
+}
+.fab-item{
+  display:flex; align-items:center; gap:12px; width:100%; min-height:46px;
+  padding:6px 11px; border:0; border-radius:12px; background:transparent;
+  color:var(--text-2); font-size:14px; font-weight:600; text-align:left;
   cursor:pointer; -webkit-tap-highlight-color:transparent;
 }
-.nav-item__n{
-  font-family:var(--font-mono); font-size:12px; font-weight:700;
+.fab-item__n{
+  font-family:var(--font-mono); font-size:11px; font-weight:700;
   color:var(--text-4); width:22px; flex:0 0 auto;
 }
-.nav-item__t{ flex:1 1 auto; }
-.nav-item.is-active{ background:rgba(230,188,107,.1); color:var(--gold-300); }
-[data-theme="paper"] .nav-item.is-active{ color:var(--gold-600); }
-.nav-item.is-active .nav-item__n{ color:var(--gold-400); }
-[data-theme="paper"] .nav-item.is-active .nav-item__n{ color:var(--gold-600); }
-.nav-item:active{ opacity:.7; }
+.fab-item__t{ flex:1 1 auto; }
+.fab-item.is-active{ background:rgba(230,188,107,.16); color:var(--gold-300); }
+[data-theme="paper"] .fab-item.is-active{ color:var(--gold-600); }
+.fab-item.is-active .fab-item__n{ color:var(--gold-400); }
+[data-theme="paper"] .fab-item.is-active .fab-item__n{ color:var(--gold-600); }
+.fab-item:active{ opacity:.7; }
+/* 点击胶囊外区域关闭的透明层 */
+.fab-catcher{
+  position:fixed; inset:0; z-index:59; background:transparent;
+  opacity:0; visibility:hidden; transition:visibility .2s ease;
+}
+.fab-catcher.is-open{ visibility:visible; }
 
 /* 设置面板里的次级入口：内核体检 / 清除数据 */
 .settings-extras{ display:flex; flex-direction:column; gap:var(--sp-2); margin-top:var(--sp-4); }
@@ -4383,13 +4404,6 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
 
       <!-- 推演方式已收进设置面板；此处只保留当前模式徽标（modeBadge） -->
 
-      <!-- 分节跳转：紧凑指示条，点开竖向章节菜单 -->
-      <nav class="nav-strip" id="navStrip" data-action="navToggle" role="button" tabindex="0" aria-haspopup="dialog" aria-label="章节导航，点开选择章节" hidden>
-        <span class="nav-strip__idx" id="navIdx">01 / 09</span>
-        <span class="nav-strip__name" id="navName">结论</span>
-        <span class="nav-strip__dots" id="navDots" aria-hidden="true"></span>
-        <span class="nav-strip__caret" aria-hidden="true">▾</span>
-      </nav>
     </div>
 
     <!-- AI 镜头条：四个视角，一行固定在上方 -->
@@ -4643,12 +4657,20 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
   </div>
 </div>
 
-<!-- 章节导航抽屉：点顶部指示条弹出，竖向大触控区 -->
-<div class="nav-sheet-overlay" id="navOverlay" data-action="navClose"></div>
-<div class="nav-sheet" id="navSheet" role="dialog" aria-modal="true" aria-label="选择章节">
-  <div class="nav-sheet__grab"></div>
-  <p class="nav-sheet__title">跳到章节</p>
-  <div class="nav-sheet__list" id="navList"></div>
+<!-- 章节导航：右下角毛玻璃悬浮胶囊，上下滑切章，点开选章 -->
+<div class="fab-catcher" id="fabCatcher" data-action="navClose"></div>
+<div class="fab-nav" id="fabNav" hidden>
+  <div class="fab-menu" id="fabMenu" role="dialog" aria-label="选择章节">
+    <div class="fab-menu__title">跳到章节</div>
+    <div id="fabList"></div>
+  </div>
+  <button type="button" class="fab-pill" id="fabPill" data-action="navToggle" role="button" aria-haspopup="dialog" aria-label="章节切换：上下滑动切章，点开选章">
+    <span class="fab-pill__n" id="fabNum">01</span>
+    <span class="fab-pill__sep"></span>
+    <span class="fab-pill__name" id="fabName">结论</span>
+    <span class="fab-pill__hint">上下滑<br>切章</span>
+    <span class="fab-pill__arrow" aria-hidden="true">▴</span>
+  </button>
 </div>
 
 <script>
@@ -53814,8 +53836,8 @@ function Viz(){
   var statusDot = $('statusDot'), statusText = $('statusText');
   var stopBtn = $('stopBtn'), copyBtn = $('copyBtn'), topProgress = $('topProgress');
   var exportBtn = $('exportBtn');
-  var navStrip = $('navStrip'), navIdx = $('navIdx'), navName = $('navName');
-  var navDots = $('navDots'), navSheet = $('navSheet'), navOverlay = $('navOverlay'), navList = $('navList');
+  var fabNav = $('fabNav'), fabPill = $('fabPill'), fabNum = $('fabNum');
+  var fabName = $('fabName'), fabMenu = $('fabMenu'), fabList = $('fabList'), fabCatcher = $('fabCatcher');
   var overlay = $('overlay'), sheet = $('settingsSheet');
   var cfgBase = $('cfgBaseUrl'), cfgKey = $('cfgApiKey'), cfgModel = $('cfgModel');
   var cfgPrefetch = $('cfgPrefetch');
@@ -54439,7 +54461,7 @@ function Viz(){
   var navScrollTick = false;
   function syncNavOnScroll(){
     navScrollTick = false;
-    if (!navStrip || navStrip.hidden || (navSheet && navSheet.classList.contains('is-open'))) return;
+    if (!fabNav || fabNav.hidden || (fabNav && fabNav.classList.contains('is-open'))) return;
     var list = jumpList();
     var top = resultContent.getBoundingClientRect().top + 24;
     var cur = list[0] ? list[0].id : '';
@@ -54996,21 +55018,16 @@ function Viz(){
   }
   var navActiveId = 'verdictCard';
   function renderJumpBar(){
-    if (!navStrip) return;
+    if (!fabNav) return;
     var list = jumpList();
-    /* 进度点：一章一个点，当前章拉长 */
-    var dots = '';
-    for (var i = 0; i < list.length; i++) dots += '<span class="nav-strip__dot"></span>';
-    if (navDots) navDots.innerHTML = dots;
-    /* 抽屉里的竖向章节列表：序号 + 名称，大触控区 */
     var h = '';
     list.forEach(function(s, i){
-      h += '<button type="button" class="nav-item" data-action="navPick" data-target="' + s.id + '">' +
-           '<span class="nav-item__n">' + ('0' + (i + 1)).slice(-2) + '</span>' +
-           '<span class="nav-item__t">' + s.label + '</span></button>';
+      h += '<button type="button" class="fab-item" data-action="navPick" data-target="' + s.id + '">' +
+           '<span class="fab-item__n">' + ('0' + (i + 1)).slice(-2) + '</span>' +
+           '<span class="fab-item__t">' + s.label + '</span></button>';
     });
-    if (navList) navList.innerHTML = h;
-    navStrip.hidden = false;
+    if (fabList) fabList.innerHTML = h;
+    fabNav.hidden = false;
     markJumpActive(navActiveId);
   }
   function markJumpActive(id){
@@ -55018,29 +55035,49 @@ function Viz(){
     var list = jumpList();
     var idx = 0;
     for (var i = 0; i < list.length; i++){ if (list[i].id === id){ idx = i; break; } }
-    if (navIdx) navIdx.textContent = ('0' + (idx + 1)).slice(-2) + ' / ' + ('0' + list.length).slice(-2);
-    if (navName) navName.textContent = (list[idx] && list[idx].label) || '';
-    if (navDots){
-      var ds = navDots.querySelectorAll('.nav-strip__dot');
-      for (var j = 0; j < ds.length; j++) ds[j].classList.toggle('is-on', j === idx);
-    }
-    if (navList){
-      var items = navList.querySelectorAll('.nav-item');
+    if (fabNum) fabNum.textContent = ('0' + (idx + 1)).slice(-2);
+    if (fabName) fabName.textContent = (list[idx] && list[idx].label) || '';
+    if (fabList){
+      var items = fabList.querySelectorAll('.fab-item');
       for (var k = 0; k < items.length; k++) items[k].classList.toggle('is-active', items[k].getAttribute('data-target') === id);
     }
   }
   function openNav(){
-    if (!navSheet) return;
+    if (!fabNav) return;
     renderJumpBar();
-    navStrip && navStrip.classList.add('is-open');
-    navSheet.classList.add('is-open');
-    navOverlay && navOverlay.classList.add('is-open');
+    fabNav.classList.add('is-open');
+    fabMenu && fabMenu.classList.add('is-open');
+    fabCatcher && fabCatcher.classList.add('is-open');
   }
   function closeNav(){
-    navStrip && navStrip.classList.remove('is-open');
-    navSheet && navSheet.classList.remove('is-open');
-    navOverlay && navOverlay.classList.remove('is-open');
+    fabNav && fabNav.classList.remove('is-open');
+    fabMenu && fabMenu.classList.remove('is-open');
+    fabCatcher && fabCatcher.classList.remove('is-open');
   }
+  /* 在胶囊上上下滑动 → 上一章 / 下一章 */
+  (function bindFabSwipe(){
+    if (!fabPill) return;
+    var sy = null, moved = false;
+    fabPill.addEventListener('touchstart', function(e){
+      if (e.touches.length !== 1) return;
+      sy = e.touches[0].clientY; moved = false;
+    }, { passive:true });
+    fabPill.addEventListener('touchmove', function(e){
+      if (sy === null || !e.touches.length) return;
+      if (Math.abs(e.touches[0].clientY - sy) > 8) moved = true;
+    }, { passive:true });
+    fabPill.addEventListener('touchend', function(e){
+      if (sy === null) return;
+      var dy = (e.changedTouches && e.changedTouches.length) ? (e.changedTouches[0].clientY - sy) : 0;
+      sy = null;
+      if (!moved || Math.abs(dy) < 26) return;  /* 没滑动 = 点击，交给 navToggle */
+      var list = jumpList();
+      var idx = 0;
+      for (var i = 0; i < list.length; i++){ if (list[i].id === navActiveId){ idx = i; break; } }
+      var ni = idx + (dy < 0 ? 1 : -1);
+      if (ni >= 0 && ni < list.length) scrollToSection(list[ni].id);
+    }, { passive:true });
+  })();
 
   function renderAllViz(){
     if (!lastResult) return;
@@ -55262,7 +55299,7 @@ function Viz(){
         break;
 
       case 'navToggle':
-        if (navSheet && navSheet.classList.contains('is-open')) closeNav(); else openNav();
+        if (fabNav && fabNav.classList.contains('is-open')) closeNav(); else openNav();
         break;
       case 'navClose':
         closeNav();
@@ -55448,10 +55485,10 @@ function Viz(){
 
   document.addEventListener('keydown', function(e){
     if (e.key === 'Escape'){
-      if (navSheet && navSheet.classList.contains('is-open')) closeNav();
+      if (fabNav && fabNav.classList.contains('is-open')) closeNav();
       else if (sheet.classList.contains('is-open')) closeSettings();
     }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target === navStrip){
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === fabPill){
       e.preventDefault();
       openNav();
     }
