@@ -2328,7 +2328,7 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
    不占顶部、不铺满屏幕，直接叠在原来的界面上。 ------------------- */
 .fab-nav{
   position:fixed; z-index:60; right:calc(12px + var(--safe-right,0px));
-  bottom:calc(88px + var(--safe-bottom,0px));
+  bottom:calc(78px + var(--safe-bottom,0px));
   display:flex; flex-direction:column; align-items:flex-end; gap:10px;
   -webkit-tap-highlight-color:transparent;
 }
@@ -4325,6 +4325,7 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
         <span class="brand__tag">冷静下棋</span>
       </div>
       <div class="topbar__actions">
+        <button type="button" class="btn btn--ghost btn--sm" data-action="openCloud">档案</button>
         <button type="button" class="btn btn--ghost btn--sm" data-action="settings">设置</button>
       </div>
     </div>
@@ -4387,18 +4388,20 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
         <button type="button" class="btn btn--ghost btn--sm" data-action="back">← 返回</button>
         <div class="result-row__actions">
           <span class="badge badge--gold" id="modeBadge">本地内核</span>
+          <button type="button" class="btn btn--ghost btn--sm" id="stopBtn" data-action="stop" hidden>停止</button>
           <button type="button" class="btn btn--ghost btn--sm" data-action="settings">设置</button>
         </div>
       </div>
 
-      <div class="result-status">
+      <!-- 状态状态栏整行移除（含"去追问"与左侧文字），省出顶部空间。
+           保留隐藏节点供 setStatus / jumpFollowup 逻辑引用，不影响功能。 -->
+      <div class="result-status" hidden aria-hidden="true">
         <div class="result-status__text">
           <span class="status-dot" id="statusDot" aria-hidden="true"></span>
           <span id="statusText">准备中…</span>
         </div>
         <div class="result-status__actions">
           <button type="button" class="btn btn--ghost btn--sm" id="jumpFollowup" data-action="jumpFollowup" hidden>去追问 ↓</button>
-          <button type="button" class="btn btn--ghost btn--sm" id="stopBtn" data-action="stop">停止</button>
         </div>
       </div>
 
@@ -4607,8 +4610,8 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
 <div class="cloud-sheet" id="cloudSheet" role="dialog" aria-modal="true" aria-label="云端历史">
   <div class="cloud-head">
     <div>
-      <h2 class="cloud-title">云端历史</h2>
-      <p class="cloud-sub">存于你的 GitHub 仓库 · 换设备也能看</p>
+      <h2 class="cloud-title">档案 · 云端存档</h2>
+      <p class="cloud-sub">存档都在云端（你的 GitHub 仓库）· 换设备也能找到</p>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
       <button type="button" class="btn btn--ghost btn--sm" data-action="cloudReload">刷新</button>
@@ -55064,13 +55067,13 @@ function Viz(){
     }, { passive:true });
     fabPill.addEventListener('touchmove', function(e){
       if (sy === null || !e.touches.length) return;
-      if (Math.abs(e.touches[0].clientY - sy) > 8) moved = true;
+      if (Math.abs(e.touches[0].clientY - sy) > 5) moved = true;
     }, { passive:true });
     fabPill.addEventListener('touchend', function(e){
       if (sy === null) return;
       var dy = (e.changedTouches && e.changedTouches.length) ? (e.changedTouches[0].clientY - sy) : 0;
       sy = null;
-      if (!moved || Math.abs(dy) < 26) return;  /* 没滑动 = 点击，交给 navToggle */
+      if (!moved || Math.abs(dy) < 14) return;  /* 没滑动 = 点击，交给 navToggle */
       var list = jumpList();
       var idx = 0;
       for (var i = 0; i < list.length; i++){ if (list[i].id === navActiveId){ idx = i; break; } }
