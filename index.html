@@ -2366,8 +2366,8 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
 
 /* 章节菜单：同样是虚化玻璃，从胶囊上方浮出 */
 .fab-menu{
-  width:172px; max-height:58vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
-  padding:8px; border-radius:18px;
+  width:132px; max-height:56vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  padding:6px; border-radius:16px;
   border:1px solid rgba(230,188,107,.3);
   background:rgba(18,18,22,.66);
   -webkit-backdrop-filter:blur(22px) saturate(1.35);
@@ -2382,18 +2382,18 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
   background:rgba(251,249,244,.8); border-color:rgba(154,109,34,.32);
 }
 .fab-menu__title{
-  font-size:10px; color:var(--text-3); letter-spacing:.06em;
-  font-weight:600; padding:4px 8px 6px;
+  font-size:10px; color:var(--text-3); letter-spacing:.04em;
+  font-weight:600; padding:3px 7px 5px; white-space:nowrap;
 }
 .fab-item{
-  display:flex; align-items:center; gap:12px; width:100%; min-height:46px;
-  padding:6px 11px; border:0; border-radius:12px; background:transparent;
-  color:var(--text-2); font-size:14px; font-weight:600; text-align:left;
+  display:flex; align-items:center; gap:8px; width:100%; min-height:42px;
+  padding:5px 8px; border:0; border-radius:10px; background:transparent;
+  color:var(--text-2); font-size:13px; font-weight:600; text-align:left;
   cursor:pointer; -webkit-tap-highlight-color:transparent;
 }
 .fab-item__n{
-  font-family:var(--font-mono); font-size:11px; font-weight:700;
-  color:var(--text-4); width:22px; flex:0 0 auto;
+  font-family:var(--font-mono); font-size:10px; font-weight:700;
+  color:var(--text-4); width:18px; flex:0 0 auto;
 }
 .fab-item__t{ flex:1 1 auto; }
 .fab-item.is-active{ background:rgba(230,188,107,.16); color:var(--gold-300); }
@@ -54152,11 +54152,26 @@ function Viz(){
              ' ' + ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2);
     } catch (e) { return ''; }
   }
+  /* 本机存档（最近推演）：不管有没有配 Token，档案里都该有东西可看 */
+  function localArchiveHTML(){
+    var recent = loadRecent();
+    if (!recent.length) return '';
+    return recent.map(function(r){
+      return '<div class="cloud-item">' +
+        '<div class="cloud-item__top"><span class="cloud-item__meta">本机 · ' + esc(r.mode === 'ai' ? 'AI' : '本地') + ' · ' + esc(cloudTime(r.ts)) + '</span></div>' +
+        '<div class="cloud-item__q">' + esc(r.q || '') + '</div>' +
+        '<div class="cloud-item__v">' + esc(r.verdict || '（无摘要）') + '</div>' +
+      '</div>';
+    }).join('');
+  }
   function renderCloud(){
     var list = $('cloudList');
     if (!list) return;
     if (!cloudRecords.length){
-      list.innerHTML = '<div class="cloud-empty">还没有云端记录。<br>完成一次推演后会自动存到这里。</div>';
+      var local = localArchiveHTML();
+      list.innerHTML = local
+        ? '<div class="cloud-empty">云端还没有存档，先列出你本机的存档：</div>' + local
+        : '<div class="cloud-empty">还没有存档。完成一次推演后会出现在这里。</div>';
       return;
     }
     list.innerHTML = cloudRecords.map(function(r, i){
@@ -54174,8 +54189,13 @@ function Viz(){
     var list = $('cloudList');
     if (!list) return;
     var cfg = loadConfig();
-    if (!cfg.ghToken){ list.innerHTML = '<div class="cloud-empty">请先在设置里填写 GitHub Token 和历史仓库。</div>'; return; }
-    list.innerHTML = '<div class="cloud-loading">正在从 GitHub 读取历史…</div>';
+    if (!cfg.ghToken){
+      var local = localArchiveHTML();
+      list.innerHTML = '<div class="cloud-empty">云端存档需先在「设置」填 GitHub Token。<br>' +
+        (local ? '你现在的本机存档如下（永久留在本机）：' : '你现在还没有本机存档。') + '</div>' + local;
+      return;
+    }
+    list.innerHTML = '<div class="cloud-loading">正在从 GitHub 读取存档…</div>';
     cloudRead(cfg).then(function(r){
       cloudRecords = r.records || [];
       renderCloud();
@@ -54249,9 +54269,9 @@ function Viz(){
       var arr = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(arr)) return [];
       return arr.slice(0, 5).map(function(x){
-        if (typeof x === 'string') return { q:x, t:0, mode:'local', verdict:'' };
+        if (typeof x === 'string') return { q:x, t:0, mode:'local', verdict:'', ts:0 };
         if (!x || typeof x !== 'object') return null;
-        return { q:String(x.q || ''), t:Number(x.t || 0) || 0, mode:(x.mode === 'ai' ? 'ai' : 'local'), verdict:String(x.verdict || '') };
+        return { q:String(x.q || ''), t:Number(x.t || 0) || 0, mode:(x.mode === 'ai' ? 'ai' : 'local'), verdict:String(x.verdict || ''), ts:Number(x.ts || 0) || 0 };
       }).filter(function(x){ return x && x.q && !isTombed(x.q, tomb); });
     } catch (e) { return []; }
   }
