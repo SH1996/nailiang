@@ -4609,11 +4609,11 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
 <div class="cloud-overlay" id="cloudOverlay" data-action="closeCloud"></div>
 <div class="cloud-sheet" id="cloudSheet" role="dialog" aria-modal="true" aria-label="云端历史">
   <div class="cloud-head">
-    <div>
+    <div style="min-width:0;flex:1 1 auto">
       <h2 class="cloud-title">档案 · 云端存档</h2>
       <p class="cloud-sub">存档都在云端（你的 GitHub 仓库）· 换设备也能找到</p>
     </div>
-    <div style="display:flex;gap:8px;align-items:center">
+    <div style="display:flex;gap:8px;align-items:center;flex:0 0 auto;white-space:nowrap">
       <button type="button" class="btn btn--ghost btn--sm" data-action="cloudReload">刷新</button>
       <button type="button" class="btn btn--ghost btn--sm" data-action="closeCloud">关闭</button>
     </div>
@@ -54090,6 +54090,17 @@ function Viz(){
   function cloudApi(cfg, path){
     return 'https://api.github.com/repos/' + cfg.ghRepo + '/contents/' + path;
   }
+  /* 读取头：公开仓库匿名可读，绝不能带「Bearer 」空令牌（会带来 401）；
+     只有在确实配置了 Token 时才带上，用于兼容私有仓库与更高频率限额。 */
+  function cloudReadHeaders(cfg){
+    var h = {
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+    if (cfg && cfg.ghToken) h['Authorization'] = 'Bearer ' + cfg.ghToken;
+    return h;
+  }
+  /* 写入头：写操作必须带 Token（GitHub 硬要求） */
   function cloudHeaders(cfg){
     return {
       'Authorization': 'Bearer ' + cfg.ghToken,
@@ -54098,10 +54109,11 @@ function Viz(){
       'X-GitHub-Api-Version': '2022-11-28'
     };
   }
-  /* 读取 history.json：返回 {records, sha}；不存在返回空数组 */
+  /* 读取 history.json：返回 {records, sha}；不存在返回空数组。
+     公开仓库无需 Token 即可读取——这是「换设备也能看存档」的基础。 */
   function cloudRead(cfg){
     return fetch(cloudApi(cfg, CLOUD_FILE) + '?ref=main&t=' + Date.now(), {
-      headers: cloudHeaders(cfg)
+      headers: cloudReadHeaders(cfg)
     }).then(function(res){
       if (res.status === 404) return { records:[], sha:null };
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -54167,14 +54179,19 @@ function Viz(){
   function renderCloud(){
     var list = $('cloudList');
     if (!list) return;
+    var cfg = loadConfig();
+    var canWrite = !!(cfg && cfg.ghToken);
+    var local = localArchiveHTML();
+    /* 顶部状态条：明确告诉用户云端是否已连通、能否自动写入 */
+    var head = '<div class="cloud-empty">☁ 云端存档' +
+      (canWrite ? ' · 自动同步已开启（换设备可见）' : ' · 可读取（自动存档需在设置填 Token）') + '</div>';
     if (!cloudRecords.length){
-      var local = localArchiveHTML();
-      list.innerHTML = local
-        ? '<div class="cloud-empty">云端还没有存档，先列出你本机的存档：</div>' + local
-        : '<div class="cloud-empty">还没有存档。完成一次推演后会出现在这里。</div>';
+      list.innerHTML = head + (local
+        ? '<div class="cloud-empty">云端暂无记录，下面是你本机的存档：</div>' + local
+        : '<div class="cloud-empty">完成一次推演后，存档会出现在这里。</div>');
       return;
     }
-    list.innerHTML = cloudRecords.map(function(r, i){
+    list.innerHTML = head + cloudRecords.map(function(r, i){
       return '<div class="cloud-item" data-i="' + i + '">' +
         '<div class="cloud-item__top"><span class="cloud-item__meta">' + esc(r.mode || '') + ' · ' + esc(cloudTime(r.ts)) + '</span></div>' +
         '<div class="cloud-item__q">' + esc(r.q || '') + '</div>' +
@@ -54183,24 +54200,21 @@ function Viz(){
           '<button type="button" class="btn btn--ghost btn--sm" data-action="cloudFull" data-i="' + i + '">完整查看</button>' +
           '<button type="button" class="btn btn--ghost btn--sm" data-action="cloudDel" data-i="' + i + '">删除</button>' +
         '</div></div>';
-    }).join('');
+    }).join('') + (local ? '<div class="cloud-empty">— 以下为本机存档 —</div>' + local : '');
   }
   function cloudLoad(){
     var list = $('cloudList');
     if (!list) return;
     var cfg = loadConfig();
-    if (!cfg.ghToken){
-      var local = localArchiveHTML();
-      list.innerHTML = '<div class="cloud-empty">云端存档需先在「设置」填 GitHub Token。<br>' +
-        (local ? '你现在的本机存档如下（永久留在本机）：' : '你现在还没有本机存档。') + '</div>' + local;
-      return;
-    }
-    list.innerHTML = '<div class="cloud-loading">正在从 GitHub 读取存档…</div>';
+    /* 档案是公开仓库：无需 Token 就能读，换设备也能看。
+       先尝试读云端；无论成功失败都把本机存档一并兜底展示，档案永不空白。 */
+    list.innerHTML = '<div class="cloud-loading">正在读取云端存档…</div>';
     cloudRead(cfg).then(function(r){
       cloudRecords = r.records || [];
       renderCloud();
     }).catch(function(err){
-      list.innerHTML = '<div class="cloud-empty">读取失败：Token 无效、仓库不存在或网络异常。<br>请检查设置里的 Token 与仓库名。</div>';
+      cloudRecords = [];
+      renderCloud();
     });
   }
   function openCloud(){
