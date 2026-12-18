@@ -2371,6 +2371,9 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
 
 /* 章节菜单：同样是虚化玻璃，从胶囊上方浮出 */
 .fab-menu{
+  /* 绝对定位脱离文档流：收起态不再把 .fab-nav 撑高，
+     彻底消除胶囊上方那整块透明长方形占位区（这也是 iOS 上拦触摸的根源）。 */
+  position:absolute; right:0; bottom:calc(100% + 10px);
   width:132px; max-height:56vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
   padding:6px; border-radius:16px;
   border:1px solid rgba(230,188,107,.3);
@@ -2378,12 +2381,17 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
   -webkit-backdrop-filter:blur(22px) saturate(1.35);
   backdrop-filter:blur(22px) saturate(1.35);
   box-shadow:0 14px 44px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
-  opacity:0; visibility:hidden; transform:translateY(10px) scale(.97);
-  pointer-events:none; /* 收起态绝不吃事件，避免 visibility 过渡期拦截点击/滑动 */
+  display:none; /* 收起态直接不渲染：无占位、无合成层，不可能再拦触摸 */
   transform-origin:bottom right;
-  transition:opacity .2s ease, transform .22s cubic-bezier(.22,.9,.3,1), visibility .2s ease;
 }
-.fab-menu.is-open{ opacity:1; visibility:visible; transform:none; pointer-events:auto; }
+.fab-menu.is-open{
+  display:block; pointer-events:auto;
+  animation:fabMenuIn .22s cubic-bezier(.22,.9,.3,1) both;
+}
+@keyframes fabMenuIn{
+  from{ opacity:0; transform:translateY(10px) scale(.97); }
+  to{ opacity:1; transform:none; }
+}
 [data-theme="paper"] .fab-menu{
   background:rgba(251,249,244,.8); border-color:rgba(154,109,34,.32);
 }
