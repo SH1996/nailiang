@@ -2331,6 +2331,10 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
   bottom:calc(78px + var(--safe-bottom,0px));
   display:flex; flex-direction:column; align-items:flex-end; gap:10px;
   -webkit-tap-highlight-color:transparent;
+  /* 关键：容器本身绝不拦截事件。收起态里隐藏的 .fab-menu 仍占布局空间，
+     会把这个 fixed 容器向上撑高一大片；若不设 none，胶囊上方整片区域
+     命中的都是容器本身，导致正文无法点击/滑动。事件穿透交给下表层。 */
+  pointer-events:none;
 }
 .fab-nav[hidden]{ display:none !important; }
 /* 胶囊：虚化玻璃质感 */
@@ -2343,6 +2347,7 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
   backdrop-filter:blur(18px) saturate(1.4);
   box-shadow:0 8px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
   color:var(--gold-300); user-select:none; touch-action:none;
+  pointer-events:auto; /* 容器为 none，这里单独放行，保证胶囊仍可点、可上下滑切章 */
   transition:transform .16s ease, background .16s ease;
 }
 .fab-pill:active{ transform:scale(.96); }
