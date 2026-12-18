@@ -2374,10 +2374,11 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
   backdrop-filter:blur(22px) saturate(1.35);
   box-shadow:0 14px 44px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
   opacity:0; visibility:hidden; transform:translateY(10px) scale(.97);
+  pointer-events:none; /* 收起态绝不吃事件，避免 visibility 过渡期拦截点击/滑动 */
   transform-origin:bottom right;
   transition:opacity .2s ease, transform .22s cubic-bezier(.22,.9,.3,1), visibility .2s ease;
 }
-.fab-menu.is-open{ opacity:1; visibility:visible; transform:none; }
+.fab-menu.is-open{ opacity:1; visibility:visible; transform:none; pointer-events:auto; }
 [data-theme="paper"] .fab-menu{
   background:rgba(251,249,244,.8); border-color:rgba(154,109,34,.32);
 }
@@ -2401,12 +2402,15 @@ body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
 .fab-item.is-active .fab-item__n{ color:var(--gold-400); }
 [data-theme="paper"] .fab-item.is-active .fab-item__n{ color:var(--gold-600); }
 .fab-item:active{ opacity:.7; }
-/* 点击胶囊外区域关闭的透明层 */
+/* 点击胶囊外区域关闭的透明层。
+   关键：默认必须 pointer-events:none，否则收起后 visibility 过渡的 0.2s 内
+   这层全屏透明 div 会盖住整页，导致「某片区域连同上方无法点击/滑动」。 */
 .fab-catcher{
   position:fixed; inset:0; z-index:59; background:transparent;
-  opacity:0; visibility:hidden; transition:visibility .2s ease;
+  opacity:0; visibility:hidden; pointer-events:none;
+  transition:visibility .2s ease;
 }
-.fab-catcher.is-open{ visibility:visible; }
+.fab-catcher.is-open{ visibility:visible; pointer-events:auto; }
 
 /* 设置面板里的次级入口：内核体检 / 清除数据 */
 .settings-extras{ display:flex; flex-direction:column; gap:var(--sp-2); margin-top:var(--sp-4); }
