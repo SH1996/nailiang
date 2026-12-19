@@ -4385,6 +4385,307 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
   #secReport .lens-card{ font-size:11px; }
 }
 
+
+/* ===== v23 · 对弈页（象棋模式）：报告的同级页面 ===== */
+/* 入口：结论卡下的细虚线 CTA */
+.chess-cta{
+  display:flex; align-items:center; gap:11px; width:100%; text-align:left; cursor:pointer;
+  margin-top:14px; padding:12px 13px; border-radius:16px;
+  border:1px dashed var(--v20-ac-line, var(--border-gold));
+  background:linear-gradient(120deg, var(--v20-ac-dim, rgba(217,255,69,.07)), transparent 72%) !important;
+  color:var(--text-1);
+  transition:border-color .16s ease, transform .16s ease;
+}
+.chess-cta[hidden]{ display:none !important; }
+.chess-cta:hover{ border-color:var(--v20-ac); }
+.chess-cta:active{ transform:scale(.99); }
+.chess-cta__ic{
+  flex:0 0 auto; width:40px; height:40px; border-radius:12px; display:grid; place-items:center;
+  font-size:22px; line-height:1; color:var(--v20-ac);
+  background:var(--surface-1, rgba(127,127,127,.08)); border:1px solid var(--v20-line, var(--border-1));
+}
+.chess-cta__tx{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.chess-cta__tx strong{ font-size:13px; font-weight:700; color:var(--text-1); }
+.chess-cta__tx small{ font-size:11px; color:var(--v20-mut, var(--text-4)); line-height:1.5; }
+.chess-cta__go{ flex:0 0 auto; color:var(--v20-ac); font-size:20px; line-height:1; }
+
+/* 顶部锚点条 */
+.chess-anchor{
+  flex:0 0 auto; padding:10px 20px 11px;
+  background:var(--v20-bg, var(--ink-900));
+  border-bottom:1px solid var(--v20-line, var(--border-1));
+}
+.chess-anchor__row{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.chess-anchor__tag{
+  font-family:var(--font-mono); font-size:9.5px; letter-spacing:.1em;
+  color:var(--v20-ac);
+}
+.chess-anchor__toggle{
+  border:0; background:none; padding:2px 0; font-size:10.5px; color:var(--text-4); cursor:pointer;
+}
+.chess-anchor__toggle[hidden]{ display:none !important; }
+.chess-anchor__q{
+  margin:4px 0 0; font-size:12.5px; line-height:1.6; color:var(--text-2);
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.chess-anchor.is-open .chess-anchor__q{ display:block; -webkit-line-clamp:unset; overflow:visible; }
+
+/* 评估条：像棋局里的胜率条 */
+.chess-eval{
+  position:relative; flex:0 0 auto; overflow:hidden;
+  padding:11px 20px 9px;
+  background:var(--v20-panel, var(--ink-850));
+  border-bottom:1px solid var(--v20-line, var(--border-1));
+}
+.chess-eval::before{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(120% 150% at 50% -30%, var(--v20-ac-dim, rgba(217,255,69,.07)), transparent 62%);
+}
+.chess-eval__top{ position:relative; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.chess-side{
+  display:flex; align-items:center; gap:6px; padding-top:3px;
+  font-family:var(--font-mono); font-size:9.5px; letter-spacing:.03em;
+  color:var(--v20-mut, var(--text-3)); white-space:nowrap;
+}
+.chess-side i{ width:8px; height:8px; border-radius:2px; display:inline-block; flex:0 0 auto; }
+.chess-side--ai i{ background:#101010; border:1px solid var(--v20-line-2, rgba(255,255,255,.3)); }
+.chess-side--me i{ background:var(--v20-ac); }
+.chess-eval__mid{ display:flex; flex-direction:column; align-items:center; gap:1px; min-width:0; }
+.chess-eval__num{
+  font-size:31px; font-weight:800; line-height:.98; letter-spacing:-.03em;
+  color:var(--text-1); font-variant-numeric:tabular-nums;
+  transition:color .3s ease;
+}
+.chess-eval__num small{ font-size:13px; font-weight:700; color:var(--v20-mut, var(--text-3)); margin-left:1px; }
+.chess-eval__cap{
+  display:flex; align-items:center; gap:5px;
+  font-family:var(--font-mono); font-size:9px; letter-spacing:.04em;
+  color:var(--v20-mut, var(--text-4)); white-space:nowrap;
+}
+.chess-eval__delta{
+  font-family:var(--font-mono); font-size:9.5px; font-weight:700; letter-spacing:0;
+  padding:1px 5px; border-radius:999px; line-height:1.3;
+}
+.chess-eval__delta[hidden]{ display:none !important; }
+.chess-eval__delta.is-up{ color:var(--v20-ac); background:var(--v20-ac-dim, rgba(217,255,69,.1)); }
+.chess-eval__delta.is-down{ color:var(--danger-600); background:rgba(217,83,79,.14); }
+.chess-eval__delta.is-zero{ color:var(--v20-mut, var(--text-3)); background:var(--surface-2, rgba(127,127,127,.12)); }
+.chess-eval.is-up .chess-eval__num{ color:var(--v20-ac); }
+.chess-eval.is-down .chess-eval__num{ color:var(--danger-600); }
+
+.chess-eval__bar{
+  position:relative; height:8px; margin-top:10px; border-radius:999px;
+  background:rgba(127,127,127,.22);
+}
+.chess-eval__fill{
+  display:block; height:100%; border-radius:999px;
+  background:var(--v20-ac);
+  box-shadow:0 0 14px -3px var(--v20-ac);
+  transition:width .75s cubic-bezier(.2,.8,.2,1), background .3s ease;
+}
+.chess-eval.is-down .chess-eval__fill{ background:var(--danger-600); box-shadow:none; }
+.chess-eval__tick{
+  position:absolute; top:-2px; width:1px; height:12px;
+  background:var(--v20-line-2, rgba(127,127,127,.4)); pointer-events:none;
+}
+.chess-eval__tick--low{ left:20%; }
+.chess-eval__tick--high{ left:80%; }
+.chess-eval__scale{
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+  margin-top:6px; font-family:var(--font-mono); font-size:9px; letter-spacing:.02em;
+  color:var(--v20-mut, var(--text-4)); white-space:nowrap;
+}
+.chess-eval__round{ color:var(--text-2); }
+
+/* 棋谱区 */
+.chess-feed{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  padding:16px 20px calc(22px + var(--safe-bottom));
+  display:flex; flex-direction:column; gap:12px;
+  overscroll-behavior:contain;
+}
+/* 关键：卡片是长内容，不能被 flex 压缩，否则末尾的终局卡会被裁掉 */
+.chess-feed > *{ flex:0 0 auto; }
+
+/* 招式卡 */
+.cmove{
+  position:relative; border-radius:16px; padding:12px 14px 13px;
+  border:1px solid var(--v20-line, var(--border-1));
+  animation:cmoveIn .34s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes cmoveIn{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:none; } }
+.cmove--ai{
+  align-self:stretch; margin-right:14px;
+  background:var(--v20-panel, var(--ink-850));
+}
+.cmove--ai::after{
+  content:""; position:absolute; left:-1px; top:16px; bottom:16px; width:2px; border-radius:2px;
+  background:var(--v20-ac); opacity:.55;
+}
+.cmove--me{
+  align-self:flex-end; margin-left:36px; max-width:calc(100% - 36px);
+  background:var(--v20-ac-dim, rgba(217,255,69,.07));
+  border-color:var(--v20-ac-line, var(--border-gold));
+}
+.cmove__meta{ display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+.cmove__who{
+  display:inline-flex; align-items:center; gap:5px;
+  font-family:var(--font-mono); font-size:9.5px; letter-spacing:.05em;
+  color:var(--v20-mut, var(--text-3)); white-space:nowrap;
+}
+.cmove__who::before{
+  content:""; flex:0 0 auto; width:8px; height:8px; border-radius:50%;
+}
+.cmove--ai .cmove__who::before{ background:#0d0d0d; box-shadow:inset 0 0 0 1px var(--v20-line-2, rgba(170,170,170,.45)); }
+.cmove--me .cmove__who::before{ background:var(--v20-ac); }
+.cmove__move{
+  font-size:12.5px; font-weight:800; color:var(--v20-ac); letter-spacing:.02em;
+  padding:1px 7px; border-radius:6px; border:1px solid var(--v20-ac-line, var(--border-gold));
+  background:var(--v20-ac-dim, rgba(217,255,69,.07));
+}
+.cmove__no{
+  margin-left:auto; font-family:var(--font-mono); font-size:9px;
+  color:var(--text-4); letter-spacing:.03em; white-space:nowrap;
+}
+.cmove__threat{
+  margin:7px 0 0; font-size:14.5px; line-height:1.78; color:var(--text-1);
+  white-space:pre-wrap; word-break:break-word;
+}
+.cmove__why{
+  margin:9px 0 0; padding-left:10px; border-left:2px solid var(--v20-line-2, var(--border-2));
+  font-size:11.5px; line-height:1.68; color:var(--v20-mut, var(--text-4));
+  white-space:pre-wrap;
+}
+.cmove__why-tag{
+  display:block; margin-bottom:2px;
+  font-family:var(--font-mono); font-size:8.5px; letter-spacing:.08em; color:var(--v20-ac); opacity:.85;
+}
+.cmove__say{
+  margin:6px 0 0; font-size:13.5px; line-height:1.76; color:var(--text-1);
+  white-space:pre-wrap; word-break:break-word;
+}
+.cmove__review{
+  margin-top:8px; padding:8px 10px 9px; border-radius:10px;
+  background:rgba(127,127,127,.08); border:1px solid var(--v20-line, var(--border-1));
+}
+.cmove__review-head{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  font-size:10.5px; color:var(--text-3);
+}
+.cmove__review-head b{ color:var(--text-1); font-weight:700; }
+.cmove__delta{
+  font-family:var(--font-mono); font-size:10.5px; font-weight:700;
+  padding:1px 6px; border-radius:999px; line-height:1.4;
+}
+.cmove__delta.is-up{ color:var(--v20-ac); background:var(--v20-ac-dim, rgba(217,255,69,.1)); }
+.cmove__delta.is-down{ color:var(--danger-600); background:rgba(217,83,79,.14); }
+.cmove__delta.is-zero{ color:var(--v20-mut, var(--text-3)); background:var(--surface-2, rgba(127,127,127,.12)); }
+.cmove__review p{
+  margin:5px 0 0; font-size:11.5px; line-height:1.68; color:var(--text-3);
+  white-space:pre-wrap; word-break:break-word;
+}
+
+/* AI 应手中的提示卡 */
+.cmove--typing{
+  align-self:stretch; margin-right:14px; display:flex; align-items:center; gap:9px;
+  background:var(--v20-panel, var(--ink-850)); padding:12px 14px;
+}
+.cmove--typing span{ font-family:var(--font-mono); font-size:10px; letter-spacing:.04em; color:var(--v20-mut, var(--text-3)); }
+.chess-dots{ display:inline-flex; gap:3px; align-items:center; }
+.chess-dots i{ width:5px; height:5px; border-radius:50%; background:var(--v20-ac); animation:chessDot 1s ease-in-out infinite; }
+.chess-dots i:nth-child(2){ animation-delay:.15s; }
+.chess-dots i:nth-child(3){ animation-delay:.3s; }
+@keyframes chessDot{ 0%,80%,100%{ opacity:.25; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }
+
+/* 开场 / 报错 / 终局卡 */
+.chess-intro, .chess-err, .chess-end{
+  position:relative; overflow:hidden; border-radius:20px; padding:18px 17px 16px;
+  border:1px solid var(--v20-line, var(--border-1));
+  background:var(--v20-panel, var(--ink-850));
+  animation:cmoveIn .34s cubic-bezier(.2,.8,.2,1) both;
+}
+.chess-intro::before, .chess-end::before{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(90% 80% at 100% 0%, var(--v20-ac-dim, rgba(217,255,69,.07)), transparent 62%);
+}
+.chess-intro > *, .chess-end > *{ position:relative; }
+.chess-intro__mark{
+  width:46px; height:46px; border-radius:13px; display:grid; place-items:center;
+  font-size:26px; line-height:1; color:var(--v20-ac);
+  background:var(--v20-ac-dim, rgba(217,255,69,.08));
+  border:1px solid var(--v20-ac-line, var(--border-gold));
+}
+.chess-intro__title{ margin:13px 0 0; font-size:20px; font-weight:800; letter-spacing:-.01em; color:var(--text-1); }
+.chess-intro__desc{ margin:7px 0 0; font-size:12.5px; line-height:1.75; color:var(--text-3); }
+.chess-intro__rules{ display:flex; flex-direction:column; gap:8px; margin-top:14px; }
+.chess-intro__rule{ display:flex; align-items:flex-start; gap:9px; font-size:12px; line-height:1.65; color:var(--text-2); }
+.chess-intro__rule i{
+  flex:0 0 auto; width:18px; height:18px; margin-top:1px; border-radius:5px;
+  display:grid; place-items:center; font-style:normal;
+  font-family:var(--font-mono); font-size:9px; color:var(--v20-ac);
+  border:1px solid var(--v20-line, var(--border-1)); background:var(--surface-1, rgba(127,127,127,.08));
+}
+.chess-intro__acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; }
+.chess-intro__note{ margin:10px 0 0; font-size:11px; line-height:1.65; color:var(--text-4); }
+
+.chess-err{ border-color:rgba(217,83,79,.35); }
+.chess-err__tag{ font-family:var(--font-mono); font-size:9.5px; letter-spacing:.1em; color:var(--danger-600); }
+.chess-err__title{ margin:8px 0 0; font-size:15px; font-weight:700; color:var(--text-1); }
+.chess-err__lines{ margin:6px 0 0; padding:0; list-style:none; }
+.chess-err__lines li{ font-size:11.5px; line-height:1.7; color:var(--text-3); }
+.chess-err__acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:13px; }
+
+.chess-end--win{ border-color:var(--v20-ac-line, var(--border-gold)); }
+.chess-end__tag{ font-family:var(--font-mono); font-size:10px; letter-spacing:.12em; color:var(--v20-ac); }
+.chess-end--lose .chess-end__tag{ color:var(--danger-600); }
+.chess-end__title{ margin:9px 0 0; font-size:21px; font-weight:800; letter-spacing:-.01em; line-height:1.35; color:var(--text-1); }
+.chess-end__desc{ margin:8px 0 0; font-size:12.5px; line-height:1.75; color:var(--text-3); }
+.chess-end__stats{ display:flex; gap:7px; flex-wrap:wrap; margin-top:13px; }
+.chess-end__stat{
+  font-family:var(--font-mono); font-size:9.5px; color:var(--text-3);
+  padding:5px 8px; border-radius:8px;
+  border:1px solid var(--v20-line, var(--border-1)); background:var(--surface-1, rgba(127,127,127,.08));
+}
+.chess-end__stat b{ color:var(--text-1); font-weight:700; }
+.chess-end__acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:15px; }
+
+/* 底部落子区 */
+.chess-dock{
+  flex:0 0 auto; padding:10px 16px calc(10px + var(--safe-bottom));
+  background:var(--v20-bg, var(--ink-900));
+  border-top:1px solid var(--v20-line, var(--border-1));
+  box-shadow:0 -18px 34px -26px rgba(0,0,0,.55);
+}
+.chess-dock[hidden]{ display:none !important; }
+.chess-dock__row{ display:flex; align-items:flex-end; gap:8px; }
+.chess-input{
+  flex:1 1 auto; min-width:0; min-height:44px; max-height:112px; resize:none; overflow-y:auto;
+  padding:11px 13px; border-radius:14px;
+  border:1px solid var(--v20-line, var(--border-1));
+  background:var(--surface-1, rgba(127,127,127,.08));
+  color:var(--text-1); font:inherit; font-size:14px; line-height:1.55;
+  transition:border-color .16s ease, box-shadow .16s ease;
+}
+.chess-input::placeholder{ color:var(--text-4); }
+.chess-input:focus{ outline:none; border-color:var(--v20-ac); box-shadow:0 0 0 3px var(--v20-ac-dim, rgba(217,255,69,.1)); }
+.chess-input:disabled{ opacity:.6; }
+.chess-input.is-shake{ animation:shakeX .34s ease; }
+.chess-send{
+  flex:0 0 auto; min-height:44px; padding:0 18px; border-radius:14px;
+  font-size:13.5px; font-weight:700;
+}
+.chess-send:disabled{ opacity:.45; pointer-events:none; transform:none; }
+.chess-dock__hint{
+  margin-top:7px; font-family:var(--font-mono); font-size:9px; letter-spacing:.02em;
+  color:var(--text-4); line-height:1.5;
+}
+
+@media (max-width:359px){
+  .chess-side{ font-size:9px; }
+  .chess-eval__num{ font-size:27px; }
+  .cmove--ai{ margin-right:8px; }
+}
+
 </style>
 </head>
 <body>
@@ -4478,6 +4779,7 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
         <div class="result-row__actions">
           <span class="badge badge--gold" id="modeBadge">本地内核</span>
           <button type="button" class="btn btn--ghost btn--sm" id="stopBtn" data-action="stop" hidden>停止</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-action="openChess" title="把这个问题下一盘">对弈</button>
           <button type="button" class="btn btn--ghost btn--sm" data-action="settings">设置</button>
         </div>
       </div>
@@ -4503,6 +4805,16 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
 
       <!-- 00 结论摘要 -->
       <div id="verdictCard" hidden></div>
+
+      <!-- 00.5 对弈入口：把同一个问题像下棋一样走一遍（与报告同级的另一页） -->
+      <button type="button" class="chess-cta" id="chessCta" data-action="openChess" hidden>
+        <span class="chess-cta__ic" aria-hidden="true">&#9822;</span>
+        <span class="chess-cta__tx">
+          <strong>把这盘推演，下一遍</strong>
+          <small>AI 执黑出难题，你执白应手，看走通概率涨跌</small>
+        </span>
+        <span class="chess-cta__go" aria-hidden="true">&#8250;</span>
+      </button>
 
       <!-- 01 报告：四个 AI 视角收在本节内切换，视角名只在选中的 chip 上出现一次 -->
       <section class="rsec rsec--report" id="secReport">
@@ -4604,6 +4916,58 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
       <button type="button" class="btn" id="copyBtn" data-action="copy" hidden>复制</button>
       <button type="button" class="btn" id="exportBtn" data-action="export" hidden>导出</button>
       <button type="button" class="btn btn--primary" data-action="newQuestion">换一个问题</button>
+    </div>
+  </section>
+
+  <!-- ============ 对弈页（与报告同级的另一页）：把同一个问题当棋局走一遍 ============ -->
+  <section class="view" id="view-chess">
+    <div class="result-header chess-head">
+      <div class="result-row">
+        <button type="button" class="btn btn--ghost btn--sm" data-action="chessBack">&#8592; 报告</button>
+        <div class="result-row__actions">
+          <button type="button" class="btn btn--ghost btn--sm" data-action="chessRestart">重开</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-action="settings">设置</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="chess-anchor" id="chessAnchor">
+      <div class="chess-anchor__row">
+        <span class="chess-anchor__tag">对弈 · 锚点问题</span>
+        <button type="button" class="chess-anchor__toggle" id="chessAnchorToggle" data-action="chessAnchorToggle">展开</button>
+      </div>
+      <p class="chess-anchor__q" id="chessAnchorQ"></p>
+    </div>
+
+    <div class="chess-eval" id="chessEval">
+      <div class="chess-eval__top">
+        <div class="chess-side chess-side--ai"><i aria-hidden="true"></i>黑 · AI 出题</div>
+        <div class="chess-eval__mid">
+          <span class="chess-eval__num" id="chessProb">50<small>%</small></span>
+          <span class="chess-eval__cap">走通概率 <b class="chess-eval__delta" id="chessDelta" hidden></b></span>
+        </div>
+        <div class="chess-side chess-side--me"><i aria-hidden="true"></i>白 · 你来解</div>
+      </div>
+      <div class="chess-eval__bar" role="img" aria-label="走通概率刻度">
+        <i class="chess-eval__fill" id="chessProbFill" style="width:50%"></i>
+        <span class="chess-eval__tick chess-eval__tick--low" aria-hidden="true"></span>
+        <span class="chess-eval__tick chess-eval__tick--high" aria-hidden="true"></span>
+      </div>
+      <div class="chess-eval__scale">
+        <span>将死 &#8804;20%</span>
+        <span class="chess-eval__round" id="chessRound">未开局</span>
+        <span>破局 &#8805;80%</span>
+      </div>
+    </div>
+
+    <div class="chess-feed scroll-y" id="chessFeed"></div>
+
+    <div class="chess-dock" id="chessDock" hidden>
+      <div class="chess-dock__row">
+        <textarea class="chess-input" id="chessInput" rows="1" maxlength="600" placeholder="你打算怎么接这一手？写下具体动作…" enterkeyhint="send"></textarea>
+        <button type="button" class="btn btn--primary chess-send" id="chessSend" data-action="chessSend">落子</button>
+      </div>
+      <div class="chess-dock__hint" id="chessHint">写得越具体，概率越认账：动作、数字、时间点、退路。</div>
     </div>
   </section>
 
@@ -53925,7 +54289,7 @@ function Viz(){
   var lenses = new LensManager();
 
   function $(id){ return document.getElementById(id); }
-  var views = { home:$('view-home'), transition:$('view-transition'), result:$('view-result') };
+  var views = { home:$('view-home'), transition:$('view-transition'), result:$('view-result'), chess:$('view-chess') };
   var resultContent = $('resultContent'), placeholder = $('placeholder');
   var verdictCard = $('verdictCard');
   var reportTitle = $('reportTitle'), reportSub = $('reportSub');
@@ -54538,6 +54902,7 @@ function Viz(){
       var q = promptInput.value.trim();
       if (q && loadConfig().apiKey) startAnalysis(q);
     }
+    if (views.chess && views.chess.classList.contains('active')) renderChess();
   }
 
   /* ---------- 清除本机数据：二次确认，避免误触 ---------- */
@@ -54673,6 +55038,8 @@ function Viz(){
     var peOk = $('promptError'); if (peOk) peOk.hidden = true;
 
     currentQuestion = question;
+    resetChess();
+    var ctaReset = $('chessCta'); if (ctaReset) ctaReset.hidden = true;
     rememberQuestion(question, mode);
     hideSnapshot();
     var cfg = loadConfig();
@@ -54740,6 +55107,7 @@ function Viz(){
     /* 自动写入云端历史（仅当用户在设置里配了 Token） */
     var full = buildShareText();
     cloudAppend(currentQuestion, full || sv, mode);
+    updateChessCta();
   }
 
   function renderVerdict(){
@@ -55591,6 +55959,23 @@ function Viz(){
 
       case 'copy': copyResult(); break;
       case 'export': exportResult(); break;
+
+      /* ---------- 对弈模式 ---------- */
+      case 'openChess': openChess(); break;
+      case 'chessBack': chessBack(); break;
+      case 'chessStart': chessStart(); break;
+      case 'chessRestart': chessRestart(); break;
+      case 'chessSend': chessSend(); break;
+      case 'chessRetry': chessRetry(); break;
+      case 'chessAnchorToggle':
+        var caEl = $('chessAnchor');
+        if (caEl){
+          var opened = caEl.classList.toggle('is-open');
+          var tg = $('chessAnchorToggle');
+          if (tg) tg.textContent = opened ? '收起' : '展开';
+        }
+        break;
+
       case 'clearData': clearAllData(); break;
     }
   });
@@ -55615,6 +56000,9 @@ function Viz(){
       followupInput.style.height = 'auto';
       followupInput.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
     }
+    if (e.target && e.target.id === 'chessInput'){
+      chessAutoGrow(e.target);
+    }
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-action') === 'sensSlide'){
       sensLevels[e.target.getAttribute('data-knob')] = parseInt(e.target.value, 10) || 0;
       recomputeSens();
@@ -55634,7 +56022,532 @@ function Viz(){
       e.preventDefault();
       sendFollowup();
     }
+    if (e.key === 'Enter' && e.target && e.target.id === 'chessInput' && !e.shiftKey){
+      e.preventDefault();
+      chessSend();
+    }
   });
+
+  /* ============================================================
+     对弈模式（象棋）：把同一个锚点问题当成一盘棋走一遍
+     黑方 AI 只出难题；白方用户用现实行动应手；
+     每回合按 AI 判定给走通概率加/减，80% 破局、20% 将死、8 回合残局判定。
+     ============================================================ */
+  var CHESS_MAX = 8;
+  var CHESS_WIN = 80;
+  var CHESS_LOSE = 20;
+  var chessFlashTimer = 0;
+
+  function chessState(){
+    return {
+      question:'', started:false, busy:false, over:false,
+      result:'', reason:'', prob:50, round:0,
+      moves:[], messages:[], history:[50], peak:50, low:50,
+      lastDelta:null, lastIsOpening:false, err:null,
+      bridge:null, reqId:0
+    };
+  }
+  var chess = chessState();
+
+  function chessResetAll(){
+    if (chess && chess.bridge){ try { chess.bridge.abort(); } catch (e) {} }
+    chess = chessState();
+    clearTimeout(chessFlashTimer);
+    var inp = $('chessInput'); if (inp){ inp.value = ''; inp.style.height = ''; inp.disabled = false; }
+    var an = $('chessAnchor'); if (an) an.classList.remove('is-open');
+    var tg = $('chessAnchorToggle'); if (tg) tg.textContent = '展开';
+    var ev = $('chessEval'); if (ev) ev.classList.remove('is-up', 'is-down');
+  }
+  function resetChess(){ chessResetAll(); }
+
+  function chessNewGame(){
+    var q = chess.question || currentQuestion || '';
+    if (chess.bridge){ try { chess.bridge.abort(); } catch (e) {} }
+    chess = chessState();
+    chess.question = q;
+    clearTimeout(chessFlashTimer);
+    var inp = $('chessInput'); if (inp){ inp.value = ''; inp.style.height = ''; }
+    var ev = $('chessEval'); if (ev) ev.classList.remove('is-up', 'is-down');
+  }
+
+  function chessSystemPrompt(q){
+    return [
+      '你是「耐良」棋盘上的执黑棋手，陪用户把一个人生或决策问题当成一盘棋真正走一遍。你不出主意、不安慰，只出难题，逼对方把方案想实。',
+      '',
+      '【锚点问题】' + String(q || '').replace(/\s+/g, ' '),
+      '',
+      '【棋局规则】',
+      '1. 你是黑方，只走难题；用户是白方，用现实行动来应手。每次只走一步：只出此刻「最可能先出现、也最要命」的一个具体难题。',
+      '2. 难题必须具体成场景：什么时候、谁、因为什么、会逼用户面对什么选择；用第二人称，1~3 句。要贴合锚点问题和用户已经透露的处境，不重复出过的难题，随回合推进逐步加压或换战场。',
+      '3. 严格评判用户上一手：空话、口号、回避、没有数字/时间/退路的，判负分；具体、可验证、有退路的，判正分；能反过来将你一军的，给高分。',
+      '4. delta 是这一手让「走通概率」变化的百分点，整数，范围 -16 到 +16：漂亮反击 +10~+16；具体扎实 +4~+9；勉强及格 +1~+3；空泛喊口号 -1~-5；答非所问或回避 -6~-10；明显会把事情搞砸 -11~-16。不要每手都给极端分。',
+      '5. 走通概率由系统记分，初始 50%：到 80% 破局成功，跌到 20% 将死失败，最多 8 个回合。你的评分要让概率变化与理由相称，不放水也不无理由碾压。',
+      '6. 语气克制、锋利、简短，像真正的棋手复盘，不嘲讽、不鸡汤、不说教。',
+      '',
+      '【输出格式】只输出一个 JSON 对象，不要 Markdown 代码块，不要任何解释或前后缀。所有字段用简体中文：',
+      '{"move":"这一步的棋招名，2~6 个汉字，如 断粮道/弃子抢攻/兑子求和","read":"对用户上一手的复盘，1~2 句；开局时为空字符串","label":"对用户上一手的定性，4 个字以内，如 扎实/空话/漂亮反击；开局时为 开局","delta":0,"challenge":"你这一步给用户出的新难题，1~3 句具体场景","why":"为什么这是此刻最先出现、最要命的一步，1 句"}',
+      '（delta 填整数，开局时 delta 必须为 0。）'
+    ].join('\n');
+  }
+
+  function chessParseJSON(raw){
+    if (!raw) return null;
+    var s = String(raw).trim();
+    s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    try {
+      var o = JSON.parse(s);
+      if (o && typeof o === 'object' && !Array.isArray(o)) return o;
+    } catch (e) {}
+    var a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a !== -1 && b > a){
+      try {
+        var o2 = JSON.parse(s.slice(a, b + 1));
+        if (o2 && typeof o2 === 'object' && !Array.isArray(o2)) return o2;
+      } catch (e2) {}
+    }
+    return null;
+  }
+
+  function chessText(v, max){
+    if (v === undefined || v === null) return '';
+    if (typeof v === 'object'){ try { v = JSON.stringify(v); } catch (e) { v = ''; } }
+    var t = String(v).replace(/\r/g, '').trim();
+    if (max && t.length > max) t = t.slice(0, max - 1) + '…';
+    return t;
+  }
+
+  function chessFallbackMove(raw, isOpening){
+    var txt = chessText(raw, 800);
+    return {
+      move:'未命名之招',
+      read: isOpening ? '' : '这一步没能读出明确评判，概率暂不变。',
+      label: isOpening ? '开局' : '未判定',
+      delta: 0,
+      challenge: txt || 'AI 这一步没有留下可读的内容，可以点「重试这一手」。',
+      why:'',
+      parsed:false
+    };
+  }
+
+  function chessNormalize(obj, raw, isOpening){
+    if (!obj) return chessFallbackMove(raw, isOpening);
+    var delta = parseInt(obj.delta, 10);
+    if (isNaN(delta)) delta = 0;
+    if (isOpening) delta = 0;
+    delta = Math.max(-16, Math.min(16, delta));
+    var m = {
+      move: chessText(obj.move, 14) || (isOpening ? '第一手' : '落子'),
+      read: isOpening ? '' : chessText(obj.read, 420),
+      label: isOpening ? '开局' : (chessText(obj.label, 12) || '已应'),
+      delta: delta,
+      challenge: chessText(obj.challenge || obj.threat || obj.question, 600),
+      why: chessText(obj.why, 320),
+      parsed:true
+    };
+    if (!m.challenge) return chessFallbackMove(raw, isOpening);
+    return m;
+  }
+
+  function chessCheckEnd(){
+    if (chess.prob >= CHESS_WIN){
+      chess.over = true; chess.result = 'win'; chess.reason = '破局'; return;
+    }
+    if (chess.prob <= CHESS_LOSE){
+      chess.over = true; chess.result = 'lose'; chess.reason = '将死'; return;
+    }
+    if (chess.round >= CHESS_MAX){
+      chess.over = true;
+      chess.reason = '残局判定';
+      chess.result = chess.prob >= 60 ? 'win' : (chess.prob >= 40 ? 'draw' : 'lose');
+    }
+  }
+
+  function chessAsk(isOpening){
+    var cfg = loadConfig();
+    chess.lastIsOpening = !!isOpening;
+    if (!cfg.apiKey){
+      chess.busy = false;
+      chess.err = { title:'还没配置 AI，落不了子', lines:['到「设置」里填上 API Key 和模型，再回来接着下。'] };
+      renderChess();
+      return;
+    }
+    chess.busy = true;
+    chess.err = null;
+    var myReq = ++chess.reqId;
+    renderChess();
+
+    var acc = '';
+    var bridge = new AIBridge();
+    chess.bridge = bridge;
+    bridge.stream({
+      baseUrl: cfg.baseUrl,
+      apiKey: cfg.apiKey,
+      model: cfg.model,
+      messages: chess.messages.slice(),
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        if (myReq !== chess.reqId) return;
+        chess.bridge = null;
+        chess.busy = false;
+        chessOnReply(acc, isOpening);
+      },
+      onError: function(info){
+        if (myReq !== chess.reqId) return;
+        chess.bridge = null;
+        chess.busy = false;
+        if (info && info.type === 'abort') return;
+        chess.err = info || { title:'AI 没有回应', lines:['稍等片刻，再重试这一手。'] };
+        renderChess();
+      }
+    });
+  }
+
+  function chessOnReply(raw, isOpening){
+    var rawTrim = String(raw || '').trim();
+    var obj = chessParseJSON(rawTrim);
+    var m = chessNormalize(obj, rawTrim, isOpening);
+
+    chess.messages.push({ role:'assistant', content: rawTrim || '{}' });
+    m.who = 'ai';
+    m.n = chess.moves.length + 1;
+    if (isOpening){ m.delta = 0; m.label = '开局'; m.read = ''; }
+
+    if (!isOpening){
+      var old = chess.prob;
+      var np = Math.max(3, Math.min(97, old + m.delta));
+      m.delta = np - old;
+      chess.prob = np;
+      chess.round += 1;
+      chess.history.push(np);
+      chess.peak = Math.max(chess.peak, np);
+      chess.low = Math.min(chess.low, np);
+      chess.lastDelta = m.delta;
+    }
+
+    chess.moves.push(m);
+    chessCheckEnd();
+    renderChess();
+    if (!isOpening) chessFlashDelta(m.delta);
+    requestAnimationFrame(chessScrollBottom);
+  }
+
+  function chessFlashDelta(delta){
+    var ev = $('chessEval');
+    if (!ev) return;
+    ev.classList.remove('is-up', 'is-down');
+    if (delta > 0) ev.classList.add('is-up');
+    else if (delta < 0) ev.classList.add('is-down');
+    clearTimeout(chessFlashTimer);
+    chessFlashTimer = setTimeout(function(){
+      var cur = $('chessEval'); if (cur) cur.classList.remove('is-up', 'is-down');
+    }, 1700);
+  }
+
+  function chessAutoGrow(el){
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 112) + 'px';
+  }
+
+  function chessScrollBottom(){
+    var feed = $('chessFeed');
+    if (feed) feed.scrollTop = feed.scrollHeight;
+  }
+
+  function openChess(){
+    if (!currentQuestion) return;
+    if (chess.question && chess.question !== currentQuestion){
+      chessResetAll();
+    }
+    if (!chess.question) chess.question = currentQuestion;
+    showView('chess');
+    if (typeof closeNav === 'function') closeNav();
+    if (fabNav) fabNav.hidden = true;
+    renderChess();
+  }
+
+  function chessBack(){
+    showView('result');
+    if (fabNav) fabNav.hidden = false;
+    updateChessCta();
+  }
+
+  function chessStart(){
+    if (chess.busy) return;
+    if (chess.started && !chess.over) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+
+    chessNewGame();
+    chess.question = currentQuestion || chess.question;
+    chess.started = true;
+    chess.prob = 50;
+    chess.round = 0;
+    chess.peak = 50;
+    chess.low = 50;
+    chess.history = [50];
+    chess.moves = [];
+    chess.messages = [
+      { role:'system', content: chessSystemPrompt(chess.question) },
+      { role:'user', content:'我执白，已经把这个问题摆上棋盘。请执黑先走第一步：只出我最可能先撞上的第一个难题。只输出 JSON。' }
+    ];
+    chess.err = null;
+    chessAsk(true);
+  }
+
+  function chessRestart(){
+    chessNewGame();
+    chess.question = currentQuestion || chess.question;
+    var an = $('chessAnchor'); if (an) an.classList.remove('is-open');
+    var tg = $('chessAnchorToggle'); if (tg) tg.textContent = '展开';
+    if (chess.question) renderChess();
+    if (loadConfig().apiKey) chessStart();
+    else openSettings();
+  }
+
+  function chessRetry(){
+    if (chess.busy) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    if (!chess.messages.length){ chessStart(); return; }
+    chessAsk(chess.lastIsOpening);
+  }
+
+  function chessSend(){
+    if (chess.busy || chess.over || !chess.started) return;
+    if (!chess.moves.length) return;
+    var inp = $('chessInput');
+    if (!inp) return;
+    var text = inp.value.trim();
+    if (!text){
+      inp.classList.remove('is-shake');
+      void inp.offsetWidth;
+      inp.classList.add('is-shake');
+      try { inp.focus(); } catch (e) {}
+      return;
+    }
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+
+    var ply = chess.moves.length + 1;
+    chess.moves.push({ who:'me', n:ply, text:text });
+    chess.messages.push({
+      role:'user',
+      content:'[第 ' + (chess.round + 1) + ' 回合 · 当前走通概率 ' + chess.prob + '%]\n我的应对：' + text
+    });
+    inp.value = '';
+    inp.style.height = '';
+    chess.err = null;
+    chessAsk(false);
+  }
+
+  function chessIntroHTML(){
+    var hasKey = !!loadConfig().apiKey;
+    var h = '<div class="chess-intro">';
+    h += '<div class="chess-intro__mark" aria-hidden="true">♞</div>';
+    h += '<h2 class="chess-intro__title">把这个题，下一盘</h2>';
+    h += '<p class="chess-intro__desc">AI 执黑，只出难题；你执白，用现实里的动作接招。每应一手，走通概率就涨或跌一次。</p>';
+    h += '<div class="chess-intro__rules">';
+    h += '<div class="chess-intro__rule"><i>1</i><span>黑先。AI 给出这件事最可能先撞上的难题</span></div>';
+    h += '<div class="chess-intro__rule"><i>2</i><span>你写应对。越具体——动作、数字、时间、退路——概率涨得越多</span></div>';
+    h += '<div class="chess-intro__rule"><i>3</i><span>概率到 80% 破局，掉到 20% 将死；8 个回合走完按残局判定</span></div>';
+    h += '</div>';
+    h += '<div class="chess-intro__acts">';
+    if (hasKey) h += '<button type="button" class="btn btn--primary" data-action="chessStart">让 AI 先出招</button>';
+    else h += '<button type="button" class="btn btn--primary" data-action="settings">先填 API Key</button>';
+    h += '</div>';
+    if (!hasKey) h += '<p class="chess-intro__note">对弈靠 AI 出招和判分，需要先在「设置」里填好兼容 OpenAI 的接口；Key 只存在你本机。</p>';
+    h += '</div>';
+    return h;
+  }
+
+  function chessErrHTML(err){
+    var h = '<div class="chess-err">';
+    h += '<div class="chess-err__tag">落子失败</div>';
+    h += '<h3 class="chess-err__title">' + esc((err && err.title) || 'AI 没有回应') + '</h3>';
+    var lines = (err && err.lines) || [];
+    if (lines.length){
+      h += '<ul class="chess-err__lines">';
+      lines.forEach(function(x){ h += '<li>' + esc(x) + '</li>'; });
+      h += '</ul>';
+    }
+    h += '<div class="chess-err__acts">';
+    h += '<button type="button" class="btn btn--primary btn--sm" data-action="chessRetry">重试这一手</button>';
+    h += '<button type="button" class="btn btn--ghost btn--sm" data-action="settings">去设置</button>';
+    h += '</div></div>';
+    return h;
+  }
+
+  function chessMoveHTML(m){
+    if (m.who === 'me'){
+      return '<div class="cmove cmove--me">' +
+        '<div class="cmove__meta"><span class="cmove__who">白 · 你</span>' +
+        '<span class="cmove__no">第 ' + m.n + ' 手</span></div>' +
+        '<p class="cmove__say">' + esc(m.text) + '</p></div>';
+    }
+    var h = '<div class="cmove cmove--ai">';
+    h += '<div class="cmove__meta"><span class="cmove__who">黑 · AI</span>' +
+         '<span class="cmove__move">' + esc(m.move) + '</span>' +
+         '<span class="cmove__no">第 ' + m.n + ' 手</span></div>';
+    if (m.n > 1 && (m.read || m.label)){
+      var cls = m.delta > 0 ? 'is-up' : (m.delta < 0 ? 'is-down' : 'is-zero');
+      h += '<div class="cmove__review"><div class="cmove__review-head">' +
+           '<span>你这一手 · <b>' + esc(m.label || '已应') + '</b></span>' +
+           '<span class="cmove__delta ' + cls + '">' + (m.delta > 0 ? '+' : '') + m.delta + '</span></div>';
+      if (m.read) h += '<p>' + esc(m.read) + '</p>';
+      h += '</div>';
+    }
+    h += '<p class="cmove__threat">' + esc(m.challenge) + '</p>';
+    if (m.why) h += '<p class="cmove__why"><span class="cmove__why-tag">为什么是这一步</span>' + esc(m.why) + '</p>';
+    h += '</div>';
+    return h;
+  }
+
+  function chessTypingHTML(){
+    var txt = chess.moves.length ? 'AI 正在看你的这一步…' : 'AI 正在摆第一道难题…';
+    return '<div class="cmove cmove--typing"><span class="chess-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>' + txt + '</span></div>';
+  }
+
+  function chessEndHTML(){
+    var res = chess.result || 'draw';
+    var tag, title, desc;
+    if (res === 'win'){
+      tag = '终局 · 破局';
+      if (chess.reason === '残局判定'){
+        title = '八回合走完，局面归你';
+        desc = '走通概率停在 ' + chess.prob + '%。不是被说服的，是你自己一手一手走出来的。';
+      } else {
+        title = '这条路，你走通了';
+        desc = '走通概率到了 ' + chess.prob + '%。不是被说服的，是你自己一手一手走通的。';
+      }
+    } else if (res === 'lose'){
+      tag = chess.reason === '将死' ? '终局 · 将死' : '终局 · 残局判定';
+      if (chess.reason === '将死'){
+        title = '这一路，被将住了';
+        desc = '走通概率跌到 ' + chess.prob + '%。这不代表问题无解，只代表现在这套打法还接不住它。';
+      } else {
+        title = '八回合走完，还没走通';
+        desc = '走通概率停在 ' + chess.prob + '%。回头看看，是哪几步被同样的难题挡住了。';
+      }
+    } else {
+      tag = '终局 · 悬而未决';
+      title = '棋走到这里，还没分出胜负';
+      desc = '走通概率停在 ' + chess.prob + '%。有些问题一盘棋下不完——回现实里，去验证那几个还没答案的信号。';
+    }
+    var h = '<div class="chess-end chess-end--' + res + '">';
+    h += '<div class="chess-end__tag">' + tag + '</div>';
+    h += '<h2 class="chess-end__title">' + esc(title) + '</h2>';
+    h += '<p class="chess-end__desc">' + esc(desc) + '</p>';
+    h += '<div class="chess-end__stats">';
+    h += '<span class="chess-end__stat">走通概率 <b>' + chess.prob + '%</b></span>';
+    h += '<span class="chess-end__stat">走了 <b>' + chess.round + '</b> 回合</span>';
+    h += '<span class="chess-end__stat">最高 <b>' + chess.peak + '%</b></span>';
+    h += '<span class="chess-end__stat">最低 <b>' + chess.low + '%</b></span>';
+    h += '</div>';
+    h += '<div class="chess-end__acts">';
+    h += '<button type="button" class="btn btn--primary" data-action="chessRestart">再来一盘</button>';
+    h += '<button type="button" class="btn" data-action="chessBack">回到报告</button>';
+    h += '</div></div>';
+    return h;
+  }
+
+  function renderChessEval(){
+    var probEl = $('chessProb'), fill = $('chessProbFill'), roundEl = $('chessRound');
+    var deltaEl = $('chessDelta');
+    if (probEl) probEl.innerHTML = String(chess.prob) + '<small>%</small>';
+    if (fill) fill.style.width = Math.max(2, chess.prob) + '%';
+    if (deltaEl){
+      if (chess.lastDelta === null || chess.lastDelta === undefined){
+        deltaEl.hidden = true;
+        deltaEl.textContent = '';
+        deltaEl.className = 'chess-eval__delta';
+      } else {
+        var d = chess.lastDelta;
+        deltaEl.hidden = false;
+        deltaEl.textContent = (d > 0 ? '+' : '') + d;
+        deltaEl.className = 'chess-eval__delta ' + (d > 0 ? 'is-up' : (d < 0 ? 'is-down' : 'is-zero'));
+      }
+    }
+    if (roundEl){
+      var label;
+      if (!chess.started) label = '未开局';
+      else if (chess.over) label = chess.round ? ('终局 · 共 ' + chess.round + ' 回合') : '终局';
+      else if (chess.busy) label = chess.moves.length ? ('第 ' + (chess.round + 1) + ' 回合') : '开局';
+      else if (chess.round === 0) label = '开局';
+      else label = '第 ' + chess.round + ' / ' + CHESS_MAX + ' 回合';
+      roundEl.textContent = label;
+    }
+  }
+
+  function renderChessFeed(){
+    var feed = $('chessFeed');
+    if (!feed) return;
+    var h = '';
+    if (!chess.started && !chess.err && !chess.busy){
+      h += chessIntroHTML();
+    } else {
+      if (chess.err) h += chessErrHTML(chess.err);
+      chess.moves.forEach(function(m){ h += chessMoveHTML(m); });
+      if (chess.busy) h += chessTypingHTML();
+      if (chess.over) h += chessEndHTML();
+    }
+    feed.innerHTML = h;
+  }
+
+  function renderChessDock(){
+    var dock = $('chessDock');
+    if (!dock) return;
+    var show = chess.started && chess.moves.length > 0 && !chess.over && !chess.err;
+    if (chess.busy && chess.moves.length > 0) show = true;
+    dock.hidden = !show;
+    if (!show) return;
+    var inp = $('chessInput'), btn = $('chessSend'), hint = $('chessHint');
+    if (hint) hint.textContent = chess.busy ? 'AI 正在看你的这一步…' : '写得越具体，概率越认账：动作、数字、时间点、退路。';
+    if (inp){
+      inp.disabled = !!chess.busy;
+      inp.placeholder = chess.busy ? 'AI 正在应手…' : '你打算怎么接这一手？写下具体动作…';
+    }
+    if (btn){
+      btn.disabled = !!chess.busy;
+      btn.textContent = chess.busy ? '应手中' : '落子';
+    }
+  }
+
+  function renderChess(){
+    var qEl = $('chessAnchorQ');
+    if (qEl) qEl.textContent = chess.question || currentQuestion || '（还没有问题）';
+    var tg = $('chessAnchorToggle');
+    var qLen = (chess.question || currentQuestion || '').length;
+    if (tg) tg.hidden = qLen <= 46;
+    renderChessEval();
+    renderChessFeed();
+    renderChessDock();
+    if (chess.started){
+      requestAnimationFrame(chessScrollBottom);
+    } else {
+      var feed = $('chessFeed');
+      if (feed) feed.scrollTop = 0;
+    }
+  }
+
+  function updateChessCta(){
+    var cta = $('chessCta');
+    if (!cta) return;
+    if (!lastResult){ cta.hidden = true; return; }
+    cta.hidden = false;
+    var st = cta.querySelector('.chess-cta__tx strong');
+    var sm = cta.querySelector('.chess-cta__tx small');
+    var playing = chess && chess.question === currentQuestion && chess.started;
+    if (st && sm){
+      if (playing){
+        st.textContent = chess.over ? '再看这盘棋 · 已终局' : '继续这盘棋';
+        sm.textContent = '已走 ' + chess.round + ' 回合 · 走通概率 ' + chess.prob + '%';
+      } else {
+        st.textContent = '把这盘推演，下一遍';
+        sm.textContent = 'AI 执黑出难题，你执白应手，看走通概率涨跌';
+      }
+    }
+  }
 
   /* ---------- 初始化 ---------- */
   fillConfigForm();
