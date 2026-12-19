@@ -4811,7 +4811,7 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
         <span class="chess-cta__ic" aria-hidden="true">&#9822;</span>
         <span class="chess-cta__tx">
           <strong>把这盘推演，下一遍</strong>
-          <small>AI 执黑出难题，你执白应手，看走通概率涨跌</small>
+          <small>AI 执黑发问，你执白据实作答，看走通概率涨跌</small>
         </span>
         <span class="chess-cta__go" aria-hidden="true">&#8250;</span>
       </button>
@@ -4941,12 +4941,12 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
 
     <div class="chess-eval" id="chessEval">
       <div class="chess-eval__top">
-        <div class="chess-side chess-side--ai"><i aria-hidden="true"></i>黑 · AI 出题</div>
+        <div class="chess-side chess-side--ai"><i aria-hidden="true"></i>黑 · AI 发问</div>
         <div class="chess-eval__mid">
           <span class="chess-eval__num" id="chessProb">50<small>%</small></span>
           <span class="chess-eval__cap">走通概率 <b class="chess-eval__delta" id="chessDelta" hidden></b></span>
         </div>
-        <div class="chess-side chess-side--me"><i aria-hidden="true"></i>白 · 你来解</div>
+        <div class="chess-side chess-side--me"><i aria-hidden="true"></i>白 · 你来答</div>
       </div>
       <div class="chess-eval__bar" role="img" aria-label="走通概率刻度">
         <i class="chess-eval__fill" id="chessProbFill" style="width:50%"></i>
@@ -4964,10 +4964,10 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
 
     <div class="chess-dock" id="chessDock" hidden>
       <div class="chess-dock__row">
-        <textarea class="chess-input" id="chessInput" rows="1" maxlength="600" placeholder="你打算怎么接这一手？写下具体动作…" enterkeyhint="send"></textarea>
-        <button type="button" class="btn btn--primary chess-send" id="chessSend" data-action="chessSend">落子</button>
+        <textarea class="chess-input" id="chessInput" rows="1" maxlength="600" placeholder="按你的真实情况回答这个问题…" enterkeyhint="send"></textarea>
+        <button type="button" class="btn btn--primary chess-send" id="chessSend" data-action="chessSend">回答</button>
       </div>
-      <div class="chess-dock__hint" id="chessHint">写得越具体，概率越认账：动作、数字、时间点、退路。</div>
+      <div class="chess-dock__hint" id="chessHint">按真实情况答，越具体越认账：数字、时间点、已经做过的事、退路。</div>
     </div>
   </section>
 
@@ -56030,7 +56030,7 @@ function Viz(){
 
   /* ============================================================
      对弈模式（象棋）：把同一个锚点问题当成一盘棋走一遍
-     黑方 AI 只出难题；白方用户用现实行动应手；
+     黑方 AI 只发问；白方用户按真实情况回答；
      每回合按 AI 判定给走通概率加/减，80% 破局、20% 将死、8 回合残局判定。
      ============================================================ */
   var CHESS_MAX = 8;
@@ -56072,21 +56072,22 @@ function Viz(){
 
   function chessSystemPrompt(q){
     return [
-      '你是「耐良」棋盘上的执黑棋手，陪用户把一个人生或决策问题当成一盘棋真正走一遍。你不出主意、不安慰，只出难题，逼对方把方案想实。',
+      '你是「耐良」棋盘上的执黑棋手，陪用户把一个人生或决策问题当成一盘棋走一遍。你不出主意、不安慰、不替用户设想处境；你只负责发问，并看用户答得怎么样。',
       '',
       '【锚点问题】' + String(q || '').replace(/\s+/g, ' '),
       '',
-      '【棋局规则】',
-      '1. 你是黑方，只走难题；用户是白方，用现实行动来应手。每次只走一步：只出此刻「最可能先出现、也最要命」的一个具体难题。',
-      '2. 难题必须具体成场景：什么时候、谁、因为什么、会逼用户面对什么选择；用第二人称，1~3 句。要贴合锚点问题和用户已经透露的处境，不重复出过的难题，随回合推进逐步加压或换战场。',
-      '3. 严格评判用户上一手：空话、口号、回避、没有数字/时间/退路的，判负分；具体、可验证、有退路的，判正分；能反过来将你一军的，给高分。',
-      '4. delta 是这一手让「走通概率」变化的百分点，整数，范围 -16 到 +16：漂亮反击 +10~+16；具体扎实 +4~+9；勉强及格 +1~+3；空泛喊口号 -1~-5；答非所问或回避 -6~-10；明显会把事情搞砸 -11~-16。不要每手都给极端分。',
-      '5. 走通概率由系统记分，初始 50%：到 80% 破局成功，跌到 20% 将死失败，最多 8 个回合。你的评分要让概率变化与理由相称，不放水也不无理由碾压。',
-      '6. 语气克制、锋利、简短，像真正的棋手复盘，不嘲讽、不鸡汤、不说教。',
+      '【对弈方式】',
+      '1. 你是黑方，执黑发问；用户是白方，用自己真实生活里的情况来回答。每次只问一个问题，以一个问号结尾。',
+      '2. 只问关于用户真实情况的问题：他实际做了什么、手上有多少、时间怎么排、和谁谈过、退路是什么、哪些还没验证。严禁虚构场景、假设性难题或替用户编造处境——不要写「如果三个月后客户拖款怎么办」「假如房东涨租」这种假设题，也绝不假设用户没说过的事实。',
+      '3. 每个问题都要由锚点问题和用户已经给出的回答自然引出：先接住他刚说的，再问那个还没交代清楚、又直接决定这条路走不走得通的实事。已经问过、已经答过的不要重复问，可以往深一层，或换一块还没交代的地方问。',
+      '4. 严格评判用户上一答，并据此给概率：具体、可验证、显示已经准备好或有退路的，判正分；空话、口号、回避、答非所问的，判负分；如实但暴露出明显缺口（没存款、没谈过、没试过）的，按缺口大小判负或小幅变化，不指责也不给安慰分。不要因为回答简短就扣分，要看他讲的是不是实情、具体到什么程度。',
+      '5. delta 是这一答让「走通概率」变化的百分点，整数，范围 -16 到 +16：漂亮拆解 +10~+16；具体扎实、有准备 +4~+9；勉强及格 +1~+3；如实但露出缺口 -1~-8；空泛喊口号 -1~-5；回避或答非所问 -6~-10；明显不切实际或会把事情搞砸 -11~-16。不要每手都给极端分。',
+      '6. 走通概率由系统记分，初始 50%：到 80% 破局成功，跌到 20% 将死失败，最多 8 个回合。你的评分要让概率变化与理由相称，不放水也不无理由碾压。',
+      '7. 语气克制、锋利、简短，像真正的棋手复盘，不嘲讽、不鸡汤、不说教。',
       '',
       '【输出格式】只输出一个 JSON 对象，不要 Markdown 代码块，不要任何解释或前后缀。所有字段用简体中文：',
-      '{"move":"这一步的棋招名，2~6 个汉字，如 断粮道/弃子抢攻/兑子求和","read":"对用户上一手的复盘，1~2 句；开局时为空字符串","label":"对用户上一手的定性，4 个字以内，如 扎实/空话/漂亮反击；开局时为 开局","delta":0,"challenge":"你这一步给用户出的新难题，1~3 句具体场景","why":"为什么这是此刻最先出现、最要命的一步，1 句"}',
-      '（delta 填整数，开局时 delta 必须为 0。）'
+      '{"move":"这一问的招式名，2~6 个汉字，如 问底牌/探退路/问现金流/验真伪","read":"对用户上一答的点评，1~2 句：答得实不实、缺了什么；开局时为空字符串","label":"对用户上一答的定性，4 个字以内，如 扎实/空话/答到点上/回避；开局时为 开局","delta":0,"question":"你这一步要向用户提的一个问题，1~2 句、只问一件事、以问号结尾；只能问他的真实情况，不得虚构场景","why":"为什么现在必须问清这一个问题，1 句"}',
+      '（字段名必须是 question；delta 填整数，开局时 delta 必须为 0。）'
     ].join('\n');
   }
 
@@ -56120,10 +56121,10 @@ function Viz(){
     var txt = chessText(raw, 800);
     return {
       move:'未命名之招',
-      read: isOpening ? '' : '这一步没能读出明确评判，概率暂不变。',
+      read: isOpening ? '' : '这一答没能读出明确评判，概率暂不变。',
       label: isOpening ? '开局' : '未判定',
       delta: 0,
-      challenge: txt || 'AI 这一步没有留下可读的内容，可以点「重试这一手」。',
+      challenge: txt || 'AI 这一手没有留下可读的问题，可以点「重试这一问」。',
       why:'',
       parsed:false
     };
@@ -56140,7 +56141,7 @@ function Viz(){
       read: isOpening ? '' : chessText(obj.read, 420),
       label: isOpening ? '开局' : (chessText(obj.label, 12) || '已应'),
       delta: delta,
-      challenge: chessText(obj.challenge || obj.threat || obj.question, 600),
+      challenge: chessText(obj.question || obj.challenge || obj.threat, 600),
       why: chessText(obj.why, 320),
       parsed:true
     };
@@ -56196,7 +56197,7 @@ function Viz(){
         chess.bridge = null;
         chess.busy = false;
         if (info && info.type === 'abort') return;
-        chess.err = info || { title:'AI 没有回应', lines:['稍等片刻，再重试这一手。'] };
+        chess.err = info || { title:'AI 没有回应', lines:['稍等片刻，再重试这一问。'] };
         renderChess();
       }
     });
@@ -56289,7 +56290,7 @@ function Viz(){
     chess.moves = [];
     chess.messages = [
       { role:'system', content: chessSystemPrompt(chess.question) },
-      { role:'user', content:'我执白，已经把这个问题摆上棋盘。请执黑先走第一步：只出我最可能先撞上的第一个难题。只输出 JSON。' }
+      { role:'user', content:'我执白，已经把这个问题摆上棋盘。请先问我第一个问题：为了判断这条路能不能走通，我现在最该先交代清楚的一件事是什么？只问这一个问题，只输出 JSON。' }
     ];
     chess.err = null;
     chessAsk(true);
@@ -56333,7 +56334,7 @@ function Viz(){
     chess.moves.push({ who:'me', n:ply, text:text });
     chess.messages.push({
       role:'user',
-      content:'[第 ' + (chess.round + 1) + ' 回合 · 当前走通概率 ' + chess.prob + '%]\n我的应对：' + text
+      content:'[第 ' + (chess.round + 1) + ' 回合 · 当前走通概率 ' + chess.prob + '%]\n我的回答：' + text
     });
     inp.value = '';
     inp.style.height = '';
@@ -56346,17 +56347,17 @@ function Viz(){
     var h = '<div class="chess-intro">';
     h += '<div class="chess-intro__mark" aria-hidden="true">♞</div>';
     h += '<h2 class="chess-intro__title">把这个题，下一盘</h2>';
-    h += '<p class="chess-intro__desc">AI 执黑，只出难题；你执白，用现实里的动作接招。每应一手，走通概率就涨或跌一次。</p>';
+    h += '<p class="chess-intro__desc">AI 执黑，一次只问你一个真实的问题；你执白，按自己的真实情况回答。每答一题，走通概率就涨或跌一次。</p>';
     h += '<div class="chess-intro__rules">';
-    h += '<div class="chess-intro__rule"><i>1</i><span>黑先。AI 给出这件事最可能先撞上的难题</span></div>';
-    h += '<div class="chess-intro__rule"><i>2</i><span>你写应对。越具体——动作、数字、时间、退路——概率涨得越多</span></div>';
+    h += '<div class="chess-intro__rule"><i>1</i><span>黑先。AI 一次只问一个问题，只问你的真实情况，不编假设场景</span></div>';
+    h += '<div class="chess-intro__rule"><i>2</i><span>你写回答。越具体——数字、时间点、已经做过的事、退路——概率涨得越多</span></div>';
     h += '<div class="chess-intro__rule"><i>3</i><span>概率到 80% 破局，掉到 20% 将死；8 个回合走完按残局判定</span></div>';
     h += '</div>';
     h += '<div class="chess-intro__acts">';
-    if (hasKey) h += '<button type="button" class="btn btn--primary" data-action="chessStart">让 AI 先出招</button>';
+    if (hasKey) h += '<button type="button" class="btn btn--primary" data-action="chessStart">让 AI 先问第一题</button>';
     else h += '<button type="button" class="btn btn--primary" data-action="settings">先填 API Key</button>';
     h += '</div>';
-    if (!hasKey) h += '<p class="chess-intro__note">对弈靠 AI 出招和判分，需要先在「设置」里填好兼容 OpenAI 的接口；Key 只存在你本机。</p>';
+    if (!hasKey) h += '<p class="chess-intro__note">对弈靠 AI 发问和判分，需要先在「设置」里填好兼容 OpenAI 的接口；Key 只存在你本机。</p>';
     h += '</div>';
     return h;
   }
@@ -56372,7 +56373,7 @@ function Viz(){
       h += '</ul>';
     }
     h += '<div class="chess-err__acts">';
-    h += '<button type="button" class="btn btn--primary btn--sm" data-action="chessRetry">重试这一手</button>';
+    h += '<button type="button" class="btn btn--primary btn--sm" data-action="chessRetry">重试这一问</button>';
     h += '<button type="button" class="btn btn--ghost btn--sm" data-action="settings">去设置</button>';
     h += '</div></div>';
     return h;
@@ -56392,19 +56393,19 @@ function Viz(){
     if (m.n > 1 && (m.read || m.label)){
       var cls = m.delta > 0 ? 'is-up' : (m.delta < 0 ? 'is-down' : 'is-zero');
       h += '<div class="cmove__review"><div class="cmove__review-head">' +
-           '<span>你这一手 · <b>' + esc(m.label || '已应') + '</b></span>' +
+           '<span>你的回答 · <b>' + esc(m.label || '已答') + '</b></span>' +
            '<span class="cmove__delta ' + cls + '">' + (m.delta > 0 ? '+' : '') + m.delta + '</span></div>';
       if (m.read) h += '<p>' + esc(m.read) + '</p>';
       h += '</div>';
     }
     h += '<p class="cmove__threat">' + esc(m.challenge) + '</p>';
-    if (m.why) h += '<p class="cmove__why"><span class="cmove__why-tag">为什么是这一步</span>' + esc(m.why) + '</p>';
+    if (m.why) h += '<p class="cmove__why"><span class="cmove__why-tag">为什么问这个</span>' + esc(m.why) + '</p>';
     h += '</div>';
     return h;
   }
 
   function chessTypingHTML(){
-    var txt = chess.moves.length ? 'AI 正在看你的这一步…' : 'AI 正在摆第一道难题…';
+    var txt = chess.moves.length ? 'AI 正在看你的回答…' : 'AI 正在想第一个问题…';
     return '<div class="cmove cmove--typing"><span class="chess-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>' + txt + '</span></div>';
   }
 
@@ -56424,10 +56425,10 @@ function Viz(){
       tag = chess.reason === '将死' ? '终局 · 将死' : '终局 · 残局判定';
       if (chess.reason === '将死'){
         title = '这一路，被将住了';
-        desc = '走通概率跌到 ' + chess.prob + '%。这不代表问题无解，只代表现在这套打法还接不住它。';
+        desc = '走通概率跌到 ' + chess.prob + '%。这不代表问题无解，只代表现在这些回答还撑不住这条路。';
       } else {
         title = '八回合走完，还没走通';
-        desc = '走通概率停在 ' + chess.prob + '%。回头看看，是哪几步被同样的难题挡住了。';
+        desc = '走通概率停在 ' + chess.prob + '%。回头看看，是哪几问答得虚、没落到地上。';
       }
     } else {
       tag = '终局 · 悬而未决';
@@ -56502,14 +56503,14 @@ function Viz(){
     dock.hidden = !show;
     if (!show) return;
     var inp = $('chessInput'), btn = $('chessSend'), hint = $('chessHint');
-    if (hint) hint.textContent = chess.busy ? 'AI 正在看你的这一步…' : '写得越具体，概率越认账：动作、数字、时间点、退路。';
+    if (hint) hint.textContent = chess.busy ? 'AI 正在看你的回答…' : '按真实情况答，越具体越认账：数字、时间点、已经做过的事、退路。';
     if (inp){
       inp.disabled = !!chess.busy;
-      inp.placeholder = chess.busy ? 'AI 正在应手…' : '你打算怎么接这一手？写下具体动作…';
+      inp.placeholder = chess.busy ? 'AI 正在读你的回答…' : '按你的真实情况回答这个问题…';
     }
     if (btn){
       btn.disabled = !!chess.busy;
-      btn.textContent = chess.busy ? '应手中' : '落子';
+      btn.textContent = chess.busy ? '判分中' : '回答';
     }
   }
 
@@ -56544,7 +56545,7 @@ function Viz(){
         sm.textContent = '已走 ' + chess.round + ' 回合 · 走通概率 ' + chess.prob + '%';
       } else {
         st.textContent = '把这盘推演，下一遍';
-        sm.textContent = 'AI 执黑出难题，你执白应手，看走通概率涨跌';
+        sm.textContent = 'AI 执黑发问，你执白据实作答，看走通概率涨跌';
       }
     }
   }
