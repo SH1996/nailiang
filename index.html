@@ -4313,6 +4313,78 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
   .verdict__id, .verdict__prob{ font-size:54px; }
 }
 
+
+/* ===== v22 · 报告节内视角切换（结果页布局重排） =====
+   四个 AI 视角不再是页面级常驻条：收进「报告」节内，
+   视角名只在选中的 chip 上出现一次；顶部让出约 100px 给正文。 */
+.rsec--report .rsec__head{ margin-bottom:12px; }
+.rsec__titlerow{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.rsec__titlerow .rsec__title{ flex:1 1 auto; min-width:0; }
+.rsec__status{
+  flex:0 0 auto; padding:3px 8px; border:1px solid var(--v20-line, var(--border-1));
+  border-radius:999px; font-family:var(--font-mono); font-size:10px; font-weight:500;
+  letter-spacing:.04em; color:var(--v20-mut, var(--text-3)); white-space:nowrap;
+}
+.rsec--report .lens-bar{
+  flex:initial; margin:0 0 14px; padding:0;
+  background:transparent !important; border-bottom:0 !important;
+}
+#secReport .lens-grid{
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px;
+  padding:4px; border:1px solid var(--v20-line, var(--border-1));
+  border-radius:13px; background:var(--surface-1, rgba(255,255,255,.03));
+}
+#secReport .lens-card{
+  position:relative; height:34px; min-height:34px; padding:0 3px;
+  border:1px solid transparent; border-radius:9px; background:transparent;
+  color:var(--text-3); font-size:11.5px; font-weight:600; gap:3px;
+  transition:background .16s ease, color .16s ease, border-color .16s ease;
+}
+#secReport .lens-card:hover{ transform:none; border-color:var(--v20-line-2, var(--border-2)); color:var(--text-1); }
+#secReport .lens-card:active{ transform:scale(.97); }
+#secReport .lens-card.is-active{
+  background:var(--v20-ac) !important; border-color:var(--v20-ac) !important;
+  color:var(--v20-ac-ink) !important; box-shadow:none !important;
+}
+#secReport .lens-card.is-active .lens-card__icon{ color:inherit !important; opacity:.9; }
+#secReport .lens-card__icon{ opacity:.65; }
+#secReport .lens-card__dot{ top:4px; right:5px; width:5px; height:5px; }
+
+#secReport .lens-row{ margin-top:9px; align-items:flex-start; gap:10px; }
+#secReport .lens-hint{
+  flex:1 1 auto; min-width:0;
+  font-family:var(--font-sans); font-size:11.5px; line-height:1.55;
+  color:var(--text-4); white-space:normal; overflow:visible; text-overflow:clip;
+}
+#secReport .lens-prefetch{
+  flex:0 0 auto; margin-top:1px; padding:3px 9px;
+  border:1px solid var(--v20-line, var(--border-1)); border-radius:999px;
+  background:transparent; color:var(--text-2);
+  font-size:10.5px; line-height:1.5; white-space:nowrap;
+}
+#secReport .lens-prefetch:hover{ border-color:var(--v20-line-2, var(--border-2)); color:var(--text-1); }
+
+.md--report{ margin-top:2px; }
+
+/* 内核分界：渐隐细线 + 居中说明 */
+.kernel-divider{
+  display:flex; align-items:center; gap:10px;
+  margin:36px 0 -16px;
+  font-family:var(--font-mono); font-size:9.5px; letter-spacing:.08em;
+  color:var(--text-4); white-space:nowrap;
+}
+.kernel-divider::before, .kernel-divider::after{
+  content:""; flex:1 1 auto; height:1px;
+  background:linear-gradient(90deg, transparent, var(--v20-line, var(--border-1)));
+}
+.kernel-divider::after{ background:linear-gradient(90deg, var(--v20-line, var(--border-1)), transparent); }
+.kernel-divider[hidden]{ display:none !important; }
+
+@media (max-width:359px){
+  #secReport .lens-card__icon{ display:none; }
+  #secReport .lens-card{ font-size:11px; }
+}
+
 </style>
 </head>
 <body>
@@ -4426,29 +4498,33 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
 
     </div>
 
-    <!-- AI 镜头条：四个视角，一行固定在上方 -->
-    <div class="lens-bar" id="lensBar" hidden>
-      <div class="lens-grid" id="lensGrid" role="tablist" aria-label="分析视角"></div>
-      <div class="lens-row">
-        <div class="lens-hint" id="lensHint" aria-live="polite"></div>
-        <button type="button" class="lens-prefetch" id="lensPrefetch" data-action="prefetchAll">全部生成</button>
-      </div>
-    </div>
-
     <div class="result-content scroll-y" id="resultContent">
       <div class="result-placeholder" id="placeholder">正在摆盘…</div>
 
       <!-- 00 结论摘要 -->
       <div id="verdictCard" hidden></div>
 
-      <!-- 01 报告 -->
-      <section class="rsec" id="secReport">
+      <!-- 01 报告：四个 AI 视角收在本节内切换，视角名只在选中的 chip 上出现一次 -->
+      <section class="rsec rsec--report" id="secReport">
         <div class="rsec__head">
-          <h2 class="rsec__title" id="reportTitle">完整推演</h2>
-          <p class="rsec__sub" id="reportSub">四条路都摊开，重点看最可能的那条怎么走。</p>
+          <div class="rsec__titlerow">
+            <h2 class="rsec__title" id="reportTitle">报告</h2>
+            <span class="rsec__status" id="lensStatus" hidden></span>
+          </div>
+          <p class="rsec__sub" id="reportSub"></p>
         </div>
-        <div class="md" id="pane-report"></div>
+        <div class="lens-bar" id="lensBar" hidden>
+          <div class="lens-grid" id="lensGrid" role="tablist" aria-label="分析视角"></div>
+          <div class="lens-row">
+            <div class="lens-hint" id="lensHint" aria-live="polite"></div>
+            <button type="button" class="lens-prefetch" id="lensPrefetch" data-action="prefetchAll">补齐其余 3 个</button>
+          </div>
+        </div>
+        <div class="md md--report" id="pane-report"></div>
       </section>
+
+      <!-- 本地内核与 AI 报告的分界：以下模块不随视角变化 -->
+      <div class="kernel-divider" id="kernelDivider" hidden><span>本地内核 · 不随视角变化</span></div>
 
       <!-- 02 概率 -->
       <section class="rsec" id="secProb">
@@ -53868,6 +53944,7 @@ function Viz(){
   var cfgModeSwitch = $('cfgModeSwitch');
   var settingsMode = 'ai';   // 设置里持久化的默认方式；结果页的临时切换不改它
   var lensBar = $('lensBar'), lensGrid = $('lensGrid'), lensHint = $('lensHint'), lensPrefetch = $('lensPrefetch');
+  var lensStatus = $('lensStatus'), kernelDivider = $('kernelDivider');
   var followupZone = $('followupZone');
   var followupInput = $('followupInput'), followupThread = $('followupThread');
   var paneReport = $('pane-report');
@@ -54671,13 +54748,14 @@ function Viz(){
     verdictCard.hidden = false;
   }
 
-  /* ---------- 报告外壳：标题跟着视角走 ---------- */
+  /* ---------- 报告外壳：视角名只在选中的 chip 上出现一次 ---------- */
   function setReportShell(meta, st){
     if (!reportTitle) return;
-    if (mode === 'ai' && meta){
-      reportTitle.textContent = meta.label;
-      /* 视角说明已经在上面那行小字里了，这里只报进度，避免同一句话说两遍 */
-      reportSub.textContent = (st && st.state === 'streaming') ? '正在生成这个视角的正文…' : '';
+    if (mode === 'ai'){
+      /* 标题固定叫「报告」，不再把视角名重复成小节标题；
+         视角说明与生成进度分别由 lensHint / lensStatus 承担。 */
+      reportTitle.textContent = '报告';
+      reportSub.textContent = '';
     } else {
       reportTitle.textContent = '完整推演';
       reportSub.textContent = '四条路都摊开，重点看最可能的那条怎么走。';
@@ -54779,7 +54857,7 @@ function Viz(){
         st.err = info;
         if (id === lens){
           paneReport.innerHTML = '<div class="report-err">这个视角没生成成功：' + esc(info.title) +
-            '<br><span>点一下上方的「' + esc(meta ? meta.label : '') + '」可以重试；也可以先看别的视角。</span></div>';
+            '<br><span>点一下上面的「' + esc(meta ? meta.label : '') + '」可以重试；也可以先看别的视角。</span></div>';
           copyBtn.hidden = true;
           if (exportBtn) exportBtn.hidden = copyBtn.hidden;
         }
@@ -54834,18 +54912,22 @@ function Viz(){
 
   function updatePrefetchBtn(){
     if (!lensPrefetch) return;
-    var pending = 0, live = 0;
+    var pending = 0, live = 0, done = 0, total = 0;
     lenses.list().forEach(function(l){
+      total++;
       var st = lensStore[l.id];
-      if (st && st.state === 'done') return;
-      if (st && st.state === 'streaming') { live++; return; }
+      if (st && st.state === 'done'){ done++; return; }
+      if (st && st.state === 'streaming'){ live++; return; }
       if (l.id !== lens) pending++;
     });
+    if (lensStatus){
+      lensStatus.hidden = mode !== 'ai';
+      lensStatus.textContent = '已生成 ' + done + ' / ' + total;
+    }
     var show = mode === 'ai' && !!lastResult && (pending > 0 || live > 0);
     lensPrefetch.hidden = !show;
-    if (live) lensPrefetch.textContent = '生成中 ' + live + '/3';
-    else if (pending >= 3) lensPrefetch.textContent = '全部生成';
-    else lensPrefetch.textContent = '补齐 ' + pending + ' 个';
+    if (live) lensPrefetch.textContent = '生成中 ' + live + ' 份';
+    else if (pending > 0) lensPrefetch.textContent = '补齐其余 ' + pending + ' 个';
   }
 
   /* ---------- 本地内核推演 ---------- */
@@ -55015,6 +55097,8 @@ function Viz(){
 
   function setAiZones(show){
     lensBar.hidden = !show;
+    if (lensStatus) lensStatus.hidden = !show;
+    if (kernelDivider) kernelDivider.hidden = !show;
     followupZone.hidden = !show;
     var jf = $('jumpFollowup'); if (jf) jf.hidden = !show;
   }
@@ -55038,7 +55122,7 @@ function Viz(){
     });
     lensGrid.innerHTML = h;
     var cur = lenses.get(lens);
-    if (lensHint) lensHint.textContent = cur ? ('当前视角：' + cur.desc) : '';
+    if (lensHint) lensHint.textContent = cur ? cur.desc : '';
     updatePrefetchBtn();
   }
 
@@ -55055,7 +55139,7 @@ function Viz(){
   /* ---------- 分节跳转栏 ---------- */
   var JUMP_SECTIONS = [
     { id:'verdictCard', label:'结论' },
-    { id:'secReport', label:'完整推演' },
+    { id:'secReport', label:'报告' },
     { id:'secProb', label:'概率' },
     { id:'secScenario', label:'情景' },
     { id:'secChain', label:'推演' },
