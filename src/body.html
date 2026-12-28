@@ -437,7 +437,16 @@
       <option value="high">高 · reasoning_effort: high</option>
       <option value="off">关闭 · 非思考模式，最快</option>
     </select>
-    <p class="field__hint">只对 DeepSeek 接口生效：请求带 thinking 与 reasoning_effort，思考过程会流式显示在「慢想」里。默认最大，慢一点但想得最透。</p>
+    <p class="field__hint">只对 DeepSeek 接口生效：请求带 thinking 与 reasoning_effort，思考过程会流式显示在「慢想」里。默认最大，慢一点但想得最透。慢想与深挖只吐结构化结果，默认按「高」思考（更快、更省，也不会把输出额度全花在思考上）；要它们也打满 max，打开下面这个开关。</p>
+  </label>
+
+  <label class="switch" for="cfgDeepMax">
+    <span class="switch__text">
+      <span class="switch__title">慢想 / 深挖也打满 max</span>
+      <span class="switch__desc">默认关闭。关闭时慢想与深挖最多按「高」思考；开启后它们也跟随上面的思考强度（max 想得更深，但更慢、更费 token，也更容易想太久）。</span>
+    </span>
+    <input type="checkbox" id="cfgDeepMax" class="switch__input">
+    <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
   </label>
 
   <div class="zh-block">

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RI5YLlD+twuOkjz+QEaBhx8yNnZgs49l9TFyEeBIL5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http:; manifest-src 'self'; worker-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-UVlGzjc0/s0k3cil+YbLz3FGFa2j4SalqNpZW++uG9Y='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http:; manifest-src 'self'; worker-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="耐良">
@@ -6031,7 +6031,16 @@ select.input{ height:auto; min-height:var(--touch-min); padding:10px 12px; }
       <option value="high">高 · reasoning_effort: high</option>
       <option value="off">关闭 · 非思考模式，最快</option>
     </select>
-    <p class="field__hint">只对 DeepSeek 接口生效：请求带 thinking 与 reasoning_effort，思考过程会流式显示在「慢想」里。默认最大，慢一点但想得最透。</p>
+    <p class="field__hint">只对 DeepSeek 接口生效：请求带 thinking 与 reasoning_effort，思考过程会流式显示在「慢想」里。默认最大，慢一点但想得最透。慢想与深挖只吐结构化结果，默认按「高」思考（更快、更省，也不会把输出额度全花在思考上）；要它们也打满 max，打开下面这个开关。</p>
+  </label>
+
+  <label class="switch" for="cfgDeepMax">
+    <span class="switch__text">
+      <span class="switch__title">慢想 / 深挖也打满 max</span>
+      <span class="switch__desc">默认关闭。关闭时慢想与深挖最多按「高」思考；开启后它们也跟随上面的思考强度（max 想得更深，但更慢、更费 token，也更容易想太久）。</span>
+    </span>
+    <input type="checkbox" id="cfgDeepMax" class="switch__input">
+    <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
   </label>
 
   <div class="zh-block">
@@ -9487,6 +9496,14 @@ function AIBridge(){
 
   // 错误分类：把底层异常翻译成用户能读懂的建议
   function classify(err, status){
+    if (status === 400){
+      var raw = String((err && err.__body) || '');
+      var m = raw.match(/"message"\s*:\s*"([^"]{0,160})/);
+      return { type:'badreq', title:'请求被接口拒绝（400）', lines:[
+        m ? m[1] : '接口不接受这次请求里的参数，请核对模型名与配置。',
+        '若刚换过接口或模型，先确认地址填到 /v1、模型名与接口一致。'
+      ]};
+    }
     if (status === 401 || status === 403) return { type:'key', title:'API Key 无效或没有权限', lines:['请到「设置」检查 API Key 是否填写正确、是否已过期。'] };
     if (status === 404) return { type:'notfound', title:'地址或模型名不对', lines:['API 地址填到 /v1 即可，不要再拼 /chat/completions。','模型名需要与服务商提供的名称完全一致。'] };
     if (status === 429) return { type:'rate', title:'额度不足或请求过于频繁', lines:['账户额度可能已用完，或短时间请求太多。','稍等片刻再试，或到服务商后台查看额度。'] };
@@ -9585,6 +9602,9 @@ function AIBridge(){
     };
     if (deep){
       payload.stream_options = { include_usage: true };
+      /* 思考 token 也算在 max_tokens 里：接口默认额度可能只够「长思考」、不够再写完整正文，
+         先把额度放大（DeepSeek 官方支持 64K 输出）；接口若不认这个值，下面会自动去掉重发 */
+      payload.max_tokens = 65536;
       if (effort === 'off'){
         payload.thinking = { type: 'disabled' };
         payload.temperature = 0.4;
@@ -9596,13 +9616,27 @@ function AIBridge(){
       payload.temperature = 0.4;
     }
 
-    fetch(url, {
-      method:'POST',
-      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + opts.apiKey },
-      body:JSON.stringify(payload),
-      signal:controller.signal
-    }).then(function(res){
-      if (!res.ok) throw { __status: res.status };
+    function post(pl){
+      return fetch(url, {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + opts.apiKey },
+        body:JSON.stringify(pl),
+        signal:controller.signal
+      }).then(function(res){
+        if (res.ok) return res;
+        return res.text().then(function(txt){
+          /* 400 且是在挑 max_tokens 的毛病：去掉该字段自动重发一次，不打扰用户 */
+          if (res.status === 400 && pl.max_tokens && /max_tokens/i.test(txt)){
+            var pl2 = {};
+            Object.keys(pl).forEach(function(k){ if (k !== 'max_tokens') pl2[k] = pl[k]; });
+            return post(pl2);
+          }
+          throw { __status: res.status, __body: String(txt || '').slice(0, 400) };
+        });
+      });
+    }
+
+    post(payload).then(function(res){
       if (!res.body) return Promise.reject({ message:'当前环境不支持流式读取' });
       if (opts.onStatus) opts.onStatus('AI 正在落子…');
       return readStream(res.body, opts.onDelta, opts.onReasoning);
@@ -12358,7 +12392,7 @@ function Viz(){
     if (dictState === 'loading') return;
     dictState = 'loading';
     var s = document.createElement('script');
-    s.src = './dict.js?v=23c043805c';
+    s.src = './dict.js?v=30eee4ff86';
     s.async = true;
     s.onload = function(){
       dictState = dictReady() ? 'ready' : 'error';
@@ -12416,6 +12450,7 @@ function Viz(){
   var paneDeep = $('pane-deep'), secDeep = $('secDeep');
   var reasonBox = $('reasonBox'), drillBox = $('drillBox');
   var cfgEffort = $('cfgEffort');
+  var cfgDeepMax = $('cfgDeepMax');
 
   /* ---------- 状态 ---------- */
   var mode = 'local';
@@ -12470,7 +12505,7 @@ function Viz(){
     return m;
   }
   function loadConfig(){
-    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, effort:'max', theme:'ink', prefetch:false, mode:'local', ghToken:'', ghRepo:'SH1996/nailiang-history' };
+    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, effort:'max', deepMax:false, theme:'ink', prefetch:false, mode:'local', ghToken:'', ghRepo:'SH1996/nailiang-history' };
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (raw){
@@ -12480,6 +12515,7 @@ function Viz(){
           if (typeof o.apiKey === 'string') cfg.apiKey = o.apiKey.trim();
           if (typeof o.model === 'string' && o.model.trim()) cfg.model = o.model.trim();
           if (typeof o.effort === 'string' && /^(max|high|off)$/.test(o.effort)) cfg.effort = o.effort;
+          if (o.deepMax === true) cfg.deepMax = true;
           if (typeof o.theme === 'string') cfg.theme = o.theme;
           if (typeof o.prefetch === 'boolean') cfg.prefetch = o.prefetch;
           if (o.mode === 'local' || o.mode === 'ai') cfg.mode = o.mode;
@@ -12503,6 +12539,7 @@ function Viz(){
         apiKey: cfgKey.value.trim(),
         model: modelNorm,
         effort: (cfgEffort && cfgEffort.value) ? cfgEffort.value : 'max',
+        deepMax: !!(cfgDeepMax && cfgDeepMax.checked),
         theme: loadConfig().theme,
         prefetch: !!(cfgPrefetch && cfgPrefetch.checked),
         mode: settingsMode,
@@ -12520,6 +12557,7 @@ function Viz(){
     cfgKey.value = c.apiKey;
     cfgModel.value = c.model;
     if (cfgEffort) cfgEffort.value = c.effort || 'max';
+    if (cfgDeepMax) cfgDeepMax.checked = c.deepMax === true;
     if (zhToken) zhToken.value = c.ghToken;
     if (zhRepo) zhRepo.value = c.ghRepo;
     if (cfgPrefetch) cfgPrefetch.checked = c.prefetch === true;
@@ -13556,10 +13594,10 @@ function Viz(){
     return (h >>> 0).toString(36);
   }
   function aiFullCacheGet(q){
-    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:23c043805c:' + aiFullHash(q)) || 'null'); } catch (e){ return null; }
+    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:30eee4ff86:' + aiFullHash(q)) || 'null'); } catch (e){ return null; }
   }
   function aiFullCacheSet(q, data){
-    try { sessionStorage.setItem('nailiang_aifull_v2:23c043805c:' + aiFullHash(q), JSON.stringify(data)); } catch (e){}
+    try { sessionStorage.setItem('nailiang_aifull_v2:30eee4ff86:' + aiFullHash(q), JSON.stringify(data)); } catch (e){}
   }
   function resetAiFull(){
     if (aiState && aiState.bridges){
@@ -14430,8 +14468,11 @@ function Viz(){
     if (deepSlowBridge){ try { deepSlowBridge.abort(); } catch (e) {} deepSlowBridge = null; }
     deepSlow = { state:'run', reason:'', data:null, err:null };
     renderDeep();
-    var useEffort = forceEffort || cfg.effort;
-    var canDrop = cfg.effort === 'max' && useEffort !== 'high';
+    /* 慢想只吐一小段结构化 JSON：全局是 max 时默认降到 high，避免思考把输出额度吃光；
+       在设置里打开「慢想 / 深挖也打满 max」才跟 max 走 */
+    var baseEffort = (cfg.effort === 'max' && !cfg.deepMax) ? 'high' : cfg.effort;
+    var useEffort = forceEffort || baseEffort;
+    var canDrop = useEffort === 'max';
     var pr = deep.slowPrompt(currentQuestion, lastResult);
     var bridge = new AIBridge(); deepSlowBridge = bridge;
     var acc = '', rlen = 0, lastPaint = 0;
@@ -14460,12 +14501,12 @@ function Viz(){
           if (fin === 'length'){
             err = { title:'慢想想到一半，输出额度用完了', alt: canDrop, lines:[
               '不是网络也不是页面超时：思考太长，把这一次的输出额度用光了，正式结论没来得及写完。',
-              canDrop ? '点下面「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」；若反复出现，到设置把思考强度调到「关闭」。'
+              canDrop ? '点下面「用「高」思考重试」；也可以到设置把慢想/深挖的思考档位调低。' : '可以再点一次「重试」；若反复出现，到设置把思考强度调到「关闭」。'
             ] };
           } else if (!acc.trim()){
             err = { title:'慢想只想了，没写出结论', alt: canDrop, lines:[
               '只收到思考过程，没有正式内容——多半是思考把输出额度占满了。',
-              canDrop ? '点「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」。'
+              canDrop ? '点「用「高」思考重试」；也可以到设置把慢想/深挖的思考档位调低。' : '可以再点一次「重试」。'
             ] };
           } else {
             err = { title:'慢想返回的格式没看懂', alt: canDrop, lines:[
@@ -14497,8 +14538,9 @@ function Viz(){
     deepDig = { state:'run', data:null, err:null, vals:{} };
     deepAssumed = {};
     renderDeep();
-    var useEffort = forceEffort || cfg.effort;
-    var canDrop = cfg.effort === 'max' && useEffort !== 'high';
+    var baseEffort = (cfg.effort === 'max' && !cfg.deepMax) ? 'high' : cfg.effort;
+    var useEffort = forceEffort || baseEffort;
+    var canDrop = useEffort === 'max';
     var pr = deep.digPrompt(currentQuestion, lastResult);
     var bridge = new AIBridge(); deepDigBridge = bridge;
     var acc = '';
@@ -14515,12 +14557,12 @@ function Viz(){
           if (fin === 'length'){
             err = { title:'深挖想到一半，输出额度用完了', alt: canDrop, lines:[
               '不是网络也不是页面超时：思考太长，四样结果（专家/草稿/假设/翻转）没来得及写完。',
-              canDrop ? '点下面「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」；若反复出现，到设置把思考强度调到「关闭」。'
+              canDrop ? '点下面「用「高」思考重试」；也可以到设置把慢想/深挖的思考档位调低。' : '可以再点一次「重试」；若反复出现，到设置把思考强度调到「关闭」。'
             ] };
           } else if (!acc.trim()){
             err = { title:'深挖只想了，没写出结果', alt: canDrop, lines:[
               '只收到思考过程，没有正式内容——多半是思考把输出额度占满了。',
-              canDrop ? '点「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」。'
+              canDrop ? '点「用「高」思考重试」；也可以到设置把慢想/深挖的思考档位调低。' : '可以再点一次「重试」。'
             ] };
           } else {
             err = { title:'深挖返回的格式没看懂', alt: canDrop, lines:[
@@ -16440,7 +16482,7 @@ function Viz(){
     deepState = 'loading';
     elStatus.textContent = '正在载入深度内核…';
     var s = doc.createElement('script');
-    s.src = './deep-kernels.js?v=23c043805c';
+    s.src = './deep-kernels.js?v=30eee4ff86';
     s.async = true;
     s.onload = function(){
       deepState = deepReady() ? 'ready' : 'error';

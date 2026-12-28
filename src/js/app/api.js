@@ -18,6 +18,14 @@ function AIBridge(){
 
   // 错误分类：把底层异常翻译成用户能读懂的建议
   function classify(err, status){
+    if (status === 400){
+      var raw = String((err && err.__body) || '');
+      var m = raw.match(/"message"\s*:\s*"([^"]{0,160})/);
+      return { type:'badreq', title:'请求被接口拒绝（400）', lines:[
+        m ? m[1] : '接口不接受这次请求里的参数，请核对模型名与配置。',
+        '若刚换过接口或模型，先确认地址填到 /v1、模型名与接口一致。'
+      ]};
+    }
     if (status === 401 || status === 403) return { type:'key', title:'API Key 无效或没有权限', lines:['请到「设置」检查 API Key 是否填写正确、是否已过期。'] };
     if (status === 404) return { type:'notfound', title:'地址或模型名不对', lines:['API 地址填到 /v1 即可，不要再拼 /chat/completions。','模型名需要与服务商提供的名称完全一致。'] };
     if (status === 429) return { type:'rate', title:'额度不足或请求过于频繁', lines:['账户额度可能已用完，或短时间请求太多。','稍等片刻再试，或到服务商后台查看额度。'] };
@@ -116,6 +124,9 @@ function AIBridge(){
     };
     if (deep){
       payload.stream_options = { include_usage: true };
+      /* 思考 token 也算在 max_tokens 里：接口默认额度可能只够「长思考」、不够再写完整正文，
+         先把额度放大（DeepSeek 官方支持 64K 输出）；接口若不认这个值，下面会自动去掉重发 */
+      payload.max_tokens = 65536;
       if (effort === 'off'){
         payload.thinking = { type: 'disabled' };
         payload.temperature = 0.4;
@@ -127,13 +138,27 @@ function AIBridge(){
       payload.temperature = 0.4;
     }
 
-    fetch(url, {
-      method:'POST',
-      headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + opts.apiKey },
-      body:JSON.stringify(payload),
-      signal:controller.signal
-    }).then(function(res){
-      if (!res.ok) throw { __status: res.status };
+    function post(pl){
+      return fetch(url, {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + opts.apiKey },
+        body:JSON.stringify(pl),
+        signal:controller.signal
+      }).then(function(res){
+        if (res.ok) return res;
+        return res.text().then(function(txt){
+          /* 400 且是在挑 max_tokens 的毛病：去掉该字段自动重发一次，不打扰用户 */
+          if (res.status === 400 && pl.max_tokens && /max_tokens/i.test(txt)){
+            var pl2 = {};
+            Object.keys(pl).forEach(function(k){ if (k !== 'max_tokens') pl2[k] = pl[k]; });
+            return post(pl2);
+          }
+          throw { __status: res.status, __body: String(txt || '').slice(0, 400) };
+        });
+      });
+    }
+
+    post(payload).then(function(res){
       if (!res.body) return Promise.reject({ message:'当前环境不支持流式读取' });
       if (opts.onStatus) opts.onStatus('AI 正在落子…');
       return readStream(res.body, opts.onDelta, opts.onReasoning);

@@ -731,6 +731,7 @@ async def main():
                     "opener": "我想先拿三个月试单，亏了从我这部分出。", "score": 72, "summary": "别急着证明自己，先给她确定性。"}
         seen_bodies = []
         slow_mode = {"mode": "ok"}
+        mt_reject = {"on": False}
 
         def sse_j(content, reasoning=None):
             parts = []
@@ -751,6 +752,10 @@ async def main():
             except Exception:
                 body = {}
             seen_bodies.append(body)
+            if mt_reject["on"] and body.get("max_tokens"):
+                await route.fulfill(status=400, headers={"content-type": "application/json"},
+                                    body='{"error":{"message":"max_tokens is too large: maximum is 32768"}}')
+                return
             msgs = body.get("messages") or [{}]
             sys = msgs[0].get("content", "") if msgs else ""
             reasoning = None
@@ -858,8 +863,22 @@ async def main():
               "先看 8 万存款能撑多久" in slow["think"] and "思考过程" in slow["thinkSum"], (slow["think"][:30], slow["thinkSum"]))
         check("慢想面板无横向溢出", not slow["overflow"])
 
-        # 慢想被输出上限截断：说清原因（不是网络/超时）+ 一键降档重试
+        def slow_reqs():
+            return [b for b in seen_bodies if "慢想引擎" in ((b.get("messages") or [{}])[0].get("content") or "")]
+
+        # 改好之一：慢想默认降到「高」思考 + 请求放大 max_tokens 防截断
+        first_slow = slow_reqs()[0] if slow_reqs() else None
+        check("慢想默认用「高」思考（全局 max 也不跟着烧），并带 max_tokens=65536",
+              bool(first_slow) and first_slow.get("reasoning_effort") == "high" and first_slow.get("max_tokens") == 65536 and
+              first_slow.get("thinking") == {"type": "enabled"}, {k: first_slow.get(k) for k in ("reasoning_effort", "max_tokens")} if first_slow else None)
+
+        # 改好之二：设置里开「慢想 / 深挖也打满 max」→ 慢想请求才变 max
+        await page.evaluate("""() => {
+          const k = 'nailiang_settings_v1'; const o = JSON.parse(localStorage.getItem(k) || '{}');
+          o.deepMax = true; localStorage.setItem(k, JSON.stringify(o));
+        }""")
         slow_mode["mode"] = "cut"
+        n_before = len(seen_bodies)
         await page.click('#deepSlow [data-action="deepSlow"]')
         await page.wait_for_function("() => ((document.querySelector('#deepSlow .deep-err') || {}).innerText || '').length > 10", timeout=15000)
         await page.wait_for_timeout(150)
@@ -868,6 +887,10 @@ async def main():
           low: !!document.querySelector('#deepSlow [data-action="deepSlowLow"]'),
           think: (document.querySelector('#deepSlow .thinklog summary') || {}).textContent || ''
         })""")
+        cut_req = slow_reqs()[-1] if slow_reqs() else None
+        check("开了 deepMax：慢想请求按 max 发",
+              bool(cut_req) and cut_req.get("reasoning_effort") == "max" and len(seen_bodies) > n_before,
+              cut_req.get("reasoning_effort") if cut_req else None)
         check("慢想撞输出上限（finish_reason=length）：说清是思考太长，并给「用「高」思考重试」",
               "输出额度用完了" in slow_fail["err"] and "不是网络也不是页面超时" in slow_fail["err"] and
               slow_fail["low"] and "已经想到哪" in slow_fail["think"], (slow_fail["err"][:90], slow_fail["low"]))
@@ -876,7 +899,7 @@ async def main():
         await page.click('#deepSlow [data-action="deepSlowLow"]')
         await page.wait_for_function("() => !!document.querySelector('#deepSlow .slow__card--final')", timeout=15000)
         await page.wait_for_timeout(150)
-        last_slow = next((b for b in reversed(seen_bodies) if "慢想引擎" in ((b.get("messages") or [{}])[0].get("content") or "")), None)
+        last_slow = slow_reqs()[-1] if slow_reqs() else None
         check("降档重试：这次请求把 reasoning_effort 降到 high 并成功出结果",
               bool(last_slow) and last_slow.get("reasoning_effort") == "high" and len(seen_bodies) > n_before,
               last_slow.get("reasoning_effort") if last_slow else None)
@@ -893,6 +916,19 @@ async def main():
         # 恢复一个成功状态，供后面步骤使用
         await page.click('#deepSlow [data-action="deepSlowLow"]')
         await page.wait_for_function("() => !!document.querySelector('#deepSlow .slow__card--final')", timeout=15000)
+
+        # 改好之三：接口嫌 max_tokens 太大（400）时，自动去掉该字段重发成功
+        mt_reject["on"] = True
+        n0 = len(slow_reqs())
+        await page.click('#deepSlow [data-action="deepSlow"]')
+        await page.wait_for_timeout(600)
+        await page.wait_for_function("() => !!document.querySelector('#deepSlow .slow__card--final')", timeout=15000)
+        mt_reject["on"] = False
+        rq = slow_reqs()
+        check("400 拒绝 max_tokens：自动去掉该字段重发并成功",
+              len(rq) >= n0 + 2 and rq[-2].get("max_tokens") == 65536 and "max_tokens" not in rq[-1] and
+              not (await page.evaluate("() => !!document.querySelector('#deepSlow .deep-err')")),
+              [(x.get("max_tokens"), x.get("reasoning_effort")) for x in rq[n0:]])
 
         # 深挖：专家会诊（MoE 加权）/ 算草稿 / 假设清单 / 约束翻转
         await page.click('#pane-deep [data-action="deepDig"]')
@@ -1067,7 +1103,9 @@ async def main():
         check("人机对赌记分牌：按 Brier 误差算你 2 胜 AI 1 胜",
               "人机对赌记分牌" in duel and "你 2" in duel and "AI 1" in duel and "Brier" in duel, duel[:80])
         check("档案无横向溢出 / 无 CSP 违规", await page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1") and len(await page.evaluate("() => window.__csp")) == 0)
-        check("深挖全程无控制台错误", len(logs) == 0, logs[:3])
+        # 故意触发的 400（max_tokens 自适应测试）会被浏览器记一条网络错误，属预期；其余错误仍须为零
+        real_logs = [x for x in logs if "400 (Bad Request)" not in x]
+        check("深挖全程无控制台错误（除故意触发的 400）", len(real_logs) == 0, real_logs[:3])
         await ctx.close()
 
         # ---------- K. 问法微调 · 领域细分 · 显示完整性 ----------

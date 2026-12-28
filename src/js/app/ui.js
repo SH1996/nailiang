@@ -133,6 +133,7 @@
   var paneDeep = $('pane-deep'), secDeep = $('secDeep');
   var reasonBox = $('reasonBox'), drillBox = $('drillBox');
   var cfgEffort = $('cfgEffort');
+  var cfgDeepMax = $('cfgDeepMax');
 
   /* ---------- 状态 ---------- */
   var mode = 'local';
@@ -187,7 +188,7 @@
     return m;
   }
   function loadConfig(){
-    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, effort:'max', theme:'ink', prefetch:false, mode:'local', ghToken:'', ghRepo:'SH1996/nailiang-history' };
+    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, effort:'max', deepMax:false, theme:'ink', prefetch:false, mode:'local', ghToken:'', ghRepo:'SH1996/nailiang-history' };
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (raw){
@@ -197,6 +198,7 @@
           if (typeof o.apiKey === 'string') cfg.apiKey = o.apiKey.trim();
           if (typeof o.model === 'string' && o.model.trim()) cfg.model = o.model.trim();
           if (typeof o.effort === 'string' && /^(max|high|off)$/.test(o.effort)) cfg.effort = o.effort;
+          if (o.deepMax === true) cfg.deepMax = true;
           if (typeof o.theme === 'string') cfg.theme = o.theme;
           if (typeof o.prefetch === 'boolean') cfg.prefetch = o.prefetch;
           if (o.mode === 'local' || o.mode === 'ai') cfg.mode = o.mode;
@@ -220,6 +222,7 @@
         apiKey: cfgKey.value.trim(),
         model: modelNorm,
         effort: (cfgEffort && cfgEffort.value) ? cfgEffort.value : 'max',
+        deepMax: !!(cfgDeepMax && cfgDeepMax.checked),
         theme: loadConfig().theme,
         prefetch: !!(cfgPrefetch && cfgPrefetch.checked),
         mode: settingsMode,
@@ -237,6 +240,7 @@
     cfgKey.value = c.apiKey;
     cfgModel.value = c.model;
     if (cfgEffort) cfgEffort.value = c.effort || 'max';
+    if (cfgDeepMax) cfgDeepMax.checked = c.deepMax === true;
     if (zhToken) zhToken.value = c.ghToken;
     if (zhRepo) zhRepo.value = c.ghRepo;
     if (cfgPrefetch) cfgPrefetch.checked = c.prefetch === true;
@@ -2147,8 +2151,11 @@
     if (deepSlowBridge){ try { deepSlowBridge.abort(); } catch (e) {} deepSlowBridge = null; }
     deepSlow = { state:'run', reason:'', data:null, err:null };
     renderDeep();
-    var useEffort = forceEffort || cfg.effort;
-    var canDrop = cfg.effort === 'max' && useEffort !== 'high';
+    /* 慢想只吐一小段结构化 JSON：全局是 max 时默认降到 high，避免思考把输出额度吃光；
+       在设置里打开「慢想 / 深挖也打满 max」才跟 max 走 */
+    var baseEffort = (cfg.effort === 'max' && !cfg.deepMax) ? 'high' : cfg.effort;
+    var useEffort = forceEffort || baseEffort;
+    var canDrop = useEffort === 'max';
     var pr = deep.slowPrompt(currentQuestion, lastResult);
     var bridge = new AIBridge(); deepSlowBridge = bridge;
     var acc = '', rlen = 0, lastPaint = 0;
@@ -2177,12 +2184,12 @@
           if (fin === 'length'){
             err = { title:'慢想想到一半，输出额度用完了', alt: canDrop, lines:[
               '不是网络也不是页面超时：思考太长，把这一次的输出额度用光了，正式结论没来得及写完。',
-              canDrop ? '点下面「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」；若反复出现，到设置把思考强度调到「关闭」。'
+              canDrop ? '点下面「用「高」思考重试」；也可以到设置把慢想/深挖的思考档位调低。' : '可以再点一次「重试」；若反复出现，到设置把思考强度调到「关闭」。'
             ] };
           } else if (!acc.trim()){
             err = { title:'慢想只想了，没写出结论', alt: canDrop, lines:[
               '只收到思考过程，没有正式内容——多半是思考把输出额度占满了。',
-              canDrop ? '点「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」。'
+              canDrop ? '点「用「高」思考重试」；也可以到设置把慢想/深挖的思考档位调低。' : '可以再点一次「重试」。'
             ] };
           } else {
             err = { title:'慢想返回的格式没看懂', alt: canDrop, lines:[
@@ -2214,8 +2221,9 @@
     deepDig = { state:'run', data:null, err:null, vals:{} };
     deepAssumed = {};
     renderDeep();
-    var useEffort = forceEffort || cfg.effort;
-    var canDrop = cfg.effort === 'max' && useEffort !== 'high';
+    var baseEffort = (cfg.effort === 'max' && !cfg.deepMax) ? 'high' : cfg.effort;
+    var useEffort = forceEffort || baseEffort;
+    var canDrop = useEffort === 'max';
     var pr = deep.digPrompt(currentQuestion, lastResult);
     var bridge = new AIBridge(); deepDigBridge = bridge;
     var acc = '';
@@ -2232,12 +2240,12 @@
           if (fin === 'length'){
             err = { title:'深挖想到一半，输出额度用完了', alt: canDrop, lines:[
               '不是网络也不是页面超时：思考太长，四样结果（专家/草稿/假设/翻转）没来得及写完。',
-              canDrop ? '点下面「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」；若反复出现，到设置把思考强度调到「关闭」。'
+              canDrop ? '点下面「用「高」思考重试」；也可以到设置把慢想/深挖的思考档位调低。' : '可以再点一次「重试」；若反复出现，到设置把思考强度调到「关闭」。'
             ] };
           } else if (!acc.trim()){
             err = { title:'深挖只想了，没写出结果', alt: canDrop, lines:[
               '只收到思考过程，没有正式内容——多半是思考把输出额度占满了。',
-              canDrop ? '点「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」。'
+              canDrop ? '点「用「高」思考重试」；也可以到设置把慢想/深挖的思考档位调低。' : '可以再点一次「重试」。'
             ] };
           } else {
             err = { title:'深挖返回的格式没看懂', alt: canDrop, lines:[
