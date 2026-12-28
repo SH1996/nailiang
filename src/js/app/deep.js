@@ -74,14 +74,63 @@ function Deep(){
     return lines.join('\n');
   };
 
-  /* ---------- JSON 解析（容错代码块围栏与尾逗号） ---------- */
+  /* ---------- JSON 解析（容错：代码块围栏、尾逗号、被输出上限截断的尾巴） ---------- */
+  // 截断抢救：字符串被切到一半就补引号，悬挂的逗号/冒号/半个键去掉，再按括号栈补全
+  function salvageJson(raw){
+    var inStr = false, esc2 = false, st = [], i, ch;
+    for (i = 0; i < raw.length; i++){
+      ch = raw.charAt(i);
+      if (inStr){
+        if (esc2) esc2 = false;
+        else if (ch === '\\') esc2 = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') inStr = true;
+      else if (ch === '{') st.push('}');
+      else if (ch === '[') st.push(']');
+      else if ((ch === '}' || ch === ']') && st.length && st[st.length - 1] === ch) st.pop();
+    }
+    var tail = raw;
+    if (inStr) tail += '"';
+    for (var k = 0; k < 8; k++){
+      var before = tail;
+      tail = tail.replace(/,\s*$/, '');
+      tail = tail.replace(/:\s*$/, ':null');
+      tail = tail.replace(/,\s*"[^"]*"\s*$/, '');
+      if (tail === before) break;
+    }
+    st = []; inStr = false; esc2 = false;
+    for (i = 0; i < tail.length; i++){
+      ch = tail.charAt(i);
+      if (inStr){
+        if (esc2) esc2 = false;
+        else if (ch === '\\') esc2 = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') inStr = true;
+      else if (ch === '{') st.push('}');
+      else if (ch === '[') st.push(']');
+      else if ((ch === '}' || ch === ']') && st.length && st[st.length - 1] === ch) st.pop();
+    }
+    for (i = st.length - 1; i >= 0; i--) tail += st[i];
+    return tail;
+  }
+
   this.parse = function(text){
     var t = String(text || '').replace(/```[a-zA-Z]*\s*/g, '').replace(/```/g, '');
     var s = t.indexOf('{'), e = t.lastIndexOf('}');
-    if (s < 0 || e <= s) return null;
-    var body = t.slice(s, e + 1);
-    try { return JSON.parse(body); } catch (err1) {}
-    try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); } catch (err2) {}
+    if (s >= 0 && e > s){
+      var body = t.slice(s, e + 1);
+      try { return JSON.parse(body); } catch (err1) {}
+      try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); } catch (err2) {}
+    }
+    if (s >= 0){
+      var fixed = salvageJson(t.slice(s));
+      try { return JSON.parse(fixed); } catch (err3) {}
+      try { return JSON.parse(fixed.replace(/,\s*([}\]])/g, '$1')); } catch (err4) {}
+    }
     return null;
   };
 
@@ -103,13 +152,14 @@ function Deep(){
     '2. holds 只能是 成立、部分成立、不成立 三者之一：成立=反驳戳中了、你认；部分成立=只对一半；不成立=你顶回去了。',
     '3. first.best 与 final.best 都必须是四条路之一（A~D）；p 是 0~100 的整数。若 final 与 first 不同，why 必须说清为什么换了。',
     '4. first 可以等于或接近页面上的当前判断，也可以按你读到的原话修正；final 是反省后的值。数字要有区分度，别四处敷衍。',
-    '5. 简体中文，口语、具体，落到用户原话里的钱、时间、人、事；不要「一定」「必然」「注定」「百分百」。'
+    '5. 简体中文，口语、具体，落到用户原话里的钱、时间、人、事；不要「一定」「必然」「注定」「百分百」。',
+    '6. 思考要克制：把三条反驳想清楚就停（约 400 字内），立刻开始写完整 JSON；输出额度优先留给 JSON，宁可分析短一点，也不要写到一半被截断。'
   ].join('\n');
 
   this.slowPrompt = function(q, result){
     return {
       system: SYS_SLOW,
-      user: this.brief(q, result) + '\n\n请严格按结构输出慢想 JSON（first.best 与 final.best 用四条路编号 A~D）。'
+      user: this.brief(q, result) + '\n\n请严格按结构输出慢想 JSON（first.best 与 final.best 用四条路编号 A~D）。思考从简（约 400 字内），先把 JSON 完整写完再结束。'
     };
   };
 
@@ -188,9 +238,16 @@ function Deep(){
       if (d.note) h += '<p class="deep-note">' + esc(d.note) + '</p>';
       h += '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepSlow">再想一遍</button></div>';
     } else if (st.state === 'error'){
-      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '慢想没成功') + '<br><span>' +
-           esc((st.err && st.err.lines && st.err.lines[0]) || '再试一次。') + '</span></div>' +
-           '<button type="button" class="btn btn--ghost btn--sm" data-action="deepSlow">重试</button>';
+      var slines = (st.err && st.err.lines && st.err.lines.length) ? st.err.lines : ['再试一次。'];
+      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '慢想没成功') +
+           slines.map(function(l){ return '<br><span>' + esc(l) + '</span>'; }).join('') + '</div>';
+      if (st.reason){
+        h += '<details class="thinklog"><summary>看它已经想到哪（' + st.reason.length + ' 字）</summary>' +
+             '<pre class="thinklog__body">' + esc(st.reason) + '</pre></details>';
+      }
+      h += '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepSlow">重试</button>' +
+           (st.err && st.err.alt ? '<button type="button" class="btn btn--ghost btn--sm" data-action="deepSlowLow">用「高」思考重试</button>' : '') +
+           '</div>';
     } else {
       h += '<p class="deep-lead">让 DeepSeek 先亮出初判，再列出三条最强反驳，最后给修正后的概率——看它会不会推翻自己。</p>' +
            '<button type="button" class="btn btn--primary btn--sm" data-action="deepSlow">再深想一层</button>';
@@ -238,7 +295,8 @@ function Deep(){
     '2. math 是给普通人看的草稿：inputs 2~4 个（key 只能小写字母，如 daily、rent、price），steps 1~4 个（按顺序算，key 只能小写字母且不能和 inputs 重名）；expr 只能出现前面定义过的 key、数字、+ - * / ( )，不能有中文、等号、单位或函数；每条 step 的 label 用大白话（月流水、月利润、回本天数…），unit 写单位；focus 必须是某个 step 的 key；inputs 的 src 只能是「你补充」「假设」「经验」三者之一。若问题不涉及钱（如感情、去留），也要凑一个能算的粗账（例如「每月攒下的钱 × 多久 = 换城市的底气」或「情绪消耗 分/周」），把 unit 写清。',
     '3. assumptions 正好 4 条，impact 只能是 high、mid、low；必须是真的「错了结论就变」的前提下，不是注意事项。',
     '4. constraints 正好 3 条，id 固定为 tomorrow、money、single，pick 是 A~D，label 用上面给的原话；line 要说清在这种极端约束下为什么选它。',
-    '5. 简体中文，口语、具体，像一个懂行的朋友把算盘摊在桌上；不用「一定」「必然」「注定」「百分百」。'
+    '5. 简体中文，口语、具体，像一个懂行的朋友把算盘摊在桌上；不用「一定」「必然」「注定」「百分百」。',
+    '6. 思考要克制：一次要写四样东西，想清楚主线就停（约 400 字内），立刻开始写完整 JSON；宁可每项少写几个字，也要把 JSON 写完，避免被输出上限截断。'
   ].join('\n');
 
   this.digPrompt = function(q, result){
@@ -247,7 +305,7 @@ function Deep(){
     var best = paths[(result && result.prob && result.prob.bestIdx) || 0] || {};
     return {
       system: SYS_DIG,
-      user: this.brief(q, result) + '\n\n（四条路编号固定为 ' + ids + '；当前最可能路径 id：' + (best.id || 'A') + '。请一次输出深挖 JSON。）'
+      user: this.brief(q, result) + '\n\n（四条路编号固定为 ' + ids + '；当前最可能路径 id：' + (best.id || 'A') + '。请一次输出深挖 JSON；思考从简，先保证完整 JSON。）'
     };
   };
 
@@ -568,9 +626,12 @@ function Deep(){
       h += '<div class="deep-wait">正在会诊、列假设、算草稿…</div>' +
            '<div class="skel"><span></span><span></span><span></span></div>';
     } else if (st.state === 'error'){
-      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '深挖没成功') + '<br><span>' +
-           esc((st.err && st.err.lines && st.err.lines[0]) || '再试一次。') + '</span></div>' +
-           '<button type="button" class="btn btn--ghost btn--sm" data-action="deepDig">重试</button>';
+      var dlines = (st.err && st.err.lines && st.err.lines.length) ? st.err.lines : ['再试一次。'];
+      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '深挖没成功') +
+           dlines.map(function(l){ return '<br><span>' + esc(l) + '</span>'; }).join('') + '</div>' +
+           '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepDig">重试</button>' +
+           (st.err && st.err.alt ? '<button type="button" class="btn btn--ghost btn--sm" data-action="deepDigLow">用「高」思考重试</button>' : '') +
+           '</div>';
     } else if (st.state === 'done' && st.data){
       var d = st.data;
       if (d.experts) h += this.expertsHTML(d.experts, result);

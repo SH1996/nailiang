@@ -2140,18 +2140,20 @@
   document.addEventListener('nl-ledger', renderLedger);
 
   /* ---------- 慢想：初判 → 自我反驳 → 修正 ---------- */
-  function deepSlowRun(){
+  function deepSlowRun(forceEffort){
     if (mode !== 'ai' || !lastResult) return;
     var cfg = loadConfig();
     if (!cfg.apiKey){ openSettings(); return; }
     if (deepSlowBridge){ try { deepSlowBridge.abort(); } catch (e) {} deepSlowBridge = null; }
     deepSlow = { state:'run', reason:'', data:null, err:null };
     renderDeep();
+    var useEffort = forceEffort || cfg.effort;
+    var canDrop = cfg.effort === 'max' && useEffort !== 'high';
     var pr = deep.slowPrompt(currentQuestion, lastResult);
     var bridge = new AIBridge(); deepSlowBridge = bridge;
     var acc = '', rlen = 0, lastPaint = 0;
     bridge.stream({
-      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: useEffort,
       systemPrompt: pr.system, question: pr.user,
       onReasoning: function(t){
         rlen += t.length;
@@ -2166,11 +2168,29 @@
         }
       },
       onDelta: function(t){ acc += t; },
-      onDone: function(){
+      onDone: function(usage, meta){
         deepSlowBridge = null;
         var data = deep.cleanSlow(deep.parse(acc), lastResult);
         if (!data){
-          deepSlow = { state:'error', reason: deepSlow.reason, data:null, err:{ title:'慢想没返回可用结果', lines:['可以再点一次「重试」。'] } };
+          var fin = (meta && meta.finish) || '';
+          var err;
+          if (fin === 'length'){
+            err = { title:'慢想想到一半，输出额度用完了', alt: canDrop, lines:[
+              '不是网络也不是页面超时：思考太长，把这一次的输出额度用光了，正式结论没来得及写完。',
+              canDrop ? '点下面「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」；若反复出现，到设置把思考强度调到「关闭」。'
+            ] };
+          } else if (!acc.trim()){
+            err = { title:'慢想只想了，没写出结论', alt: canDrop, lines:[
+              '只收到思考过程，没有正式内容——多半是思考把输出额度占满了。',
+              canDrop ? '点「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」。'
+            ] };
+          } else {
+            err = { title:'慢想返回的格式没看懂', alt: canDrop, lines:[
+              '收到了正文，但不是完整可用的 JSON（可能被截断或夹了额外说明）。',
+              '可以再点一次「重试」。'
+            ] };
+          }
+          deepSlow = { state:'error', reason: deepSlow.reason, data:null, err:err };
           renderDeep(); return;
         }
         deepSlow = { state:'done', reason: deepSlow.reason, data:data, err:null };
@@ -2186,7 +2206,7 @@
   }
 
   /* ---------- 深挖：专家会诊 + 算草稿 + 假设清单 + 约束翻转 ---------- */
-  function deepDigRun(){
+  function deepDigRun(forceEffort){
     if (mode !== 'ai' || !lastResult) return;
     var cfg = loadConfig();
     if (!cfg.apiKey){ openSettings(); return; }
@@ -2194,18 +2214,38 @@
     deepDig = { state:'run', data:null, err:null, vals:{} };
     deepAssumed = {};
     renderDeep();
+    var useEffort = forceEffort || cfg.effort;
+    var canDrop = cfg.effort === 'max' && useEffort !== 'high';
     var pr = deep.digPrompt(currentQuestion, lastResult);
     var bridge = new AIBridge(); deepDigBridge = bridge;
     var acc = '';
     bridge.stream({
-      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: useEffort,
       systemPrompt: pr.system, question: pr.user,
       onDelta: function(t){ acc += t; },
-      onDone: function(){
+      onDone: function(usage, meta){
         deepDigBridge = null;
         var data = deep.cleanDig(deep.parse(acc), lastResult);
         if (!data){
-          deepDig = { state:'error', data:null, err:{ title:'深挖没返回可用结果', lines:['可以再点一次「重试」。'] }, vals:{} };
+          var fin = (meta && meta.finish) || '';
+          var err;
+          if (fin === 'length'){
+            err = { title:'深挖想到一半，输出额度用完了', alt: canDrop, lines:[
+              '不是网络也不是页面超时：思考太长，四样结果（专家/草稿/假设/翻转）没来得及写完。',
+              canDrop ? '点下面「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」；若反复出现，到设置把思考强度调到「关闭」。'
+            ] };
+          } else if (!acc.trim()){
+            err = { title:'深挖只想了，没写出结果', alt: canDrop, lines:[
+              '只收到思考过程，没有正式内容——多半是思考把输出额度占满了。',
+              canDrop ? '点「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」。'
+            ] };
+          } else {
+            err = { title:'深挖返回的格式没看懂', alt: canDrop, lines:[
+              '收到了正文，但不是完整可用的 JSON（可能被截断或夹了额外说明）。',
+              '可以再点一次「重试」。'
+            ] };
+          }
+          deepDig = { state:'error', data:null, err:err, vals:{} };
           renderDeep(); return;
         }
         deepDig = { state:'done', data:data, err:null, vals:{} };
@@ -2837,6 +2877,8 @@
         break;
       case 'deepSlow': deepSlowRun(); break;
       case 'deepDig': deepDigRun(); break;
+      case 'deepSlowLow': deepSlowRun('high'); break;
+      case 'deepDigLow': deepDigRun('high'); break;
       case 'assumeCheck':
         var aiIdx = parseInt(el.getAttribute('data-i'), 10) || 0;
         deepAssumed[aiIdx] = !deepAssumed[aiIdx];

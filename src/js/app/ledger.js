@@ -73,7 +73,8 @@ function Ledger(){
   };
   this.tokens = function(n){
     n = Number(n) || 0;
-    if (n >= 10000) return (Math.round(n / 100) / 10) + '万';
+    if (n >= 1000000) return (Math.round(n / 100000) / 10) + 'M';
+    if (n >= 10000) return (Math.round(n / 1000) / 10) + '万';
     if (n >= 1000) return (Math.round(n / 100) / 10) + 'k';
     return String(Math.round(n));
   };

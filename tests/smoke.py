@@ -730,6 +730,7 @@ async def main():
         REVIEW_J = {"best": "你答应先试三个月再决定", "risk": "你回她「你懂什么」那句最容易被抓",
                     "opener": "我想先拿三个月试单，亏了从我这部分出。", "score": 72, "summary": "别急着证明自己，先给她确定性。"}
         seen_bodies = []
+        slow_mode = {"mode": "ok"}
 
         def sse_j(content, reasoning=None):
             parts = []
@@ -754,8 +755,20 @@ async def main():
             sys = msgs[0].get("content", "") if msgs else ""
             reasoning = None
             if "慢想引擎" in sys:
-                content = json.dumps(SLOW_J, ensure_ascii=False)
                 reasoning = "先看 8 万存款能撑多久。再反驳：要是三个月接不到单呢？"
+                if slow_mode["mode"] in ("cut", "empty"):
+                    # 模拟：思考把输出额度占满——只有 reasoning，没有正式 JSON。
+                    # cut 带 finish_reason=length；empty 连 finish_reason 都没有。
+                    parts = ["data: " + json.dumps({"choices": [{"delta": {"reasoning_content": reasoning}}]}, ensure_ascii=False)]
+                    if slow_mode["mode"] == "cut":
+                        parts.append("data: " + json.dumps({"choices": [{"delta": {}, "finish_reason": "length"}]}, ensure_ascii=False))
+                    parts.append("data: " + json.dumps({"choices": [], "usage": {
+                        "prompt_tokens": 1200, "completion_tokens": 30000, "total_tokens": 31200,
+                        "completion_tokens_details": {"reasoning_tokens": 30000}}}, ensure_ascii=False))
+                    parts.append("data: [DONE]")
+                    await route.fulfill(status=200, headers={"content-type": "text/event-stream"}, body="\n\n".join(parts) + "\n\n")
+                    return
+                content = json.dumps(SLOW_J, ensure_ascii=False)
             elif "深挖引擎" in sys:
                 content = json.dumps(DIG_J, ensure_ascii=False)
             elif "拆理由" in sys:
@@ -844,6 +857,42 @@ async def main():
         check("慢想：展示 DeepSeek 思考过程（reasoning_content 流式）",
               "先看 8 万存款能撑多久" in slow["think"] and "思考过程" in slow["thinkSum"], (slow["think"][:30], slow["thinkSum"]))
         check("慢想面板无横向溢出", not slow["overflow"])
+
+        # 慢想被输出上限截断：说清原因（不是网络/超时）+ 一键降档重试
+        slow_mode["mode"] = "cut"
+        await page.click('#deepSlow [data-action="deepSlow"]')
+        await page.wait_for_function("() => ((document.querySelector('#deepSlow .deep-err') || {}).innerText || '').length > 10", timeout=15000)
+        await page.wait_for_timeout(150)
+        slow_fail = await page.evaluate("""() => ({
+          err: (document.querySelector('#deepSlow .deep-err') || {}).innerText || '',
+          low: !!document.querySelector('#deepSlow [data-action="deepSlowLow"]'),
+          think: (document.querySelector('#deepSlow .thinklog summary') || {}).textContent || ''
+        })""")
+        check("慢想撞输出上限（finish_reason=length）：说清是思考太长，并给「用「高」思考重试」",
+              "输出额度用完了" in slow_fail["err"] and "不是网络也不是页面超时" in slow_fail["err"] and
+              slow_fail["low"] and "已经想到哪" in slow_fail["think"], (slow_fail["err"][:90], slow_fail["low"]))
+        slow_mode["mode"] = "ok"
+        n_before = len(seen_bodies)
+        await page.click('#deepSlow [data-action="deepSlowLow"]')
+        await page.wait_for_function("() => !!document.querySelector('#deepSlow .slow__card--final')", timeout=15000)
+        await page.wait_for_timeout(150)
+        last_slow = next((b for b in reversed(seen_bodies) if "慢想引擎" in ((b.get("messages") or [{}])[0].get("content") or "")), None)
+        check("降档重试：这次请求把 reasoning_effort 降到 high 并成功出结果",
+              bool(last_slow) and last_slow.get("reasoning_effort") == "high" and len(seen_bodies) > n_before,
+              last_slow.get("reasoning_effort") if last_slow else None)
+
+        # 慢想只想了没写正文（没有 finish_reason 也能识别）
+        slow_mode["mode"] = "empty"
+        await page.click('#deepSlow [data-action="deepSlow"]')
+        await page.wait_for_function("() => (((document.querySelector('#deepSlow .deep-err') || {}).innerText || '').includes('只想了'))", timeout=15000)
+        empty_err = await page.evaluate("() => (document.querySelector('#deepSlow .deep-err') || {}).innerText || ''")
+        check("慢想只收到思考没有正文：报「只想了，没写出结论」",
+              "慢想只想了，没写出结论" in empty_err and "用「高」思考重试" in (await page.evaluate("() => (document.querySelector('#deepSlow [data-action=\"deepSlowLow\"]') || {}).textContent || ''")),
+              empty_err[:80])
+        slow_mode["mode"] = "ok"
+        # 恢复一个成功状态，供后面步骤使用
+        await page.click('#deepSlow [data-action="deepSlowLow"]')
+        await page.wait_for_function("() => !!document.querySelector('#deepSlow .slow__card--final')", timeout=15000)
 
         # 深挖：专家会诊（MoE 加权）/ 算草稿 / 假设清单 / 约束翻转
         await page.click('#pane-deep [data-action="deepDig"]')
@@ -1162,6 +1211,25 @@ async def main():
         scen_mid = await ask_k("我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。")
         check("结论卡：不做的账即使不动本身最可能，也把成本说清",
               "不做的账" in scen_mid["stay"] and "本身是目前最可能的" in scen_mid["stay"], scen_mid["stay"][:80])
+
+        # 10) 截断 JSON 抢救 + 账本 token 单位
+        salv = await page.evaluate("""() => {
+          const d = new Deep();
+          const full = JSON.stringify({first:{best:'B',p:44,why:'先试'},rebuttals:[{claim:'a',response:'b',holds:'成立'},{claim:'c',response:'d',holds:'部分成立'},{claim:'e',response:'f',holds:'不成立'}],final:{best:'B',p:52,why:'改'},shift:'修正后更该干',note:'怕现金流'});
+          return {
+            full: !!d.parse(full),
+            cutTail: !!d.parse(full.slice(0, full.length - 2)),
+            cutStr: (d.parse(full.slice(0, full.indexOf('怕现金流') + 2)) || {}).note || '',
+            keyEnd: !!d.parse(full.slice(0, full.indexOf('"note"') + 2)),
+            t1: NLLedger.tokens(35900), t2: NLLedger.tokens(150000), t3: NLLedger.tokens(1130),
+            t4: NLLedger.tokens(860), t5: NLLedger.tokens(1200000)
+          };
+        }""")
+        check("截断 JSON 抢救：少右括号 / 半个键 / 半个字符串都能补回",
+              salv["full"] and salv["cutTail"] and salv["keyEnd"] and salv["cutStr"].startswith("怕现"), salv)
+        check("账本 token 换算：35,900 显示 3.6万（原来错显示成 35.9万）",
+              salv["t1"] == "3.6万" and salv["t2"] == "15万" and salv["t3"] == "1.1k" and
+              salv["t4"] == "860" and salv["t5"] == "1.2M", salv)
         check("全过程无横向溢出 / 无 CSP 违规 / 无控制台错误",
               k3["overflow"] == 0 and k3["csp"] == 0 and len(logs) == 0, (logs[:2], k3["overflow"]))
         await ctx.close()

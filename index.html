@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zrwluVnMNWoLDiDplyGwy/KfuHcvZXuRWHlgKyTjPLQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http:; manifest-src 'self'; worker-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-RI5YLlD+twuOkjz+QEaBhx8yNnZgs49l9TFyEeBIL5w='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http:; manifest-src 'self'; worker-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="耐良">
@@ -9451,7 +9451,8 @@ function Ledger(){
   };
   this.tokens = function(n){
     n = Number(n) || 0;
-    if (n >= 10000) return (Math.round(n / 100) / 10) + '万';
+    if (n >= 1000000) return (Math.round(n / 100000) / 10) + 'M';
+    if (n >= 10000) return (Math.round(n / 1000) / 10) + '万';
     if (n >= 1000) return (Math.round(n / 100) / 10) + 'k';
     return String(Math.round(n));
   };
@@ -9509,11 +9510,15 @@ function AIBridge(){
     var reader = body.getReader();
     var decoder = new TextDecoder('utf-8');
     var buffer = '';
-    var usage = null;
+    var usage = null, finish = '', errObj = null;
+
+    function done(){
+      return { usage: usage, finish: finish, error: errObj };
+    }
 
     function pump(){
       return reader.read().then(function(result){
-        if (result.done) return usage;
+        if (result.done) return done();
         buffer += decoder.decode(result.value, { stream:true });
         var lines = buffer.split('\n');
         buffer = lines.pop() || '';
@@ -9527,8 +9532,15 @@ function AIBridge(){
           if (data === '[DONE]'){ finished = true; break; }
           try {
             var json = JSON.parse(data);
+            if (json.error){
+              errObj = { message: (json.error && json.error.message) || String(json.error) };
+              continue;
+            }
             if (json.usage && typeof json.usage === 'object') usage = json.usage;
-            var delta = json.choices && json.choices[0] && json.choices[0].delta;
+            var ch = json.choices && json.choices[0];
+            /* finish_reason=length 说明输出撞到上限被截断（思考太长时正文可能还没开始写） */
+            if (ch && ch.finish_reason) finish = ch.finish_reason;
+            var delta = ch && ch.delta;
             if (delta && typeof delta.reasoning_content === 'string' && delta.reasoning_content){
               if (onReasoning) onReasoning(delta.reasoning_content);
             }
@@ -9537,7 +9549,7 @@ function AIBridge(){
             }
           } catch (e) { /* 忽略不完整或非法分片 */ }
         }
-        if (finished) return usage;
+        if (finished) return done();
         return pump();
       });
     }
@@ -9594,12 +9606,18 @@ function AIBridge(){
       if (!res.body) return Promise.reject({ message:'当前环境不支持流式读取' });
       if (opts.onStatus) opts.onStatus('AI 正在落子…');
       return readStream(res.body, opts.onDelta, opts.onReasoning);
-    }).then(function(usage){
+    }).then(function(out){
+      out = out || {};
       controller = null;
-      if (usage && window.NLLedger){
-        try { NLLedger.record(usage, opts.model); } catch (e) {}
+      if (out.usage && window.NLLedger){
+        try { NLLedger.record(out.usage, opts.model); } catch (e) {}
       }
-      if (opts.onDone) opts.onDone(usage || null);
+      if (out.error){
+        if (opts.onError) opts.onError({ type:'server-stream', title:'服务端返回错误', lines:[out.error.message || '流式响应里带了错误，可稍后重试。'] });
+        return;
+      }
+      /* 把 finish_reason 一起交给上层：length=输出到顶被截断，可据此给出具体建议 */
+      if (opts.onDone) opts.onDone(out.usage || null, { finish: out.finish || '', truncated: out.finish === 'length' });
     }).catch(function(err){
       var isAbort = (err && err.name === 'AbortError');
       controller = null;
@@ -10656,14 +10674,63 @@ function Deep(){
     return lines.join('\n');
   };
 
-  /* ---------- JSON 解析（容错代码块围栏与尾逗号） ---------- */
+  /* ---------- JSON 解析（容错：代码块围栏、尾逗号、被输出上限截断的尾巴） ---------- */
+  // 截断抢救：字符串被切到一半就补引号，悬挂的逗号/冒号/半个键去掉，再按括号栈补全
+  function salvageJson(raw){
+    var inStr = false, esc2 = false, st = [], i, ch;
+    for (i = 0; i < raw.length; i++){
+      ch = raw.charAt(i);
+      if (inStr){
+        if (esc2) esc2 = false;
+        else if (ch === '\\') esc2 = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') inStr = true;
+      else if (ch === '{') st.push('}');
+      else if (ch === '[') st.push(']');
+      else if ((ch === '}' || ch === ']') && st.length && st[st.length - 1] === ch) st.pop();
+    }
+    var tail = raw;
+    if (inStr) tail += '"';
+    for (var k = 0; k < 8; k++){
+      var before = tail;
+      tail = tail.replace(/,\s*$/, '');
+      tail = tail.replace(/:\s*$/, ':null');
+      tail = tail.replace(/,\s*"[^"]*"\s*$/, '');
+      if (tail === before) break;
+    }
+    st = []; inStr = false; esc2 = false;
+    for (i = 0; i < tail.length; i++){
+      ch = tail.charAt(i);
+      if (inStr){
+        if (esc2) esc2 = false;
+        else if (ch === '\\') esc2 = true;
+        else if (ch === '"') inStr = false;
+        continue;
+      }
+      if (ch === '"') inStr = true;
+      else if (ch === '{') st.push('}');
+      else if (ch === '[') st.push(']');
+      else if ((ch === '}' || ch === ']') && st.length && st[st.length - 1] === ch) st.pop();
+    }
+    for (i = st.length - 1; i >= 0; i--) tail += st[i];
+    return tail;
+  }
+
   this.parse = function(text){
     var t = String(text || '').replace(/```[a-zA-Z]*\s*/g, '').replace(/```/g, '');
     var s = t.indexOf('{'), e = t.lastIndexOf('}');
-    if (s < 0 || e <= s) return null;
-    var body = t.slice(s, e + 1);
-    try { return JSON.parse(body); } catch (err1) {}
-    try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); } catch (err2) {}
+    if (s >= 0 && e > s){
+      var body = t.slice(s, e + 1);
+      try { return JSON.parse(body); } catch (err1) {}
+      try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); } catch (err2) {}
+    }
+    if (s >= 0){
+      var fixed = salvageJson(t.slice(s));
+      try { return JSON.parse(fixed); } catch (err3) {}
+      try { return JSON.parse(fixed.replace(/,\s*([}\]])/g, '$1')); } catch (err4) {}
+    }
     return null;
   };
 
@@ -10685,13 +10752,14 @@ function Deep(){
     '2. holds 只能是 成立、部分成立、不成立 三者之一：成立=反驳戳中了、你认；部分成立=只对一半；不成立=你顶回去了。',
     '3. first.best 与 final.best 都必须是四条路之一（A~D）；p 是 0~100 的整数。若 final 与 first 不同，why 必须说清为什么换了。',
     '4. first 可以等于或接近页面上的当前判断，也可以按你读到的原话修正；final 是反省后的值。数字要有区分度，别四处敷衍。',
-    '5. 简体中文，口语、具体，落到用户原话里的钱、时间、人、事；不要「一定」「必然」「注定」「百分百」。'
+    '5. 简体中文，口语、具体，落到用户原话里的钱、时间、人、事；不要「一定」「必然」「注定」「百分百」。',
+    '6. 思考要克制：把三条反驳想清楚就停（约 400 字内），立刻开始写完整 JSON；输出额度优先留给 JSON，宁可分析短一点，也不要写到一半被截断。'
   ].join('\n');
 
   this.slowPrompt = function(q, result){
     return {
       system: SYS_SLOW,
-      user: this.brief(q, result) + '\n\n请严格按结构输出慢想 JSON（first.best 与 final.best 用四条路编号 A~D）。'
+      user: this.brief(q, result) + '\n\n请严格按结构输出慢想 JSON（first.best 与 final.best 用四条路编号 A~D）。思考从简（约 400 字内），先把 JSON 完整写完再结束。'
     };
   };
 
@@ -10770,9 +10838,16 @@ function Deep(){
       if (d.note) h += '<p class="deep-note">' + esc(d.note) + '</p>';
       h += '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepSlow">再想一遍</button></div>';
     } else if (st.state === 'error'){
-      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '慢想没成功') + '<br><span>' +
-           esc((st.err && st.err.lines && st.err.lines[0]) || '再试一次。') + '</span></div>' +
-           '<button type="button" class="btn btn--ghost btn--sm" data-action="deepSlow">重试</button>';
+      var slines = (st.err && st.err.lines && st.err.lines.length) ? st.err.lines : ['再试一次。'];
+      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '慢想没成功') +
+           slines.map(function(l){ return '<br><span>' + esc(l) + '</span>'; }).join('') + '</div>';
+      if (st.reason){
+        h += '<details class="thinklog"><summary>看它已经想到哪（' + st.reason.length + ' 字）</summary>' +
+             '<pre class="thinklog__body">' + esc(st.reason) + '</pre></details>';
+      }
+      h += '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepSlow">重试</button>' +
+           (st.err && st.err.alt ? '<button type="button" class="btn btn--ghost btn--sm" data-action="deepSlowLow">用「高」思考重试</button>' : '') +
+           '</div>';
     } else {
       h += '<p class="deep-lead">让 DeepSeek 先亮出初判，再列出三条最强反驳，最后给修正后的概率——看它会不会推翻自己。</p>' +
            '<button type="button" class="btn btn--primary btn--sm" data-action="deepSlow">再深想一层</button>';
@@ -10820,7 +10895,8 @@ function Deep(){
     '2. math 是给普通人看的草稿：inputs 2~4 个（key 只能小写字母，如 daily、rent、price），steps 1~4 个（按顺序算，key 只能小写字母且不能和 inputs 重名）；expr 只能出现前面定义过的 key、数字、+ - * / ( )，不能有中文、等号、单位或函数；每条 step 的 label 用大白话（月流水、月利润、回本天数…），unit 写单位；focus 必须是某个 step 的 key；inputs 的 src 只能是「你补充」「假设」「经验」三者之一。若问题不涉及钱（如感情、去留），也要凑一个能算的粗账（例如「每月攒下的钱 × 多久 = 换城市的底气」或「情绪消耗 分/周」），把 unit 写清。',
     '3. assumptions 正好 4 条，impact 只能是 high、mid、low；必须是真的「错了结论就变」的前提下，不是注意事项。',
     '4. constraints 正好 3 条，id 固定为 tomorrow、money、single，pick 是 A~D，label 用上面给的原话；line 要说清在这种极端约束下为什么选它。',
-    '5. 简体中文，口语、具体，像一个懂行的朋友把算盘摊在桌上；不用「一定」「必然」「注定」「百分百」。'
+    '5. 简体中文，口语、具体，像一个懂行的朋友把算盘摊在桌上；不用「一定」「必然」「注定」「百分百」。',
+    '6. 思考要克制：一次要写四样东西，想清楚主线就停（约 400 字内），立刻开始写完整 JSON；宁可每项少写几个字，也要把 JSON 写完，避免被输出上限截断。'
   ].join('\n');
 
   this.digPrompt = function(q, result){
@@ -10829,7 +10905,7 @@ function Deep(){
     var best = paths[(result && result.prob && result.prob.bestIdx) || 0] || {};
     return {
       system: SYS_DIG,
-      user: this.brief(q, result) + '\n\n（四条路编号固定为 ' + ids + '；当前最可能路径 id：' + (best.id || 'A') + '。请一次输出深挖 JSON。）'
+      user: this.brief(q, result) + '\n\n（四条路编号固定为 ' + ids + '；当前最可能路径 id：' + (best.id || 'A') + '。请一次输出深挖 JSON；思考从简，先保证完整 JSON。）'
     };
   };
 
@@ -11150,9 +11226,12 @@ function Deep(){
       h += '<div class="deep-wait">正在会诊、列假设、算草稿…</div>' +
            '<div class="skel"><span></span><span></span><span></span></div>';
     } else if (st.state === 'error'){
-      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '深挖没成功') + '<br><span>' +
-           esc((st.err && st.err.lines && st.err.lines[0]) || '再试一次。') + '</span></div>' +
-           '<button type="button" class="btn btn--ghost btn--sm" data-action="deepDig">重试</button>';
+      var dlines = (st.err && st.err.lines && st.err.lines.length) ? st.err.lines : ['再试一次。'];
+      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '深挖没成功') +
+           dlines.map(function(l){ return '<br><span>' + esc(l) + '</span>'; }).join('') + '</div>' +
+           '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepDig">重试</button>' +
+           (st.err && st.err.alt ? '<button type="button" class="btn btn--ghost btn--sm" data-action="deepDigLow">用「高」思考重试</button>' : '') +
+           '</div>';
     } else if (st.state === 'done' && st.data){
       var d = st.data;
       if (d.experts) h += this.expertsHTML(d.experts, result);
@@ -12279,7 +12358,7 @@ function Viz(){
     if (dictState === 'loading') return;
     dictState = 'loading';
     var s = document.createElement('script');
-    s.src = './dict.js?v=58cfdd04a6';
+    s.src = './dict.js?v=23c043805c';
     s.async = true;
     s.onload = function(){
       dictState = dictReady() ? 'ready' : 'error';
@@ -13477,10 +13556,10 @@ function Viz(){
     return (h >>> 0).toString(36);
   }
   function aiFullCacheGet(q){
-    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:58cfdd04a6:' + aiFullHash(q)) || 'null'); } catch (e){ return null; }
+    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:23c043805c:' + aiFullHash(q)) || 'null'); } catch (e){ return null; }
   }
   function aiFullCacheSet(q, data){
-    try { sessionStorage.setItem('nailiang_aifull_v2:58cfdd04a6:' + aiFullHash(q), JSON.stringify(data)); } catch (e){}
+    try { sessionStorage.setItem('nailiang_aifull_v2:23c043805c:' + aiFullHash(q), JSON.stringify(data)); } catch (e){}
   }
   function resetAiFull(){
     if (aiState && aiState.bridges){
@@ -14344,18 +14423,20 @@ function Viz(){
   document.addEventListener('nl-ledger', renderLedger);
 
   /* ---------- 慢想：初判 → 自我反驳 → 修正 ---------- */
-  function deepSlowRun(){
+  function deepSlowRun(forceEffort){
     if (mode !== 'ai' || !lastResult) return;
     var cfg = loadConfig();
     if (!cfg.apiKey){ openSettings(); return; }
     if (deepSlowBridge){ try { deepSlowBridge.abort(); } catch (e) {} deepSlowBridge = null; }
     deepSlow = { state:'run', reason:'', data:null, err:null };
     renderDeep();
+    var useEffort = forceEffort || cfg.effort;
+    var canDrop = cfg.effort === 'max' && useEffort !== 'high';
     var pr = deep.slowPrompt(currentQuestion, lastResult);
     var bridge = new AIBridge(); deepSlowBridge = bridge;
     var acc = '', rlen = 0, lastPaint = 0;
     bridge.stream({
-      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: useEffort,
       systemPrompt: pr.system, question: pr.user,
       onReasoning: function(t){
         rlen += t.length;
@@ -14370,11 +14451,29 @@ function Viz(){
         }
       },
       onDelta: function(t){ acc += t; },
-      onDone: function(){
+      onDone: function(usage, meta){
         deepSlowBridge = null;
         var data = deep.cleanSlow(deep.parse(acc), lastResult);
         if (!data){
-          deepSlow = { state:'error', reason: deepSlow.reason, data:null, err:{ title:'慢想没返回可用结果', lines:['可以再点一次「重试」。'] } };
+          var fin = (meta && meta.finish) || '';
+          var err;
+          if (fin === 'length'){
+            err = { title:'慢想想到一半，输出额度用完了', alt: canDrop, lines:[
+              '不是网络也不是页面超时：思考太长，把这一次的输出额度用光了，正式结论没来得及写完。',
+              canDrop ? '点下面「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」；若反复出现，到设置把思考强度调到「关闭」。'
+            ] };
+          } else if (!acc.trim()){
+            err = { title:'慢想只想了，没写出结论', alt: canDrop, lines:[
+              '只收到思考过程，没有正式内容——多半是思考把输出额度占满了。',
+              canDrop ? '点「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」。'
+            ] };
+          } else {
+            err = { title:'慢想返回的格式没看懂', alt: canDrop, lines:[
+              '收到了正文，但不是完整可用的 JSON（可能被截断或夹了额外说明）。',
+              '可以再点一次「重试」。'
+            ] };
+          }
+          deepSlow = { state:'error', reason: deepSlow.reason, data:null, err:err };
           renderDeep(); return;
         }
         deepSlow = { state:'done', reason: deepSlow.reason, data:data, err:null };
@@ -14390,7 +14489,7 @@ function Viz(){
   }
 
   /* ---------- 深挖：专家会诊 + 算草稿 + 假设清单 + 约束翻转 ---------- */
-  function deepDigRun(){
+  function deepDigRun(forceEffort){
     if (mode !== 'ai' || !lastResult) return;
     var cfg = loadConfig();
     if (!cfg.apiKey){ openSettings(); return; }
@@ -14398,18 +14497,38 @@ function Viz(){
     deepDig = { state:'run', data:null, err:null, vals:{} };
     deepAssumed = {};
     renderDeep();
+    var useEffort = forceEffort || cfg.effort;
+    var canDrop = cfg.effort === 'max' && useEffort !== 'high';
     var pr = deep.digPrompt(currentQuestion, lastResult);
     var bridge = new AIBridge(); deepDigBridge = bridge;
     var acc = '';
     bridge.stream({
-      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: useEffort,
       systemPrompt: pr.system, question: pr.user,
       onDelta: function(t){ acc += t; },
-      onDone: function(){
+      onDone: function(usage, meta){
         deepDigBridge = null;
         var data = deep.cleanDig(deep.parse(acc), lastResult);
         if (!data){
-          deepDig = { state:'error', data:null, err:{ title:'深挖没返回可用结果', lines:['可以再点一次「重试」。'] }, vals:{} };
+          var fin = (meta && meta.finish) || '';
+          var err;
+          if (fin === 'length'){
+            err = { title:'深挖想到一半，输出额度用完了', alt: canDrop, lines:[
+              '不是网络也不是页面超时：思考太长，四样结果（专家/草稿/假设/翻转）没来得及写完。',
+              canDrop ? '点下面「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」；若反复出现，到设置把思考强度调到「关闭」。'
+            ] };
+          } else if (!acc.trim()){
+            err = { title:'深挖只想了，没写出结果', alt: canDrop, lines:[
+              '只收到思考过程，没有正式内容——多半是思考把输出额度占满了。',
+              canDrop ? '点「用「高」思考重试」，或到设置把思考强度调低。' : '可以再点一次「重试」。'
+            ] };
+          } else {
+            err = { title:'深挖返回的格式没看懂', alt: canDrop, lines:[
+              '收到了正文，但不是完整可用的 JSON（可能被截断或夹了额外说明）。',
+              '可以再点一次「重试」。'
+            ] };
+          }
+          deepDig = { state:'error', data:null, err:err, vals:{} };
           renderDeep(); return;
         }
         deepDig = { state:'done', data:data, err:null, vals:{} };
@@ -15041,6 +15160,8 @@ function Viz(){
         break;
       case 'deepSlow': deepSlowRun(); break;
       case 'deepDig': deepDigRun(); break;
+      case 'deepSlowLow': deepSlowRun('high'); break;
+      case 'deepDigLow': deepDigRun('high'); break;
       case 'assumeCheck':
         var aiIdx = parseInt(el.getAttribute('data-i'), 10) || 0;
         deepAssumed[aiIdx] = !deepAssumed[aiIdx];
@@ -16319,7 +16440,7 @@ function Viz(){
     deepState = 'loading';
     elStatus.textContent = '正在载入深度内核…';
     var s = doc.createElement('script');
-    s.src = './deep-kernels.js?v=58cfdd04a6';
+    s.src = './deep-kernels.js?v=23c043805c';
     s.async = true;
     s.onload = function(){
       deepState = deepReady() ? 'ready' : 'error';

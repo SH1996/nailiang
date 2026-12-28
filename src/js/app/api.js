@@ -41,11 +41,15 @@ function AIBridge(){
     var reader = body.getReader();
     var decoder = new TextDecoder('utf-8');
     var buffer = '';
-    var usage = null;
+    var usage = null, finish = '', errObj = null;
+
+    function done(){
+      return { usage: usage, finish: finish, error: errObj };
+    }
 
     function pump(){
       return reader.read().then(function(result){
-        if (result.done) return usage;
+        if (result.done) return done();
         buffer += decoder.decode(result.value, { stream:true });
         var lines = buffer.split('\n');
         buffer = lines.pop() || '';
@@ -59,8 +63,15 @@ function AIBridge(){
           if (data === '[DONE]'){ finished = true; break; }
           try {
             var json = JSON.parse(data);
+            if (json.error){
+              errObj = { message: (json.error && json.error.message) || String(json.error) };
+              continue;
+            }
             if (json.usage && typeof json.usage === 'object') usage = json.usage;
-            var delta = json.choices && json.choices[0] && json.choices[0].delta;
+            var ch = json.choices && json.choices[0];
+            /* finish_reason=length 说明输出撞到上限被截断（思考太长时正文可能还没开始写） */
+            if (ch && ch.finish_reason) finish = ch.finish_reason;
+            var delta = ch && ch.delta;
             if (delta && typeof delta.reasoning_content === 'string' && delta.reasoning_content){
               if (onReasoning) onReasoning(delta.reasoning_content);
             }
@@ -69,7 +80,7 @@ function AIBridge(){
             }
           } catch (e) { /* 忽略不完整或非法分片 */ }
         }
-        if (finished) return usage;
+        if (finished) return done();
         return pump();
       });
     }
@@ -126,12 +137,18 @@ function AIBridge(){
       if (!res.body) return Promise.reject({ message:'当前环境不支持流式读取' });
       if (opts.onStatus) opts.onStatus('AI 正在落子…');
       return readStream(res.body, opts.onDelta, opts.onReasoning);
-    }).then(function(usage){
+    }).then(function(out){
+      out = out || {};
       controller = null;
-      if (usage && window.NLLedger){
-        try { NLLedger.record(usage, opts.model); } catch (e) {}
+      if (out.usage && window.NLLedger){
+        try { NLLedger.record(out.usage, opts.model); } catch (e) {}
       }
-      if (opts.onDone) opts.onDone(usage || null);
+      if (out.error){
+        if (opts.onError) opts.onError({ type:'server-stream', title:'服务端返回错误', lines:[out.error.message || '流式响应里带了错误，可稍后重试。'] });
+        return;
+      }
+      /* 把 finish_reason 一起交给上层：length=输出到顶被截断，可据此给出具体建议 */
+      if (opts.onDone) opts.onDone(out.usage || null, { finish: out.finish || '', truncated: out.finish === 'length' });
     }).catch(function(err){
       var isAbort = (err && err.name === 'AbortError');
       controller = null;
