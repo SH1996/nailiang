@@ -35,9 +35,20 @@ function Viz(){
 
     var aiV = (result.__ai && result.__ai.verdict) || null;
     var aiSrc = (result.__ai && result.__ai.srcNote) || '';
+
+    /* 问法分型：同一件事换个问法，该看的账不一样（要不要 / 二选一 / 时机 / 投多少 / 怎么谈） */
+    var syn = result.analysis && result.analysis.syntax;
+    var askLine = '';
+    if (syn && syn.label){
+      askLine = '<div class="verdict__ask"><span class="verdict__ask-tag">问法 · ' + esc(syn.label) + '</span>' +
+        (syn.left && syn.right ? '<span class="verdict__ask-txt">' + esc(syn.left) + ' / ' + esc(syn.right) + '</span>' : '') +
+        '</div>';
+    }
+
     var h = '<div class="verdict">';
     h += '<div class="verdict__eyebrow">这次推演的结论' +
          (aiSrc ? '<span class="verdict__src">' + esc(aiSrc) + '</span>' : '') + '</div>';
+    h += askLine;
     h += '<div class="verdict__main"><span class="verdict__id">' + esc(best.id) + '</span>' +
          '<span class="verdict__prob">' + best.p + '<small>%</small></span></div>';
     h += '<div class="verdict__path">' + esc(aiV && aiV.path ? aiV.path : shorten(best.t, 34)) + '</div>';
@@ -78,11 +89,61 @@ function Viz(){
     } else {
       h += '<div class="verdict__note">第一条略领先 ' + gap + ' 个百分点，差距不大。这几个数字是排序参考，不是精确测算。</div>';
     }
+    /* 不做的账：维持/等待/退出类路径哪怕不是最优，也有成本 */
+    var stay = null, stayIdx = -1;
+    paths.forEach(function(x, xi){
+      if (!stay && /现状|维持|稳住|观望|等待|暂缓|不动|不选|收手|退出|放弃/.test(x.t)){
+        stay = x; stayIdx = (x.idx !== undefined) ? x.idx : xi;
+      }
+    });
+    if (stay && stayIdx !== p.bestIdx){
+      var sRisk = (result.risks && result.risks[stayIdx]) || null;
+      var sDim = '', sVal = 0;
+      if (sRisk && sRisk.dims){
+        Object.keys(sRisk.dims).forEach(function(k){
+          if (sRisk.dims[k] > sVal){ sVal = sRisk.dims[k]; sDim = (NLData.RISK_DIMS && NLData.RISK_DIMS[k]) ? NLData.RISK_DIMS[k].name : ''; }
+        });
+      }
+      h += '<div class="verdict__stay">不做的账：<b>' + esc(shorten(stay.t, 16)) + '</b> 这条占 ' + stay.p + '%' +
+        (sDim ? '，最吃紧的是' + esc(sDim) + '（' + (Math.round(sVal * 10) / 10) + '/5）' : '') +
+        (stay.p >= 30 ? '。它本身就是最可能的结果之一，别只盯着「做还是不做」。' : '。') +
+        '</div>';
+    }
+
+    /* 补充三问：让用户看见「你填的确实被算进去了」 */
+    if (result.__extra && result.__extra.items && result.__extra.items.length){
+      h += '<div class="verdict__extra">已把你补充的 ' + result.__extra.items.length + ' 项（' +
+        esc(shorten(result.__extra.items.join('；'), 44)) + '）算进这次推演。</div>';
+    }
+
     h += '<div class="verdict__honest">' +
          esc(aiV && aiV.honest ? aiV.honest : '这些百分比是结合你描述的排序估计，换个说法或补一条信息就会变。看相对高低，别看小数点。') +
          '</div>';
-    /* 长报告收纳：8 节正文十几屏，先给只想看结论的人一个开关 */
-    h += '<button type="button" class="btn btn--ghost btn--sm verdict__only" data-action="onlyVerdict" aria-pressed="false">收起长报告 · 只看结论</button>';
+
+    /* AI 模式第二意见：本地模型同时算了一遍，把差异摆出来 */
+    var echo = result.__localEcho;
+    if (echo && echo.localPosteriors && result.prob && result.prob.posteriors){
+      var dif = 0;
+      echo.localPosteriors.forEach(function(v, ei){
+        var av = result.prob.posteriors[ei];
+        if (typeof av === 'number') dif = Math.max(dif, Math.abs(v - av));
+      });
+      var locStr = echo.localPosteriors.map(function(v, ei){
+        return (echo.localIds[ei] || ('#' + (ei + 1))) + ' ' + v + '%';
+      }).join(' · ');
+      var sameBest = echo.localBestIdx === result.prob.bestIdx;
+      h += '<div class="verdict__echo"><b>第二意见 · 本地模型</b>：' + esc(locStr) +
+        '。和 AI 的估计最大差 ' + Math.round(dif) + ' 点' +
+        (dif <= 8 ? '，两套算法基本一致。'
+          : (sameBest ? '，排序一致但数字不同——这题对假设比较敏感。'
+            : '，连最可能的那条都不一样——这题对假设很敏感，别只看一个数。')) +
+        '</div>';
+    }
+
+    h += '<div class="verdict__actbar">' +
+         '<button type="button" class="btn btn--ghost btn--sm verdict__pin" data-action="journalOpen">钉住这个决定</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm verdict__only" data-action="onlyVerdict" aria-pressed="false">收起长报告 · 只看结论</button>' +
+         '</div>';
     h += '</div>';
     return h;
   };
@@ -510,6 +571,57 @@ function Viz(){
     h += metric('命中规则', a.rules.length + ' 条', a.rules.length ? a.rules.map(function(r){ return r.id; }).slice(0, 3).join('、') : '无');
     h += '</div></details>';
 
+    h += '</div>';
+    return h;
+  };
+
+  /* ---------- 小店保本算账（摆摊 / 开店场景专属） ---------- */
+  var shopCalc = new ShopCalc();
+
+  function shopField(id, label, hint, val){
+    return '<label class="shop-field" for="' + id + '"><span class="shop-field__label">' + esc(label) + '</span>' +
+      '<input class="input shop-field__input" id="' + id + '" type="number" inputmode="decimal" min="0" step="any" value="' + esc(val) + '">' +
+      (hint ? '<span class="shop-field__hint">' + esc(hint) + '</span>' : '') + '</label>';
+  }
+
+  this.shopBoard = function(){
+    var d = shopCalc.defaults();
+    var h = '<div class="viz-card shop-calc">';
+    h += '<div class="viz-card__head"><span class="viz-card__title">保本账：每天卖多少份才不亏</span>' +
+         '<span class="viz-card__badge">小店第一道题</span></div>';
+    h += '<p class="viz-card__hint">数字是占位，改成你自己的。改一下当场重算，不用点按钮。</p>';
+    h += '<div class="shop-grid">';
+    h += shopField('shopFixed', '每月固定支出', '房租+人工+水电', d.fixed);
+    h += shopField('shopPrice', '客单价', '一份卖多少', d.price);
+    h += shopField('shopCost', '单份成本', '原料+包装', d.cost);
+    h += shopField('shopVol', '预计日均份数', '保守一点填', d.vol);
+    h += shopField('shopInvest', '启动投入', '设备+装修+转让费', d.invest);
+    h += '</div>';
+    h += '<div id="shopOut">' + this.shopResult(null) + '</div>';
+    h += '</div>';
+    return h;
+  };
+
+  this.shopResult = function(vals){
+    var r = shopCalc.compute(vals);
+    if (!r.ok){
+      return '<div class="shop-out shop-out--warn">' + esc(r.reason) + '</div>';
+    }
+    var h = '<div class="shop-out">';
+    h += '<div class="shop-nums">';
+    h += '<div class="shop-num shop-num--key"><span class="shop-num__v">' + r.beDay + '<small> 份/天</small></span><span class="shop-num__k">保本要卖</span></div>';
+    h += '<div class="shop-num"><span class="shop-num__v">' + r.beRevenue + '<small> 元/天</small></span><span class="shop-num__k">保本流水</span></div>';
+    h += '<div class="shop-num"><span class="shop-num__v">' + r.margin + '<small> 元</small></span><span class="shop-num__k">单份毛利 ' + r.marginRate + '%</span></div>';
+    h += '</div>';
+    if (r.gap >= 0){
+      h += '<p class="shop-line shop-line--ok">按每天 ' + r.vol + ' 份算：一个月大约赚 <b>' + r.monthProfit + ' 元</b>' +
+        (r.payback ? '，启动投入 <b>' + r.payback + ' 个月</b>回本' : '') + '。' +
+        (r.safeRatio !== null ? '现在是保本线的 ' + r.safeRatio + '%。' : '') + '</p>';
+    } else {
+      h += '<p class="shop-line shop-line--bad">按每天 ' + r.vol + ' 份算：还差 <b>' + (-r.gap) + ' 份</b>才保本，一个月大约亏 <b>' +
+        Math.abs(r.monthProfit) + ' 元</b>。要么把这 ' + (-r.gap) + ' 份补上，要么把房租/成本压下来。</p>';
+    }
+    h += '<p class="viz-card__hint">保本量 = 每月固定支出 ÷ 营业天数 ÷ 单份毛利。固定成本不随销量变，销量掉下去它照扣。</p>';
     h += '</div>';
     return h;
   };

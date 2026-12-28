@@ -1,0 +1,82 @@
+/* ===== 20-journal.css · 补充三问 / 问法分型 / 不做的账 / 第二意见 / 钉住决定 / 到期回访 / 小店保本 ===== */
+
+/* ---------- 首页：补充三样（折叠） ---------- */
+.extras{ margin:0 0 var(--sp-4); border:1px solid var(--border-1); border-radius:var(--r-md); background:var(--surface-1); overflow:hidden; }
+.extras__sum{ padding:12px 14px; font-size:var(--fs-sm); color:var(--text-2); cursor:pointer; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.extras__sum::-webkit-details-marker{ display:none; }
+.extras__sum::after{ content:'展开'; flex:0 0 auto; font-size:11px; color:var(--text-3); border:1px solid var(--border-1); border-radius:var(--r-full); padding:2px 9px; }
+.extras[open] .extras__sum::after{ content:'收起'; }
+.extras__body{ padding:0 14px 14px; display:flex; flex-direction:column; gap:12px; }
+.extras__body .field{ margin-bottom:0; }
+.extras__chips{ display:flex; flex-wrap:wrap; gap:8px; }
+.extra-chip{ font:inherit; font-size:var(--fs-xs); line-height:1.2; color:var(--text-2); background:var(--surface-2); border:1px solid var(--border-1); border-radius:var(--r-full); padding:7px 12px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.extra-chip[aria-pressed="true"]{ color:var(--text-inverse); background:var(--gold-300); border-color:var(--gold-300); font-weight:600; }
+.extra-chip:focus-visible{ outline:2px solid var(--gold-400); outline-offset:2px; }
+
+/* ---------- 结论卡：问法 / 不做的账 / 补充 / 第二意见 ---------- */
+.verdict__ask{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.verdict__ask-tag{ font-size:11px; font-weight:600; letter-spacing:.06em; color:var(--gold-200); border:1px solid var(--border-gold); background:rgba(223,181,113,.08); border-radius:var(--r-full); padding:3px 10px; }
+.verdict__ask-txt{ font-size:var(--fs-sm); color:var(--text-2); }
+.verdict__stay, .verdict__extra, .verdict__echo{ margin-top:12px; padding:10px 12px; border-radius:var(--r-sm); font-size:var(--fs-sm); line-height:var(--lh-snug); color:var(--text-2); background:var(--surface-2); border:1px solid var(--border-1); }
+.verdict__stay b, .verdict__echo b{ color:var(--text-1); font-weight:600; }
+.verdict__extra{ border-left:2px solid var(--gold-500); }
+.verdict__echo{ border-left:2px solid var(--info-400); }
+.verdict__actbar{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.verdict__actbar .verdict__only{ width:auto; flex:1 1 auto; margin-top:0; }
+.verdict__actbar .verdict__pin{ flex:0 0 auto; }
+.verdict__pin.is-pinned{ color:var(--gold-300); border-color:var(--border-gold); }
+.verdict__pinned{ margin-top:8px; font-size:var(--fs-xs); color:var(--text-3); line-height:var(--lh-snug); }
+
+/* ---------- 到期回访卡（首页） ---------- */
+.due-card{ padding:16px; border-radius:var(--r-lg); border:1px solid var(--border-gold); background:linear-gradient(160deg, rgba(223,181,113,.1), transparent 60%), var(--surface-1); }
+.due-card + .due-card{ margin-top:12px; }
+.due-card__eyebrow{ font-size:11px; letter-spacing:.12em; color:var(--gold-300); }
+.due-card__q{ margin:8px 0 0; font-size:var(--fs-base); color:var(--text-1); line-height:var(--lh-snug); word-break:break-word; }
+.due-card__v, .due-card__plan{ margin:6px 0 0; font-size:var(--fs-sm); color:var(--text-2); line-height:var(--lh-snug); word-break:break-word; }
+.due-card__ask{ margin-top:12px; font-size:var(--fs-sm); color:var(--text-1); font-weight:600; }
+.due-card__btns{ display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+.due-btn{ flex:1 1 0; min-width:0; font:inherit; font-size:var(--fs-sm); padding:9px 12px; border-radius:var(--r-sm); border:1px solid var(--border-2); background:var(--surface-2); color:var(--text-1); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.due-btn--good{ border-color:rgba(123,214,160,.45); color:var(--ok-400); }
+.due-btn--bad{ border-color:rgba(255,128,128,.4); color:var(--danger-400); }
+.due-btn:focus-visible{ outline:2px solid var(--gold-400); outline-offset:2px; }
+.due-card__note{ margin-top:8px; width:100%; font-size:var(--fs-sm); }
+
+/* ---------- 钉住面板 ---------- */
+.journal-err{ margin:0 0 12px; font-size:var(--fs-sm); color:var(--danger-400); }
+
+/* ---------- 小店保本算账 ---------- */
+.shop-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+.shop-field{ display:flex; flex-direction:column; gap:4px; min-width:0; }
+.shop-field__label{ font-size:var(--fs-xs); color:var(--text-2); }
+.shop-field__hint{ font-size:10.5px; color:var(--text-4); line-height:1.3; }
+.shop-field__input{ width:100%; font-variant-numeric:tabular-nums; }
+.shop-out{ padding:14px; border-radius:var(--r-md); background:var(--surface-2); border:1px solid var(--border-1); }
+.shop-out--warn{ color:var(--danger-400); font-size:var(--fs-sm); }
+.shop-nums{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.shop-num{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.shop-num__v{ font-size:20px; font-weight:700; color:var(--text-1); font-variant-numeric:tabular-nums; line-height:1.2; }
+.shop-num__v small{ font-size:11px; font-weight:500; color:var(--text-3); }
+.shop-num__k{ font-size:11px; color:var(--text-3); }
+.shop-num--key .shop-num__v{ color:var(--gold-200); }
+.shop-line{ margin:12px 0 0; font-size:var(--fs-sm); line-height:var(--lh-snug); color:var(--text-2); }
+.shop-line b{ color:var(--text-1); }
+.shop-line--ok b{ color:var(--ok-400); }
+.shop-line--bad b{ color:var(--danger-400); }
+
+@media (max-width:359px){
+  .shop-grid{ grid-template-columns:1fr; }
+  .shop-nums{ grid-template-columns:1fr; }
+  .verdict__actbar .verdict__pin,
+  .verdict__actbar .verdict__only{ flex:1 1 100%; }
+}
+
+/* ---------- 素纸主题下的可读性 ---------- */
+[data-theme="paper"] .verdict__ask-tag,
+[data-theme="paper"] .due-card__eyebrow,
+[data-theme="paper"] .verdict__pin.is-pinned,
+[data-theme="paper"] .shop-num--key .shop-num__v{ color:var(--gold-600); }
+[data-theme="paper"] .due-btn--good,
+[data-theme="paper"] .shop-line--ok b{ color:#1f7a4a; }
+[data-theme="paper"] .due-btn--bad,
+[data-theme="paper"] .shop-line--bad b,
+[data-theme="paper"] .shop-out--warn{ color:#b3362f; }

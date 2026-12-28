@@ -38,6 +38,7 @@ const jsOrder = [
   'app/api.js',
   'app/lens.js',
   'app/ai-full.js',
+  'app/journal.js',
   'app/viz.js',
   'app/ui.js',
   'app/app-shell.js',

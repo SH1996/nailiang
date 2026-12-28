@@ -5,6 +5,7 @@
    ============================================================ */
 
 function QuestionAnalyzer(seg){
+  var syntaxEngine = (typeof Syntax === 'function') ? new Syntax() : null;
   // 预先展开情绪词典
   var emoMap = Object.create(null);
   var elines = NLData.EMOTION_RAW.split('\n');
@@ -218,6 +219,7 @@ function QuestionAnalyzer(seg){
       hasMoney: hasMoney,
       hasTime: hasTime,
       rules: triggered,
+      syntax: syntaxEngine ? syntaxEngine.detect(text) : { kind:'binary', label:'要不要做', hint:'这类题要算两边的账：做的代价，和不做的代价。', left:'', right:'', topic:'' },
       length: text.length
     };
   };

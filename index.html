@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-cg8euFuwAvFh40ZSlz1tMMS3SKPFi8y5LxsMG1KtGDo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http:; manifest-src 'self'; worker-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Qjua3tr4QNza20TMY7Py9mLNMofOJFy/WZWkmvKucMg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http:; manifest-src 'self'; worker-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="耐良">
@@ -5097,6 +5097,90 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
 @media (prefers-reduced-motion: reduce){
   .followup-chip, .followup-chip:active{ transition:none; transform:none; }
 }
+
+/* ===== 20-journal.css ===== */
+/* ===== 20-journal.css · 补充三问 / 问法分型 / 不做的账 / 第二意见 / 钉住决定 / 到期回访 / 小店保本 ===== */
+
+/* ---------- 首页：补充三样（折叠） ---------- */
+.extras{ margin:0 0 var(--sp-4); border:1px solid var(--border-1); border-radius:var(--r-md); background:var(--surface-1); overflow:hidden; }
+.extras__sum{ padding:12px 14px; font-size:var(--fs-sm); color:var(--text-2); cursor:pointer; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.extras__sum::-webkit-details-marker{ display:none; }
+.extras__sum::after{ content:'展开'; flex:0 0 auto; font-size:11px; color:var(--text-3); border:1px solid var(--border-1); border-radius:var(--r-full); padding:2px 9px; }
+.extras[open] .extras__sum::after{ content:'收起'; }
+.extras__body{ padding:0 14px 14px; display:flex; flex-direction:column; gap:12px; }
+.extras__body .field{ margin-bottom:0; }
+.extras__chips{ display:flex; flex-wrap:wrap; gap:8px; }
+.extra-chip{ font:inherit; font-size:var(--fs-xs); line-height:1.2; color:var(--text-2); background:var(--surface-2); border:1px solid var(--border-1); border-radius:var(--r-full); padding:7px 12px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.extra-chip[aria-pressed="true"]{ color:var(--text-inverse); background:var(--gold-300); border-color:var(--gold-300); font-weight:600; }
+.extra-chip:focus-visible{ outline:2px solid var(--gold-400); outline-offset:2px; }
+
+/* ---------- 结论卡：问法 / 不做的账 / 补充 / 第二意见 ---------- */
+.verdict__ask{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.verdict__ask-tag{ font-size:11px; font-weight:600; letter-spacing:.06em; color:var(--gold-200); border:1px solid var(--border-gold); background:rgba(223,181,113,.08); border-radius:var(--r-full); padding:3px 10px; }
+.verdict__ask-txt{ font-size:var(--fs-sm); color:var(--text-2); }
+.verdict__stay, .verdict__extra, .verdict__echo{ margin-top:12px; padding:10px 12px; border-radius:var(--r-sm); font-size:var(--fs-sm); line-height:var(--lh-snug); color:var(--text-2); background:var(--surface-2); border:1px solid var(--border-1); }
+.verdict__stay b, .verdict__echo b{ color:var(--text-1); font-weight:600; }
+.verdict__extra{ border-left:2px solid var(--gold-500); }
+.verdict__echo{ border-left:2px solid var(--info-400); }
+.verdict__actbar{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+.verdict__actbar .verdict__only{ width:auto; flex:1 1 auto; margin-top:0; }
+.verdict__actbar .verdict__pin{ flex:0 0 auto; }
+.verdict__pin.is-pinned{ color:var(--gold-300); border-color:var(--border-gold); }
+.verdict__pinned{ margin-top:8px; font-size:var(--fs-xs); color:var(--text-3); line-height:var(--lh-snug); }
+
+/* ---------- 到期回访卡（首页） ---------- */
+.due-card{ padding:16px; border-radius:var(--r-lg); border:1px solid var(--border-gold); background:linear-gradient(160deg, rgba(223,181,113,.1), transparent 60%), var(--surface-1); }
+.due-card + .due-card{ margin-top:12px; }
+.due-card__eyebrow{ font-size:11px; letter-spacing:.12em; color:var(--gold-300); }
+.due-card__q{ margin:8px 0 0; font-size:var(--fs-base); color:var(--text-1); line-height:var(--lh-snug); word-break:break-word; }
+.due-card__v, .due-card__plan{ margin:6px 0 0; font-size:var(--fs-sm); color:var(--text-2); line-height:var(--lh-snug); word-break:break-word; }
+.due-card__ask{ margin-top:12px; font-size:var(--fs-sm); color:var(--text-1); font-weight:600; }
+.due-card__btns{ display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+.due-btn{ flex:1 1 0; min-width:0; font:inherit; font-size:var(--fs-sm); padding:9px 12px; border-radius:var(--r-sm); border:1px solid var(--border-2); background:var(--surface-2); color:var(--text-1); cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.due-btn--good{ border-color:rgba(123,214,160,.45); color:var(--ok-400); }
+.due-btn--bad{ border-color:rgba(255,128,128,.4); color:var(--danger-400); }
+.due-btn:focus-visible{ outline:2px solid var(--gold-400); outline-offset:2px; }
+.due-card__note{ margin-top:8px; width:100%; font-size:var(--fs-sm); }
+
+/* ---------- 钉住面板 ---------- */
+.journal-err{ margin:0 0 12px; font-size:var(--fs-sm); color:var(--danger-400); }
+
+/* ---------- 小店保本算账 ---------- */
+.shop-grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+.shop-field{ display:flex; flex-direction:column; gap:4px; min-width:0; }
+.shop-field__label{ font-size:var(--fs-xs); color:var(--text-2); }
+.shop-field__hint{ font-size:10.5px; color:var(--text-4); line-height:1.3; }
+.shop-field__input{ width:100%; font-variant-numeric:tabular-nums; }
+.shop-out{ padding:14px; border-radius:var(--r-md); background:var(--surface-2); border:1px solid var(--border-1); }
+.shop-out--warn{ color:var(--danger-400); font-size:var(--fs-sm); }
+.shop-nums{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.shop-num{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.shop-num__v{ font-size:20px; font-weight:700; color:var(--text-1); font-variant-numeric:tabular-nums; line-height:1.2; }
+.shop-num__v small{ font-size:11px; font-weight:500; color:var(--text-3); }
+.shop-num__k{ font-size:11px; color:var(--text-3); }
+.shop-num--key .shop-num__v{ color:var(--gold-200); }
+.shop-line{ margin:12px 0 0; font-size:var(--fs-sm); line-height:var(--lh-snug); color:var(--text-2); }
+.shop-line b{ color:var(--text-1); }
+.shop-line--ok b{ color:var(--ok-400); }
+.shop-line--bad b{ color:var(--danger-400); }
+
+@media (max-width:359px){
+  .shop-grid{ grid-template-columns:1fr; }
+  .shop-nums{ grid-template-columns:1fr; }
+  .verdict__actbar .verdict__pin,
+  .verdict__actbar .verdict__only{ flex:1 1 100%; }
+}
+
+/* ---------- 素纸主题下的可读性 ---------- */
+[data-theme="paper"] .verdict__ask-tag,
+[data-theme="paper"] .due-card__eyebrow,
+[data-theme="paper"] .verdict__pin.is-pinned,
+[data-theme="paper"] .shop-num--key .shop-num__v{ color:var(--gold-600); }
+[data-theme="paper"] .due-btn--good,
+[data-theme="paper"] .shop-line--ok b{ color:#1f7a4a; }
+[data-theme="paper"] .due-btn--bad,
+[data-theme="paper"] .shop-line--bad b,
+[data-theme="paper"] .shop-out--warn{ color:#b3362f; }
 </style>
 </head>
 <body>
@@ -5147,6 +5231,33 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
         <p class="input-error" id="promptError" hidden>先写下你的问题，或点上面的示例，再开始推演。</p>
       </div>
 
+      <!-- 补充三问：把一段话里抠不到的因子补上（可选）。填了会并进问题一起算 -->
+      <details class="extras" id="extraBox">
+        <summary class="extras__sum">补充三样，推得更准（可选）</summary>
+        <div class="extras__body">
+          <label class="field" for="extraMoney">
+            <span class="field__label">金额 / 期限</span>
+            <input class="input" type="text" id="extraMoney" maxlength="40" placeholder="比如：8 万，3 个月">
+          </label>
+          <label class="field" for="extraFear">
+            <span class="field__label">最怕的那件事</span>
+            <input class="input" type="text" id="extraFear" maxlength="40" placeholder="比如：亏掉存款，家里不放心">
+          </label>
+          <div class="field">
+            <span class="field__label">谁跟着受影响</span>
+            <div class="extras__chips" id="extraWho" role="group" aria-label="谁跟着受影响">
+              <button type="button" class="extra-chip" data-action="extraWho" data-who="家人" aria-pressed="false">家人</button>
+              <button type="button" class="extra-chip" data-action="extraWho" data-who="伴侣" aria-pressed="false">伴侣</button>
+              <button type="button" class="extra-chip" data-action="extraWho" data-who="孩子" aria-pressed="false">孩子</button>
+              <button type="button" class="extra-chip" data-action="extraWho" data-who="老板同事" aria-pressed="false">老板同事</button>
+              <button type="button" class="extra-chip" data-action="extraWho" data-who="朋友合伙人" aria-pressed="false">朋友合伙人</button>
+              <button type="button" class="extra-chip" data-action="extraWho" data-who="只有我自己" aria-pressed="false">只有我自己</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <div class="home-section" id="dueZone" hidden></div>
       <div class="home-section" id="recentZone" hidden></div>
       <div class="home-section" id="snapshotZone" hidden></div>
 
@@ -5162,7 +5273,7 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
       </div>
 
       <p class="foot-note">
-        内核含 <strong id="dictSizeLabel">3 万+</strong> 条真实词条 · 八大决策领域 · 六维风险模型<br>
+        内核含 <strong id="dictSizeLabel">3 万+</strong> 条真实词条 · 九大决策领域（含摆摊开店）· 六维风险模型<br>
         <span class="foot-note__audit" id="kernelMeta">正在统计…</span><br>
         AI 模式需先在「设置」填写 API Key。Key 只存在本机浏览器。
       </p>
@@ -5265,6 +5376,15 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
           <p class="rsec__sub">乐观、中性、悲观三份剧本，外加判断自己走到哪一步的信号。</p>
         </div>
         <div id="pane-scenario"></div>
+      </section>
+
+      <!-- 03.5 小店算账（仅摆摊/开店类问题显示） -->
+      <section class="rsec" id="secShop" hidden>
+        <div class="rsec__head">
+          <h2 class="rsec__title">这摊账，算得过来吗</h2>
+          <p class="rsec__sub">每天卖多少份才保本、按你估的份数一个月赚多少、多久回本。填数字，当场算。</p>
+        </div>
+        <div id="pane-shop"></div>
       </section>
 
       <!-- 04 推演 -->
@@ -5386,6 +5506,35 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
 
 </div>
 
+<!-- ============ 钉住这个决定 ============ -->
+<div class="overlay" id="journalOverlay" data-action="closeJournal"></div>
+<div class="sheet" id="journalSheet" role="dialog" aria-modal="true" aria-label="钉住这个决定">
+  <div class="sheet__handle" aria-hidden="true"></div>
+  <div class="sheet__head">
+    <h2 class="sheet__title">钉住这个决定</h2>
+    <p class="sheet__desc">到日子回来问你一句：后来成了没。记录只存在这台设备。</p>
+  </div>
+  <label class="field" for="journalPlan">
+    <span class="field__label">你打算怎么做</span>
+    <textarea class="textarea" id="journalPlan" maxlength="120" rows="2"></textarea>
+  </label>
+  <div class="field">
+    <span class="field__label">什么时候回访</span>
+    <div class="segmented" id="journalDue" role="tablist" aria-label="回访时间">
+      <button type="button" class="segmented__item" data-action="journalDue" data-days="7" role="tab" aria-selected="false">7 天后</button>
+      <button type="button" class="segmented__item" data-action="journalDue" data-days="30" role="tab" aria-selected="true">30 天后</button>
+      <button type="button" class="segmented__item" data-action="journalDue" data-days="90" role="tab" aria-selected="false">90 天后</button>
+      <button type="button" class="segmented__item" data-action="journalDue" data-days="180" role="tab" aria-selected="false">半年后</button>
+    </div>
+    <p class="field__hint" style="margin-top:var(--sp-3)">到期会在首页问你「现在怎么样了」，点一下就能记结果。攒几条后会给出你的校准结论。</p>
+  </div>
+  <p class="journal-err" id="journalErr" hidden>先写一句你打算怎么做，再钉住。</p>
+  <div class="sheet__actions">
+    <button type="button" class="btn btn--ghost" data-action="closeJournal">取消</button>
+    <button type="button" class="btn btn--primary" data-action="journalSave">钉住</button>
+  </div>
+</div>
+
 <!-- ============ 设置面板 ============ -->
 <div class="overlay" id="overlay" data-action="closeSettings"></div>
 <div class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-label="设置">
@@ -5462,7 +5611,7 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
     </button>
     <button type="button" class="settings-extra settings-extra--danger" id="clearDataBtn" data-action="clearData">
       <span class="settings-extra__ic" aria-hidden="true">⌫</span>
-      <span class="settings-extra__tx"><strong>清除本机数据</strong><small>删除历史推演、清单勾选与设置</small></span>
+      <span class="settings-extra__tx"><strong>清除本机数据</strong><small>删除历史推演、决策日志、清单勾选与设置</small></span>
       <span class="settings-extra__arrow" aria-hidden="true">›</span>
     </button>
   </div>
@@ -5490,6 +5639,7 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
   </div>
   <div class="cloud-body" id="cloudBody">
     <div class="cloud-list" id="cloudList"></div>
+    <div class="cloud-list" id="journalArchive"></div>
   </div>
 </div>
 
@@ -5987,6 +6137,62 @@ NLData.DOMAINS.business = {
   signals: ["是否出现真实付费客户", "现金跑道还剩几个月", "单位经济模型是否为正", "合伙规则是否书面化"]
 };
 
+/* ---------- 垂直场景包：摆摊与开店 ----------
+   小店/摊位的账和「创业融资」不是一回事：它看的是保本点、客流、损耗和回本周期。
+   单独成一个领域，是为了让「摆摊/开店」类问题不再被硬塞进创业模板。 */
+NLData.DOMAINS.shop = {
+  name: "摆摊与开店",
+  kw: "摆摊 出摊 摊位 地摊 夜市 集市 早市 摆地摊 摆个摊 小摊 叫卖 开摊 收摊 开店 开个店 小店 门店 铺面 档口 门面 店铺 奶茶店 咖啡店 早餐店 包子铺 烘焙店 水果店 便利店 小吃店 卤味 炸串 烧烤摊 煎饼 豆浆 早点 摊位费 租铺 转租 转让费 房租 押金 客流 客单价 毛利率 单份成本 进货价 备货 备货量 损耗 卖不完 回本 回本周期 保本 保本点 日流水 营业额 选址 招牌 装修 试营业 翻台 出餐 品类 单品 爆款 淡季 旺季 回头客 老客 拉新 出摊时间 摆摊证 卫生许可 营业执照 外卖 堂食 库存 压货".split(" "),
+  frame: "小店决策先算三笔账：每天卖多少份才保本、最差一天亏多少、多久能把本钱挣回来。",
+  paths: [
+    {
+      t: "先摆小摊试水，压低投入",
+      a: ["只支最小的一摊：两三个单品、一张桌，别一次把设备配齐", "每天记下卖了多少份、剩了多少、哪个时段最好卖", "总投入压到「全亏掉也不心疼」的数"],
+      p: 38,
+      r: {fin:1, emo:1, tim:3, opp:2, rev:1, rel:1},
+      rn: "试水期的食材损耗是主要损失；但亏得起，换来的信息也最真。",
+      sg: "连续一周日均卖出的份数稳定达到保本量，且有回头客",
+      sb: "开张三到五天，日均卖不到保本量的一半",
+      react: "路过的人用买不买直接给答案，比你问十个人都准。",
+      evolve: "有人回头买就说明需求是真的，可以往固定摊位升级；没人停脚就换位置或换品，退出来几乎没损失。"
+    },
+    {
+      t: "租固定摊位或小门面",
+      a: ["先算清每天卖多少份才保本，再去谈租", "合同先签短、能月付就不押大半年，把退出的口子留住", "把转让费、押金、装修和设备都算进启动成本"],
+      p: 27,
+      r: {fin:4, emo:2, tim:3, opp:2, rev:4, rel:2},
+      rn: "房租和转让费一旦付出去就很难收回；客流不达预期时，固定成本每天照扣。",
+      sg: "开张一个月内日流水稳定超过保本线，并提供堂食/外卖两条来源",
+      sb: "连续两周日流水低于保本线，或房租占流水超过三成",
+      react: "房东和街面不会等你：人气要时间养，房租不会跟着客流降。",
+      evolve: "流水过了保本线再谈扩张或加品；一直不过线就尽快转租止损，拖下去只会把押金也耗掉。"
+    },
+    {
+      t: "先补选址和客流的功课",
+      a: ["在目标位置蹲三个时段各数一小时客流，看清谁在走、几点走", "找同品类的摊主/店主聊成本、淡旺季和真实日流水", "把对手的定价和份量记下来，算自己的毛利空间"],
+      p: 23,
+      r: {fin:1, emo:1, tim:2, opp:2, rev:1, rel:1},
+      rn: "功课做久了会错过旺铺，但比交学费便宜。",
+      sg: "访谈和蹲点得到同一组结论（比如日均客流 300+，同品类日卖 80 份）",
+      sb: "问谁都只给客套话，或数据前后矛盾",
+      react: "同行的报价和客流是公开的，肯认真问就能拿到。",
+      evolve: "数据凑齐再投，成功率明显更高；如果两周都拿不到有效数据，说明这个位置本身就不透明。"
+    },
+    {
+      t: "换品类或换位置，不行就收手",
+      a: ["把卖得动和卖不动的单品分开复盘，砍掉长期垫底的", "换位置前保留原有设备，别推倒重来", "设一个明确的止损点（亏多少/试多久）"],
+      p: 12,
+      r: {fin:2, emo:2, tim:2, opp:3, rev:3, rel:1},
+      rn: "反复换方向会不断消耗启动资金；但在错的位置硬撑更贵。",
+      sg: "换完位置或品类后，两周内日流水回到保本线",
+      sb: "换了两次仍然卖不动",
+      react: "市场和天气都不讲情面，换方向要快，但要算账。",
+      evolve: "换对了就是二次开局；换两次还不行，说明问题可能在需求本身，收手就是止损。"
+    }
+  ],
+  signals: ["日均卖出的份数是否达到保本量", "原料损耗有没有超过一成", "回头客会不会主动再来", "房租或摊位费占流水比例是否超过三成"]
+};
+
 /* ---------- 情绪图谱：词|极性(-2..2)|强度(1..3) ---------- */
 NLData.EMOTION_RAW = `焦虑|-2|3
 累|-1|2
@@ -6182,7 +6388,9 @@ NLData.CASE_PATTERNS = [
   {name:"租房押金纠纷", keys:["押金","房东","退房","合同"], domain:"legal", boost:2, hint:"书面记录决定协商空间"},
   {name:"合伙创业分股权", keys:["合伙","股权","创业","分工"], domain:"business", boost:3, hint:"先谈规则再谈感情"},
   {name:"小项目验证需求", keys:["创业","客户","付费","验证"], domain:"business", boost:3, hint:"付费意愿是唯一真实信号"},
-  {name:"现金流快断了", keys:["现金流","烧钱","亏损","融资"], domain:"business", boost:3, hint:"跑道长度压倒一切"}
+  {name:"现金流快断了", keys:["现金流","烧钱","亏损","融资"], domain:"business", boost:3, hint:"跑道长度压倒一切"},
+  {name:"摆摊或开小店", keys:["摆摊","摊位","开店","房租","客流"], domain:"shop", boost:3, hint:"先算每天卖多少份才保本"},
+  {name:"加品类或扩店", keys:["加品","扩店","开分店","扩品类"], domain:"shop", boost:2, hint:"老店的账先算清，再谈加码"}
 ];
 
 /* ---------- 六维风险的中文标签与说明 ---------- */
@@ -6214,6 +6422,7 @@ NLData.CALM_STRATEGIES = [
    ============================================================ */
 
 function QuestionAnalyzer(seg){
+  var syntaxEngine = (typeof Syntax === 'function') ? new Syntax() : null;
   // 预先展开情绪词典
   var emoMap = Object.create(null);
   var elines = NLData.EMOTION_RAW.split('\n');
@@ -6427,6 +6636,7 @@ function QuestionAnalyzer(seg){
       hasMoney: hasMoney,
       hasTime: hasTime,
       rules: triggered,
+      syntax: syntaxEngine ? syntaxEngine.detect(text) : { kind:'binary', label:'要不要做', hint:'这类题要算两边的账：做的代价，和不做的代价。', left:'', right:'', topic:'' },
       length: text.length
     };
   };
@@ -7414,6 +7624,151 @@ function SensitivityEngine(){
       mostSensitive: top ? top.label : '',
       summary: summary,
       note: '每次只扰动一个假设、其余保持现状，并用同一套贝叶斯引擎重算。这显示的是结论的稳健性，不是新的预测。'
+    };
+  };
+}
+
+/* ===== scripts/core-shop.js ===== */
+/* ============================================================
+   耐良内核 · 小店保本算账（ShopCalc）
+   摆摊 / 开小店的第一道题不是「赚不赚」，是「每天卖多少份才不亏」。
+   输入：月固定支出、客单价、单份成本、预计日均单量、启动投入
+   输出：单份毛利 / 毛利率 / 保本日单量 / 保本日流水 / 月利润 / 回本月数
+   ============================================================ */
+
+function ShopCalc(){
+
+  function num(v){
+    var x = parseFloat(String(v == null ? '' : v).replace(/[^\d.\-]/g, ''));
+    return isFinite(x) ? x : 0;
+  }
+
+  this.defaults = function(){
+    return { fixed:3000, price:8, cost:3.5, vol:100, invest:10000, days:30 };
+  };
+
+  this.compute = function(input){
+    var d = this.defaults();
+    var i = {};
+    Object.keys(d).forEach(function(k){
+      var raw = input ? input[k] : null;
+      i[k] = (raw !== undefined && raw !== null && raw !== '') ? num(raw) : d[k];
+    });
+    var days = i.days > 0 ? i.days : 30;
+    var margin = i.price - i.cost;
+
+    if (!(i.price > 0)) return { ok:false, reason:'先填客单价' };
+    if (margin <= 0) return { ok:false, reason:'单份成本不低于售价——卖得越多亏得越多，先调价或换品', price:i.price, cost:i.cost };
+
+    var beDay = Math.ceil((i.fixed / days) / margin);
+    var beMonth = Math.ceil(i.fixed / margin);
+    var beRevenue = Math.round(beDay * i.price);
+    var monthProfit = Math.round(i.vol * days * margin - i.fixed);
+    var marginRate = Math.round(margin / i.price * 100);
+    var payback = (i.invest > 0 && monthProfit > 0) ? Math.ceil(i.invest / monthProfit) : null;
+    var gap = i.vol - beDay;
+
+    return {
+      ok: true,
+      fixed: i.fixed, price: i.price, cost: i.cost, margin: Math.round(margin * 100) / 100,
+      marginRate: marginRate, beDay: beDay, beMonth: beMonth, beRevenue: beRevenue,
+      monthProfit: monthProfit, payback: payback, vol: i.vol, gap: gap,
+      days: days, invest: i.invest,
+      safeRatio: beDay > 0 ? Math.round(i.vol / beDay * 100) : null
+    };
+  };
+}
+
+/* ===== scripts/core-syntax.js ===== */
+/* ============================================================
+   耐良内核 · 问法分型（Syntax）
+   同一件事，问法不同，该看的账也不同：
+     binary   要不要做  —— 做 vs 不做
+     choice   二选一    —— A 还是 B
+     when     时机题    —— 现在动还是等
+     howmuch  投多少    —— 投入 / 时长
+     howtalk  怎么谈    —— 开口 / 拒绝 / 要条件
+   只做识别与提示，不改路径与概率；识别不到就按 binary 兜底。
+   ============================================================ */
+
+function Syntax(){
+
+  var KINDS = {
+    binary:  { label:'要不要做', hint:'这类题要算两边的账：做的代价，和不做的代价。维持现状也不是零成本。' },
+    choice:  { label:'二选一',   hint:'别急着比优点。先比哪一边最可能让你后悔，哪一边还留得住退路。' },
+    when:    { label:'时机题',   hint:'时机看窗口：哪件事拖下去会变贵，哪件事拖下去反而更便宜。' },
+    howmuch: { label:'投多少',   hint:'先定止损线，再定上限；能小步试，就别一次押满。' },
+    howtalk: { label:'怎么谈',   hint:'开口前想清三样：对方最在意什么、你的底线在哪、谈崩了你还有什么。' }
+  };
+
+  var RE_WHEN = /什么时候|何时|该不该等|要不要等|现在.{0,10}还是.{0,6}(等|以后|明年|后面)|(等|再等).{0,6}还是.{0,6}(现在|马上)|的时机|时机(对不对|成熟|到了)/;
+  var RE_HOWMUCH = /投多少|投入多少|投多少钱|花多少|要花多少钱|多少钱合适|多少合适|做多久|干多久|持续多久|下注多少|准备多少|预算(多少|怎么定)|押多少|放多少钱|砸多少钱/;
+  var RE_HOWTALK = /怎么(跟|和|向|去)?\s*.{0,10}(说|谈|提|开口|拒绝|回绝|要|讲|辞|请假|要价|要回)|如何(拒绝|开口|谈|提|要|请假)|要不要(拒绝|翻脸|摊牌|直接说|开口)/;
+  var RE_CHOICE_WORD = /二选一|选哪个|选哪一个|哪个更|哪个好|哪个划算|怎么选|对比|比较一下|不如/;
+  var RE_CHOICE_OR = /还是/;
+  var RE_BINARY = /要不要|该不该|该不该|能不能|可不可以|值不值|有没有必要|是不是应该|是否应该|该选|该买|该做/;
+
+  function stripCand(s){
+    s = String(s || '').replace(/[\s，。！？；、,.!?;:：]/g, '');
+    var pre = /^(我到底|我现在|我该|要不要|能不能|可不可以|该不该|是不是|是否|应该|如果|要是|那我|我|那|到底|请问|现在|今年|明年|暂时|先)+/;
+    for (var i = 0; i < 4; i++){
+      var next = s.replace(pre, '');
+      if (next === s) break;
+      s = next;
+    }
+    return s.slice(0, 12);
+  }
+
+  /* 从「A 还是 B」里抽两侧的选项名 */
+  function splitOr(text){
+    var m = String(text || '').match(/([^，。！？；,.!?;]{1,16}?)\s*还是\s*([^，。！？；,.!?;]{1,16}?)(?:[？?。，,；;！!]|$|呢)/);
+    if (!m) return { left:'', right:'' };
+    var L = stripCand(m[1]), R = stripCand(m[2]);
+    // 口语里的「还是」常是连接词，不是选项：两侧至少得留下点东西
+    if (!L || !R || L.length > 10 || R.length > 10) return { left:'', right:'' };
+    // 过滤掉「我还是想…」「他还是…」这种不是二选一的用法
+    if (/^(想|觉得|感觉|要|会|没|不|挺|很|有点|在|是)/.test(L)) return { left:'', right:'' };
+    return { left:L, right:R };
+  }
+
+  function topicOf(text){
+    var t = String(text || '').replace(/\s+/g, '').replace(/[。！!？?]+$/g, '');
+    return t.length > 22 ? t.slice(0, 21) + '…' : t;
+  }
+
+  this.detect = function(question){
+    var text = String(question || '');
+    var t = text.replace(/\s+/g, '');
+    var kind = 'binary';
+    var left = '', right = '';
+
+    if (RE_HOWTALK.test(t)){
+      kind = 'howtalk';
+    } else if (RE_WHEN.test(t)){
+      kind = 'when';
+    } else if (RE_CHOICE_WORD.test(t) || RE_CHOICE_OR.test(t)){
+      var sp = RE_CHOICE_OR.test(t) ? splitOr(text) : { left:'', right:'' };
+      if (RE_CHOICE_WORD.test(t) || sp.left){
+        kind = 'choice';
+        left = sp.left;
+        right = sp.right;
+      } else {
+        kind = 'binary';
+      }
+    } else if (RE_HOWMUCH.test(t)){
+      kind = 'howmuch';
+    } else if (!RE_BINARY.test(t)){
+      kind = 'binary';
+    }
+
+    var meta = KINDS[kind] || KINDS.binary;
+    return {
+      kind: kind,
+      label: meta.label,
+      hint: meta.hint,
+      left: left,
+      right: right,
+      topic: topicOf(text)
     };
   };
 }
@@ -9015,6 +9370,136 @@ function AiFull(){
   };
 }
 
+/* ===== scripts/journal.js ===== */
+/* ============================================================
+   耐良 · 决策日志（本机 localStorage）
+   推演完只是「想过」；钉住、到期回访、记下结果，才算「做过」。
+   数据结构：
+     { id, q, ts, due, plan, verdict, bestId, bestP, domain, domainName,
+       mode, outcome: null|'good'|'bad'|'pending', note, closedAt }
+   ============================================================ */
+
+function Journal(){
+  var KEY = 'nailiang_decisions_v1';
+  var MAX = 60;
+
+  function load(){
+    try {
+      var a = JSON.parse(localStorage.getItem(KEY) || '[]');
+      return Array.isArray(a) ? a : [];
+    } catch (e){ return []; }
+  }
+  function save(a){
+    try { localStorage.setItem(KEY, JSON.stringify((a || []).slice(0, MAX))); } catch (e){}
+  }
+  function uid(){
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+  function num(v){ v = Number(v); return isFinite(v) ? v : null; }
+
+  this.key = KEY;
+
+  this.list = function(){ return load(); };
+
+  /* 钉住一条：同一问题若还有未结案记录，直接替换（不重复占位） */
+  this.add = function(rec){
+    rec = rec || {};
+    var arr = load().filter(function(x){ return !(x.q === rec.q && !x.outcome); });
+    var item = {
+      id: uid(),
+      q: String(rec.q || '').slice(0, 140),
+      ts: Date.now(),
+      due: Number(rec.due) || (Date.now() + 30 * 86400000),
+      plan: String(rec.plan || '').slice(0, 120),
+      verdict: String(rec.verdict || '').slice(0, 140),
+      bestId: String(rec.bestId || ''),
+      bestP: num(rec.bestP),
+      domain: String(rec.domain || ''),
+      domainName: String(rec.domainName || ''),
+      mode: rec.mode === 'ai' ? 'ai' : 'local',
+      outcome: null,
+      note: '',
+      closedAt: null
+    };
+    arr.unshift(item);
+    save(arr);
+    return item;
+  };
+
+  this.byId = function(id){
+    var arr = load();
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
+    return null;
+  };
+
+  this.mark = function(id, outcome, note){
+    var arr = load(), hit = null;
+    for (var i = 0; i < arr.length; i++){
+      if (arr[i].id === id){
+        arr[i].outcome = outcome;
+        if (note !== undefined && note !== null) arr[i].note = String(note).slice(0, 120);
+        arr[i].closedAt = Date.now();
+        hit = arr[i];
+        break;
+      }
+    }
+    save(arr);
+    return hit;
+  };
+
+  /* 「还在等」：往后推 14 天，保持未结案 */
+  this.snooze = function(id, days){
+    var arr = load(), d = (Number(days) || 14);
+    for (var i = 0; i < arr.length; i++){
+      if (arr[i].id === id){ arr[i].due = Date.now() + d * 86400000; break; }
+    }
+    save(arr);
+  };
+
+  this.remove = function(id){
+    save(load().filter(function(x){ return x.id !== id; }));
+  };
+
+  /* 到期未结案 */
+  this.due = function(now){
+    now = now || Date.now();
+    return load().filter(function(x){ return !x.outcome && Number(x.due) <= now; });
+  };
+  /* 还没到期 */
+  this.upcoming = function(now){
+    now = now || Date.now();
+    return load().filter(function(x){ return !x.outcome && Number(x.due) > now; }).sort(function(a, b){ return a.due - b.due; });
+  };
+  /* 已结案（有好/坏结果） */
+  this.closed = function(){
+    return load().filter(function(x){ return x.outcome === 'good' || x.outcome === 'bad'; });
+  };
+
+  /* 个人校准：当时押的概率 vs 实际成了的比例 */
+  this.calibration = function(){
+    var c = this.closed();
+    if (!c.length) return null;
+    var hit = c.filter(function(x){ return x.outcome === 'good'; }).length;
+    var withP = c.filter(function(x){ return x.bestP !== null; });
+    var avgPred = withP.length ? withP.reduce(function(s, x){ return s + x.bestP; }, 0) / withP.length : null;
+    var rate = hit / c.length * 100;
+    var gap = avgPred === null ? null : Math.round(rate - avgPred);
+    var text;
+    if (c.length < 3){
+      text = '已经有 ' + c.length + ' 条结果记录，攒到 3 条再给校准结论。';
+    } else if (gap === null){
+      text = '已经有 ' + c.length + ' 条结果记录，但当时没记概率，暂时算不了校准。';
+    } else if (gap >= 15){
+      text = '你当时平均押 ' + Math.round(avgPred) + '%，实际成了 ' + Math.round(rate) + '%——偏保守，这类事可以再敢一点。';
+    } else if (gap <= -15){
+      text = '你当时平均押 ' + Math.round(avgPred) + '%，实际成了 ' + Math.round(rate) + '%——偏乐观，下次这类事把概率往下调 10 个点再看。';
+    } else {
+      text = '你当时平均押 ' + Math.round(avgPred) + '%，实际成了 ' + Math.round(rate) + '%——校准得不错。';
+    }
+    return { n:c.length, hit:hit, avgPred: avgPred === null ? null : Math.round(avgPred), rate: Math.round(rate), gap: gap, text: text };
+  };
+}
+
 /* ===== scripts/viz.js ===== */
 /* ============================================================
    耐良 · 可视化组件库 Viz
@@ -9052,9 +9537,20 @@ function Viz(){
 
     var aiV = (result.__ai && result.__ai.verdict) || null;
     var aiSrc = (result.__ai && result.__ai.srcNote) || '';
+
+    /* 问法分型：同一件事换个问法，该看的账不一样（要不要 / 二选一 / 时机 / 投多少 / 怎么谈） */
+    var syn = result.analysis && result.analysis.syntax;
+    var askLine = '';
+    if (syn && syn.label){
+      askLine = '<div class="verdict__ask"><span class="verdict__ask-tag">问法 · ' + esc(syn.label) + '</span>' +
+        (syn.left && syn.right ? '<span class="verdict__ask-txt">' + esc(syn.left) + ' / ' + esc(syn.right) + '</span>' : '') +
+        '</div>';
+    }
+
     var h = '<div class="verdict">';
     h += '<div class="verdict__eyebrow">这次推演的结论' +
          (aiSrc ? '<span class="verdict__src">' + esc(aiSrc) + '</span>' : '') + '</div>';
+    h += askLine;
     h += '<div class="verdict__main"><span class="verdict__id">' + esc(best.id) + '</span>' +
          '<span class="verdict__prob">' + best.p + '<small>%</small></span></div>';
     h += '<div class="verdict__path">' + esc(aiV && aiV.path ? aiV.path : shorten(best.t, 34)) + '</div>';
@@ -9095,11 +9591,61 @@ function Viz(){
     } else {
       h += '<div class="verdict__note">第一条略领先 ' + gap + ' 个百分点，差距不大。这几个数字是排序参考，不是精确测算。</div>';
     }
+    /* 不做的账：维持/等待/退出类路径哪怕不是最优，也有成本 */
+    var stay = null, stayIdx = -1;
+    paths.forEach(function(x, xi){
+      if (!stay && /现状|维持|稳住|观望|等待|暂缓|不动|不选|收手|退出|放弃/.test(x.t)){
+        stay = x; stayIdx = (x.idx !== undefined) ? x.idx : xi;
+      }
+    });
+    if (stay && stayIdx !== p.bestIdx){
+      var sRisk = (result.risks && result.risks[stayIdx]) || null;
+      var sDim = '', sVal = 0;
+      if (sRisk && sRisk.dims){
+        Object.keys(sRisk.dims).forEach(function(k){
+          if (sRisk.dims[k] > sVal){ sVal = sRisk.dims[k]; sDim = (NLData.RISK_DIMS && NLData.RISK_DIMS[k]) ? NLData.RISK_DIMS[k].name : ''; }
+        });
+      }
+      h += '<div class="verdict__stay">不做的账：<b>' + esc(shorten(stay.t, 16)) + '</b> 这条占 ' + stay.p + '%' +
+        (sDim ? '，最吃紧的是' + esc(sDim) + '（' + (Math.round(sVal * 10) / 10) + '/5）' : '') +
+        (stay.p >= 30 ? '。它本身就是最可能的结果之一，别只盯着「做还是不做」。' : '。') +
+        '</div>';
+    }
+
+    /* 补充三问：让用户看见「你填的确实被算进去了」 */
+    if (result.__extra && result.__extra.items && result.__extra.items.length){
+      h += '<div class="verdict__extra">已把你补充的 ' + result.__extra.items.length + ' 项（' +
+        esc(shorten(result.__extra.items.join('；'), 44)) + '）算进这次推演。</div>';
+    }
+
     h += '<div class="verdict__honest">' +
          esc(aiV && aiV.honest ? aiV.honest : '这些百分比是结合你描述的排序估计，换个说法或补一条信息就会变。看相对高低，别看小数点。') +
          '</div>';
-    /* 长报告收纳：8 节正文十几屏，先给只想看结论的人一个开关 */
-    h += '<button type="button" class="btn btn--ghost btn--sm verdict__only" data-action="onlyVerdict" aria-pressed="false">收起长报告 · 只看结论</button>';
+
+    /* AI 模式第二意见：本地模型同时算了一遍，把差异摆出来 */
+    var echo = result.__localEcho;
+    if (echo && echo.localPosteriors && result.prob && result.prob.posteriors){
+      var dif = 0;
+      echo.localPosteriors.forEach(function(v, ei){
+        var av = result.prob.posteriors[ei];
+        if (typeof av === 'number') dif = Math.max(dif, Math.abs(v - av));
+      });
+      var locStr = echo.localPosteriors.map(function(v, ei){
+        return (echo.localIds[ei] || ('#' + (ei + 1))) + ' ' + v + '%';
+      }).join(' · ');
+      var sameBest = echo.localBestIdx === result.prob.bestIdx;
+      h += '<div class="verdict__echo"><b>第二意见 · 本地模型</b>：' + esc(locStr) +
+        '。和 AI 的估计最大差 ' + Math.round(dif) + ' 点' +
+        (dif <= 8 ? '，两套算法基本一致。'
+          : (sameBest ? '，排序一致但数字不同——这题对假设比较敏感。'
+            : '，连最可能的那条都不一样——这题对假设很敏感，别只看一个数。')) +
+        '</div>';
+    }
+
+    h += '<div class="verdict__actbar">' +
+         '<button type="button" class="btn btn--ghost btn--sm verdict__pin" data-action="journalOpen">钉住这个决定</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm verdict__only" data-action="onlyVerdict" aria-pressed="false">收起长报告 · 只看结论</button>' +
+         '</div>';
     h += '</div>';
     return h;
   };
@@ -9530,6 +10076,57 @@ function Viz(){
     h += '</div>';
     return h;
   };
+
+  /* ---------- 小店保本算账（摆摊 / 开店场景专属） ---------- */
+  var shopCalc = new ShopCalc();
+
+  function shopField(id, label, hint, val){
+    return '<label class="shop-field" for="' + id + '"><span class="shop-field__label">' + esc(label) + '</span>' +
+      '<input class="input shop-field__input" id="' + id + '" type="number" inputmode="decimal" min="0" step="any" value="' + esc(val) + '">' +
+      (hint ? '<span class="shop-field__hint">' + esc(hint) + '</span>' : '') + '</label>';
+  }
+
+  this.shopBoard = function(){
+    var d = shopCalc.defaults();
+    var h = '<div class="viz-card shop-calc">';
+    h += '<div class="viz-card__head"><span class="viz-card__title">保本账：每天卖多少份才不亏</span>' +
+         '<span class="viz-card__badge">小店第一道题</span></div>';
+    h += '<p class="viz-card__hint">数字是占位，改成你自己的。改一下当场重算，不用点按钮。</p>';
+    h += '<div class="shop-grid">';
+    h += shopField('shopFixed', '每月固定支出', '房租+人工+水电', d.fixed);
+    h += shopField('shopPrice', '客单价', '一份卖多少', d.price);
+    h += shopField('shopCost', '单份成本', '原料+包装', d.cost);
+    h += shopField('shopVol', '预计日均份数', '保守一点填', d.vol);
+    h += shopField('shopInvest', '启动投入', '设备+装修+转让费', d.invest);
+    h += '</div>';
+    h += '<div id="shopOut">' + this.shopResult(null) + '</div>';
+    h += '</div>';
+    return h;
+  };
+
+  this.shopResult = function(vals){
+    var r = shopCalc.compute(vals);
+    if (!r.ok){
+      return '<div class="shop-out shop-out--warn">' + esc(r.reason) + '</div>';
+    }
+    var h = '<div class="shop-out">';
+    h += '<div class="shop-nums">';
+    h += '<div class="shop-num shop-num--key"><span class="shop-num__v">' + r.beDay + '<small> 份/天</small></span><span class="shop-num__k">保本要卖</span></div>';
+    h += '<div class="shop-num"><span class="shop-num__v">' + r.beRevenue + '<small> 元/天</small></span><span class="shop-num__k">保本流水</span></div>';
+    h += '<div class="shop-num"><span class="shop-num__v">' + r.margin + '<small> 元</small></span><span class="shop-num__k">单份毛利 ' + r.marginRate + '%</span></div>';
+    h += '</div>';
+    if (r.gap >= 0){
+      h += '<p class="shop-line shop-line--ok">按每天 ' + r.vol + ' 份算：一个月大约赚 <b>' + r.monthProfit + ' 元</b>' +
+        (r.payback ? '，启动投入 <b>' + r.payback + ' 个月</b>回本' : '') + '。' +
+        (r.safeRatio !== null ? '现在是保本线的 ' + r.safeRatio + '%。' : '') + '</p>';
+    } else {
+      h += '<p class="shop-line shop-line--bad">按每天 ' + r.vol + ' 份算：还差 <b>' + (-r.gap) + ' 份</b>才保本，一个月大约亏 <b>' +
+        Math.abs(r.monthProfit) + ' 元</b>。要么把这 ' + (-r.gap) + ' 份补上，要么把房租/成本压下来。</p>';
+    }
+    h += '<p class="viz-card__hint">保本量 = 每月固定支出 ÷ 营业天数 ÷ 单份毛利。固定成本不随销量变，销量掉下去它照扣。</p>';
+    h += '</div>';
+    return h;
+  };
 }
 
 /* ===== scripts/ui.js ===== */
@@ -9609,7 +10206,7 @@ function Viz(){
     if (dictState === 'loading') return;
     dictState = 'loading';
     var s = document.createElement('script');
-    s.src = './dict.js?v=0ba089a37d';
+    s.src = './dict.js?v=14e207f589';
     s.async = true;
     s.onload = function(){
       dictState = dictReady() ? 'ready' : 'error';
@@ -9634,6 +10231,7 @@ function Viz(){
   var viz = new Viz();
   var lenses = new LensManager();
   var aiFull = new AiFull();
+  var journal = new Journal();
 
   function $(id){ return document.getElementById(id); }
   var views = { home:$('view-home'), transition:$('view-transition'), result:$('view-result'), chess:$('view-chess') };
@@ -9667,6 +10265,8 @@ function Viz(){
   var fullText = '';
   var running = false;
   var follow = true;
+  var currentExtras = [];     // 首页「补充三样」收集到的条目
+  var journalDays = 30;       // 钉住决定时选的回访天数
   var renderScheduled = false;
   var pendingStart = false;
   var lastResult = null;
@@ -9970,6 +10570,27 @@ function Viz(){
              ' ' + ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2);
     } catch (e) { return ''; }
   }
+  /* 决策日志（钉住的决定）与个人校准 */
+  function journalArchiveHTML(){
+    var list = journal.list();
+    if (!list.length) return '';
+    var cal = journal.calibration();
+    var h = '<div class="cloud-empty">— 决策日志' + (cal ? ' · ' + esc(cal.text) : ' · 还没钉过决定，在结论卡点「钉住这个决定」') + ' —</div>';
+    list.forEach(function(it){
+      var state = it.outcome === 'good' ? '成了' : it.outcome === 'bad' ? '没成'
+                : it.outcome === 'pending' ? '还在等'
+                : (Number(it.due) <= Date.now() ? '待回访' : '等回访');
+      h += '<div class="cloud-item">' +
+        '<div class="cloud-item__top"><span class="cloud-item__meta">' + esc(state) + ' · 钉于 ' + esc(cloudTime(it.ts)) +
+        ' · 回访 ' + esc(cloudTime(it.due)) + '</span>' +
+        '<button type="button" class="btn btn--ghost btn--sm" data-action="journalDel" data-id="' + esc(it.id) + '">删除</button></div>' +
+        '<div class="cloud-item__q">' + esc(it.q) + '</div>' +
+        '<div class="cloud-item__v">' + esc(it.plan || it.verdict || '') + (it.note ? '（' + esc(it.note) + '）' : '') + '</div>' +
+      '</div>';
+    });
+    return h;
+  }
+
   /* 本机存档（最近推演）：不管有没有配 Token，档案里都该有东西可看 */
   function localArchiveHTML(){
     var recent = loadRecent();
@@ -9988,6 +10609,8 @@ function Viz(){
     var cfg = loadConfig();
     var canWrite = !!(cfg && cfg.ghToken);
     var local = localArchiveHTML();
+    var jbox = $('journalArchive');
+    if (jbox) jbox.innerHTML = journalArchiveHTML();
     /* 顶部状态条：明确告诉用户云端是否已连通、能否自动写入 */
     var head = '<div class="cloud-empty">☁ 云端存档' +
       (canWrite ? ' · 自动同步已开启（换设备可见）' : ' · 可读取（自动存档需在设置填 Token）') + '</div>';
@@ -10235,7 +10858,7 @@ function Viz(){
     if (typeof closeNav === 'function') closeNav();
     Object.keys(views).forEach(function(k){ views[k].classList.remove('active'); });
     views[name].classList.add('active');
-    if (name === 'home') renderRecent();
+    if (name === 'home'){ renderDue(); renderRecent(); }
   }
 
   /* ---------- 设置面板 ---------- */
@@ -10271,7 +10894,7 @@ function Viz(){
       return;
     }
     disarmClear();
-    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY].forEach(function(k){
+    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, journal.key].forEach(function(k){
       try { localStorage.removeItem(k); } catch (e) {}
     });
     /* 配置恢复默认并同步表单（fillConfigForm 内部会重新 loadConfig） */
@@ -10279,6 +10902,7 @@ function Viz(){
     setMode(settingsMode, false);   // 模式也恢复到默认值（本地内核）
     signalChecked = {};
     hideSnapshot();
+    renderDue();
     renderRecent();
     if (btn){
       var t2 = btn.querySelector('.settings-extra__tx strong');
@@ -10388,6 +11012,7 @@ function Viz(){
     var peOk = $('promptError'); if (peOk) peOk.hidden = true;
 
     currentQuestion = question;
+    currentExtras = collectExtras();
     resetChess();
     var ctaReset = $('chessCta'); if (ctaReset) ctaReset.hidden = true;
     rememberQuestion(question, mode);
@@ -10424,6 +11049,10 @@ function Viz(){
     setReportShell(null, null);
     resultContent.scrollTop = 0;
     setOnlyVerdict(false);
+    (function(){
+      var shopSec = $('secShop'); if (shopSec) shopSec.hidden = true;
+      var shopPane = $('pane-shop'); if (shopPane) shopPane.innerHTML = '';
+    })();
 
     showView('transition');
     setStatus('冷静推演中…');
@@ -10440,8 +11069,9 @@ function Viz(){
       playTransition(function(){
         showView('result');
         placeholder.style.display = 'none';
-        if (mode === 'local') runLocal(question);
-        else runAI(question, cfg);
+        var fullQ = composeQuestion(question, currentExtras);
+        if (mode === 'local') runLocal(fullQ);
+        else runAI(fullQ, cfg);
       });
     });
   }
@@ -10476,6 +11106,15 @@ function Viz(){
     if (!lastResult) return;
     verdictCard.innerHTML = viz.verdict(lastResult);
     verdictCard.hidden = false;
+    var pinned = journal.list().filter(function(x){ return x.q === currentQuestion && !x.outcome; })[0];
+    if (pinned){
+      var pin = verdictCard.querySelector('[data-action="journalOpen"]');
+      if (pin){
+        var left = Math.max(0, Math.round((pinned.due - Date.now()) / 86400000));
+        pin.textContent = '已钉住 · 约 ' + left + ' 天后回访';
+        pin.classList.add('is-pinned');
+      }
+    }
   }
 
   /* 只看结论：把 8 节正文收起，只留结论卡；再点一次展开。
@@ -10695,10 +11334,10 @@ function Viz(){
     return (h >>> 0).toString(36);
   }
   function aiFullCacheGet(q){
-    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:0ba089a37d:' + aiFullHash(q)) || 'null'); } catch (e){ return null; }
+    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:14e207f589:' + aiFullHash(q)) || 'null'); } catch (e){ return null; }
   }
   function aiFullCacheSet(q, data){
-    try { sessionStorage.setItem('nailiang_aifull_v2:0ba089a37d:' + aiFullHash(q), JSON.stringify(data)); } catch (e){}
+    try { sessionStorage.setItem('nailiang_aifull_v2:14e207f589:' + aiFullHash(q), JSON.stringify(data)); } catch (e){}
   }
   function resetAiFull(){
     if (aiState && aiState.bridges){
@@ -10805,6 +11444,15 @@ function Viz(){
     aiSectionFallback = {};
     (m.fallbacks || []).forEach(function(k){ aiSectionFallback[k] = true; });
     aiAny = !!m.anyAi;
+    /* 第二意见：本地模型独立算过一遍，把两组数字的差摆出来 */
+    if (m.result && aiBase && aiBase.result && aiBase.result.prob){
+      var lp = aiBase.result.prob, lpaths = aiBase.result.paths || [];
+      m.result.__localEcho = {
+        localIds: lpaths.map(function(x){ return x.id; }),
+        localPosteriors: (lp.posteriors || []).slice(),
+        localBestIdx: lp.bestIdx
+      };
+    }
     afterResultReady();
     renderFollowupSuggest();
   }
@@ -10826,6 +11474,125 @@ function Viz(){
     followupSuggest.innerHTML = h;
   }
 
+  /* ---------- 补充三问：金额/期限、最怕什么、谁受影响 ---------- */
+  function collectExtras(){
+    var items = [];
+    var em = $('extraMoney'), ef = $('extraFear');
+    if (em && em.value.trim()) items.push('金额或期限：' + em.value.trim());
+    if (ef && ef.value.trim()) items.push('最怕：' + ef.value.trim());
+    var picked = [];
+    var chips = document.querySelectorAll('#extraWho .extra-chip[aria-pressed="true"]');
+    for (var i = 0; i < chips.length; i++) picked.push(chips[i].getAttribute('data-who'));
+    if (picked.length) items.push('受影响的人：' + picked.join('、'));
+    return items;
+  }
+  function composeQuestion(q, extras){
+    if (!extras || !extras.length) return q;
+    return q + '\n（我的补充：' + extras.join('；') + '）';
+  }
+  function resetExtras(){
+    var em = $('extraMoney'), ef = $('extraFear');
+    if (em) em.value = '';
+    if (ef) ef.value = '';
+    document.querySelectorAll('#extraWho .extra-chip').forEach(function(b){ b.setAttribute('aria-pressed', 'false'); });
+    var box = $('extraBox'); if (box) box.open = false;
+  }
+
+  /* ---------- 到期回访卡（首页） ---------- */
+  function renderDue(){
+    var zone = $('dueZone');
+    if (!zone) return;
+    var due = journal.due();
+    if (!due.length){ zone.hidden = true; zone.innerHTML = ''; return; }
+    var h = '';
+    due.forEach(function(it){
+      var when = new Date(it.ts).toLocaleDateString('zh-CN', { month:'2-digit', day:'2-digit' });
+      h += '<div class="due-card">' +
+        '<div class="due-card__eyebrow">到期回访 · ' + esc(when) + ' 钉住的</div>' +
+        '<p class="due-card__q">' + esc(it.q) + '</p>' +
+        '<p class="due-card__v">当时的结论：' + esc(it.verdict || '—') + '</p>' +
+        (it.plan ? '<p class="due-card__plan">你当时打算：' + esc(it.plan) + '</p>' : '') +
+        '<div class="due-card__ask">现在怎么样了？</div>' +
+        '<div class="due-card__btns">' +
+          '<button type="button" class="due-btn due-btn--good" data-action="dueMark" data-id="' + esc(it.id) + '" data-outcome="good">成了</button>' +
+          '<button type="button" class="due-btn due-btn--bad" data-action="dueMark" data-id="' + esc(it.id) + '" data-outcome="bad">没成</button>' +
+          '<button type="button" class="due-btn" data-action="dueSnooze" data-id="' + esc(it.id) + '">还在等</button>' +
+        '</div>' +
+        '<input class="input due-card__note" type="text" maxlength="60" placeholder="补一句：差在哪 / 成了靠什么（可选）" data-due-note="' + esc(it.id) + '">' +
+        '</div>';
+    });
+    zone.innerHTML = h;
+    zone.hidden = false;
+  }
+
+  /* ---------- 钉住这个决定（结果页 → 面板） ---------- */
+  function markJournalDays(){
+    document.querySelectorAll('#journalDue [data-action="journalDue"]').forEach(function(b){
+      b.setAttribute('aria-selected', (parseInt(b.getAttribute('data-days'), 10) === journalDays) ? 'true' : 'false');
+    });
+  }
+  function openJournal(){
+    if (!lastResult) return;
+    var p = lastResult.prob, best = lastResult.paths[p.bestIdx] || lastResult.paths[0];
+    var planEl = $('journalPlan');
+    if (planEl) planEl.value = best ? (best.id + ' · ' + best.t) : '';
+    journalDays = 30;
+    markJournalDays();
+    var err = $('journalErr'); if (err) err.hidden = true;
+    $('journalOverlay').classList.add('is-open');
+    $('journalSheet').classList.add('is-open');
+  }
+  function closeJournal(){
+    var o = $('journalOverlay'), sh = $('journalSheet');
+    if (o) o.classList.remove('is-open');
+    if (sh) sh.classList.remove('is-open');
+    if (views.home.classList.contains('active')) renderDue();
+  }
+  function saveJournal(){
+    if (!lastResult) return;
+    var plan = ($('journalPlan').value || '').trim();
+    if (!plan){ var e = $('journalErr'); if (e) e.hidden = false; return; }
+    var p = lastResult.prob, best = lastResult.paths[p.bestIdx] || lastResult.paths[0];
+    var a = lastResult.analysis || {};
+    journal.add({
+      q: currentQuestion,
+      due: Date.now() + journalDays * 86400000,
+      plan: plan,
+      verdict: best ? (best.id + ' · ' + best.t + '（' + best.p + '%）') : '',
+      bestId: best ? best.id : '',
+      bestP: best ? best.p : null,
+      domain: a.domain || '',
+      domainName: a.domainName || '',
+      mode: mode
+    });
+    closeJournal();
+    var pin = verdictCard.querySelector('[data-action="journalOpen"]');
+    if (pin){
+      pin.textContent = '已钉住 · ' + journalDays + ' 天后回访';
+      pin.classList.add('is-pinned');
+    }
+    var old = verdictCard.querySelector('.verdict__pinned');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var tip = document.createElement('div');
+    tip.className = 'verdict__pinned';
+    tip.textContent = '已钉住：' + (journalDays >= 180 ? '半年后' : (journalDays + ' 天后')) + '首页会问你一句，点一下就能记结果。';
+    var bar = verdictCard.querySelector('.verdict__actbar');
+    if (bar && bar.parentNode) bar.insertAdjacentElement('afterend', tip);
+  }
+
+  /* ---------- 小店保本算账 ---------- */
+  function readShopInputs(){
+    function v(id){ var el = $(id); return el ? el.value : ''; }
+    return { fixed:v('shopFixed'), price:v('shopPrice'), cost:v('shopCost'), vol:v('shopVol'), invest:v('shopInvest') };
+  }
+  function renderShop(){
+    var sec = $('secShop');
+    if (!sec) return;
+    var isShop = !!(lastResult && lastResult.analysis && lastResult.analysis.domain === 'shop');
+    sec.hidden = !isShop;
+    if (isShop) $('pane-shop').innerHTML = viz.shopBoard();
+  }
+
   /* ---------- 本地内核推演 ---------- */
   function runLocal(question){
     running = true;
@@ -10841,6 +11608,7 @@ function Viz(){
         showError({ title:'本地内核未就绪', lines:[result ? result.error : '未知错误'] });
         return;
       }
+      if (currentExtras.length) result.__extra = { items: currentExtras.slice() };
       lastResult = result;
       fullText = result.markdown;
       lastScenario = core.scenario(result);
@@ -10879,6 +11647,7 @@ function Viz(){
       showError({ title:'本地内核未就绪', lines:[local ? local.error : '未知错误'] });
       return;
     }
+    if (currentExtras.length) local.__extra = { items: currentExtras.slice() };
     aiBase = { result: local, scenario: core.scenario(local), sens: core.sensitivity(local) };
     renderAiPending();
 
@@ -11054,6 +11823,7 @@ function Viz(){
     { id:'secReport', label:'报告' },
     { id:'secProb', label:'概率' },
     { id:'secScenario', label:'情景' },
+    { id:'secShop', label:'算账' },
     { id:'secChain', label:'推演' },
     { id:'secRadar', label:'风险' },
     { id:'secSignals', label:'清单' },
@@ -11062,7 +11832,10 @@ function Viz(){
   ];
   /* 当前可跳转章节（AI 模式末尾多一个「追问」） */
   function jumpList(){
-    var list = JUMP_SECTIONS.slice();
+    var list = JUMP_SECTIONS.filter(function(sec){
+      var el = $(sec.id);
+      return !(el && el.hidden);
+    });
     if (mode === 'ai') list.push({ id:'followupZone', label:'追问' });
     return list;
   }
@@ -11143,6 +11916,8 @@ function Viz(){
     renderSignals();
     // 敏感性
     renderSens();
+    // 小店保本算账：只有摆摊/开店类问题才出现
+    renderShop();
     // 内核透视
     $('pane-insight').innerHTML = viz.insightCards(lastResult);
     // 维度分诊：哪些节这次值得先看
@@ -11577,6 +12352,7 @@ function Viz(){
         setOnlyVerdict(false);
         setAiZones(false);
         promptInput.value = '';
+        resetExtras();
         topProgress.classList.add('u-hidden');
         stopBtn.hidden = true;
         copyBtn.hidden = true;
@@ -11593,6 +12369,45 @@ function Viz(){
       case 'copy': copyResult(); break;
       case 'export': exportResult(); break;
       case 'onlyVerdict': toggleOnlyVerdict(); break;
+
+      case 'extraWho':
+        var wPressed = el.getAttribute('aria-pressed') === 'true';
+        if (el.getAttribute('data-who') === '只有我自己'){
+          if (!wPressed){
+            document.querySelectorAll('#extraWho .extra-chip').forEach(function(b){
+              if (b !== el) b.setAttribute('aria-pressed', 'false');
+            });
+          }
+        } else if (!wPressed){
+          var soloChip = document.querySelector('#extraWho .extra-chip[data-who="只有我自己"]');
+          if (soloChip) soloChip.setAttribute('aria-pressed', 'false');
+        }
+        el.setAttribute('aria-pressed', wPressed ? 'false' : 'true');
+        break;
+
+      case 'journalOpen': openJournal(); break;
+      case 'closeJournal': closeJournal(); break;
+      case 'journalSave': saveJournal(); break;
+      case 'journalDue':
+        journalDays = parseInt(el.getAttribute('data-days'), 10) || 30;
+        markJournalDays();
+        break;
+
+      case 'dueMark':
+        var dueId = el.getAttribute('data-id');
+        var noteInput = document.querySelector('[data-due-note="' + dueId + '"]');
+        journal.mark(dueId, el.getAttribute('data-outcome'), noteInput ? noteInput.value.trim() : '');
+        renderDue();
+        break;
+      case 'dueSnooze':
+        journal.snooze(el.getAttribute('data-id'), 14);
+        renderDue();
+        break;
+      case 'journalDel':
+        journal.remove(el.getAttribute('data-id'));
+        renderDue();
+        renderCloud();
+        break;
 
       case 'triageToggle':
         var tsec = $(el.getAttribute('data-sec'));
@@ -11649,6 +12464,10 @@ function Viz(){
     }
     if (e.target && e.target.id === 'chessInput'){
       chessAutoGrow(e.target);
+    }
+    if (e.target && e.target.id && e.target.id.indexOf('shop') === 0){
+      var sOut = $('shopOut');
+      if (sOut) sOut.innerHTML = viz.shopResult(readShopInputs());
     }
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-action') === 'sensSlide'){
       sensLevels[e.target.getAttribute('data-knob')] = parseInt(e.target.value, 10) || 0;
@@ -12394,6 +13213,7 @@ function Viz(){
   fillConfigForm();
   setMode(settingsMode, false);   // 默认方式来自设置，出厂默认本地内核
   setReportShell(null, null);
+  renderDue();
   renderRecent();
   initRecentSwipe();
   refreshHot(false);   // 加载缓存或联网获取热点话题
@@ -12759,7 +13579,7 @@ function Viz(){
     deepState = 'loading';
     elStatus.textContent = '正在载入深度内核…';
     var s = doc.createElement('script');
-    s.src = './deep-kernels.js?v=0ba089a37d';
+    s.src = './deep-kernels.js?v=14e207f589';
     s.async = true;
     s.onload = function(){
       deepState = deepReady() ? 'ready' : 'error';

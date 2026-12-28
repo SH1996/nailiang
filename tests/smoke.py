@@ -472,12 +472,15 @@ async def main():
           sensFoot: (document.querySelector('#pane-sens .chain-foot') || {}).textContent || '',
           insLead: (document.querySelector('#pane-insight .ker__lead') || {}).textContent || '',
           chips: [...document.querySelectorAll('.followup-chip')].map(x => x.textContent),
+          echo: (document.querySelector('.verdict__echo') || {}).textContent || '',
           csp: window.__csp
         })""")
         check("AI 模式结论由 AI 生成（标题/结论句/数字）",
               h["headline"] == "先别裸辞，用三个月接单验证再走" and h["prob"].startswith("44") and
               "AI" in h["srcNote"], (h["headline"], h["prob"], h["srcNote"]))
         check("8 节来源全部标「AI 生成」", len(h["srcs"]) == 8 and all(x == "AI 生成" for x in h["srcs"]), h["srcs"])
+        check("AI 模式同时给出本地第二意见（并标出差异）",
+              "第二意见 · 本地模型" in h["echo"] and "最大差" in h["echo"], h["echo"][:60])
         check("概率/概率说明由 AI 生成", "8 万存款" in h["probHint"] and "先稳住主业业余试单" in h["pnames"], (h["probHint"], h["pnames"]))
         check("情景/推演/风险/清单由 AI 生成",
               "走 B 这条路" in h["scHint"] and "立刻辞职：代价高" in h["chLead"] and
@@ -538,6 +541,147 @@ async def main():
               (not pf["pending"]) and "本地兜底（AI 未返回）" in pf["srcNote"] and
               pf["srcs"].count("本地兜底") == 7 and pf["srcs"][0] == "AI 生成", pf)
         check("AI 模式全程无 CSP 违规 / 控制台报错", len(pf["csp"]) == 0 and len(logs) == 0, (pf["csp"], logs[:3]))
+        await ctx.close()
+
+        # ---------- I. 问法分型 / 补充三问 / 小店算账 / 决策日志 ----------
+        print("\n[I] 问法分型 · 补充三问 · 小店算账 · 到期回访")
+        ctx, page, logs, reqs = await new_page(browser, MOBILE)
+        await page.route("**/api.github.com/**", lambda route: route.fulfill(status=200, headers={"content-type": "application/json"}, body='{"content":"","sha":"x"}'))
+        await page.goto(base, wait_until="load")
+        await page.wait_for_timeout(400)
+
+        async def ask_i(q, wait=700):
+            in_res = await page.evaluate("() => document.querySelector('.view.active')?.id === 'view-result'")
+            if in_res:
+                await page.click('[data-action="newQuestion"]')
+                await page.wait_for_timeout(300)
+            await page.fill("#promptInput", q)
+            await page.evaluate("() => document.getElementById('promptInput').blur()")
+            await page.click('[data-action="start"]')
+            await wait_verdict(page)
+            await page.wait_for_timeout(wait)
+
+        # 补充三问
+        await page.click("#extraBox summary")
+        await page.fill("#extraMoney", "8 万，3 个月")
+        await page.fill("#extraFear", "存款见底")
+        await page.click('#extraWho .extra-chip[data-who="家人"]')
+        await page.wait_for_timeout(120)
+        await page.fill("#promptInput", "我该不该现在辞职，去做那个自由职业的机会？")
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await wait_verdict(page)
+        await page.wait_for_timeout(700)
+        i1 = await page.evaluate("""() => ({
+          extra: (document.querySelector('.verdict__extra') || {}).textContent || '',
+          ask: (document.querySelector('.verdict__ask-tag') || {}).textContent || '',
+          stay: (document.querySelector('.verdict__stay') || {}).textContent || '',
+          csp: window.__csp
+        })""")
+        check("补充三问并进推演（结论卡标明已算入）",
+              "8 万" in i1["extra"] and "存款见底" in i1["extra"] and "家人" in i1["extra"], i1["extra"])
+        check("问法识别为「要不要做」", i1["ask"] == "问法 · 要不要做", i1["ask"])
+
+        await page.click('[data-action="newQuestion"]')
+        await page.wait_for_timeout(300)
+        await ask_i("要不要借 3 万给表哥应急？他说三个月还，但我怕他不还。", 600)
+        stay = await page.evaluate("() => (document.querySelector('.verdict__stay') || {}).textContent || ''")
+        check("结论卡给出「不做的账」（现状那条的概率与最紧维度）",
+              "不做的账" in stay and "%" in stay, stay[:50])
+
+        await page.click('[data-action="newQuestion"]')
+        await page.wait_for_timeout(350)
+        cleared = await page.evaluate("""() => ({
+          money: document.getElementById('extraMoney').value,
+          pressed: document.querySelectorAll('#extraWho .extra-chip[aria-pressed="true"]').length,
+          open: document.getElementById('extraBox').open
+        })""")
+        check("换一个问题后补充自动清空", cleared["money"] == "" and cleared["pressed"] == 0 and not cleared["open"], cleared)
+
+        # 二选一
+        await page.fill("#promptInput", "我该考研还是直接就业？")
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await wait_verdict(page)
+        await page.wait_for_timeout(700)
+        i2 = await page.evaluate("""() => ({
+          tag: (document.querySelector('.verdict__ask-tag') || {}).textContent || '',
+          txt: (document.querySelector('.verdict__ask-txt') || {}).textContent || ''
+        })""")
+        check("二选一：抽出两边选项", i2["tag"] == "问法 · 二选一" and "考研" in i2["txt"] and "就业" in i2["txt"], i2)
+
+        # 摆摊：领域 + 保本算账
+        await ask_i("我想在小区门口摆摊卖早餐，月租 3000，豆浆卖 4 块成本 1 块 5，一天卖 100 份，设备投入 1 万，该不该干？", 800)
+        i3 = await page.evaluate("""() => ({
+          shopVisible: !document.getElementById('secShop').hidden,
+          out: (document.getElementById('shopOut') || {}).textContent || '',
+          domain: (document.querySelector('#pane-insight .metric__val') || {}).textContent || '',
+          jump: [...document.querySelectorAll('#fabList .fab-item__t')].map(x => x.textContent),
+          overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
+        })""")
+        check("摆摊问题进「摆摊与开店」领域", i3["shopVisible"] and i3["domain"] == "摆摊与开店", (i3["shopVisible"], i3["domain"]))
+        check("保本算账：默认 23 份/天，日赚 10500", "23" in i3["out"] and "10500" in i3["out"], i3["out"][:50])
+        check("章节导航出现「算账」", "算账" in i3["jump"], i3["jump"])
+        check("摆摊算账面板无横向溢出", not i3["overflow"])
+        await page.fill("#shopFixed", "6000")
+        await page.dispatch_event("#shopFixed", "input")
+        await page.wait_for_timeout(200)
+        i4 = await page.evaluate("() => (document.getElementById('shopOut') || {}).textContent || ''")
+        check("改固定支出后当场重算（45 份/天）", "45" in i4 and "7500" in i4, i4[:60])
+
+        # 钉住 + 到期回访
+        await page.click('[data-action="journalOpen"]')
+        await page.wait_for_timeout(250)
+        await page.click('#journalDue [data-days="7"]')
+        await page.click('[data-action="journalSave"]')
+        await page.wait_for_timeout(300)
+        j = await page.evaluate("""() => {
+          const a = JSON.parse(localStorage.getItem('nailiang_decisions_v1') || '[]');
+          return { n: a.length, days: a[0] ? Math.round((a[0].due - a[0].ts) / 86400000) : -1,
+                   pin: (document.querySelector('[data-action="journalOpen"]') || {}).textContent || '',
+                   tip: (document.querySelector('.verdict__pinned') || {}).textContent || '',
+                   open: document.getElementById('journalSheet').classList.contains('is-open') };
+        }""")
+        check("钉住：写入本机决策日志（7 天后回访）",
+              j["n"] == 1 and j["days"] == 7 and "已钉住" in j["pin"] and not j["open"], j)
+        check("钉住后面板给出回访提示", "7 天后" in j["tip"], j["tip"])
+        await page.evaluate("""() => {
+          const a = JSON.parse(localStorage.getItem('nailiang_decisions_v1') || '[]');
+          a[0].due = Date.now() - 3600000;
+          localStorage.setItem('nailiang_decisions_v1', JSON.stringify(a));
+        }""")
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(500)
+        d = await page.evaluate("""() => {
+          const z = document.getElementById('dueZone');
+          return { vis: !z.hidden, text: z.innerText || '', btns: z.querySelectorAll('.due-btn').length,
+                   overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
+        }""")
+        check("到期：首页出现回访卡（问题/当时结论/三个选项）",
+              d["vis"] and "现在怎么样了" in d["text"] and "摆摊卖早餐" in d["text"] and d["btns"] == 3, d["text"][:80])
+        check("回访卡无横向溢出", not d["overflow"])
+        await page.click('.due-btn--good')
+        await page.wait_for_timeout(300)
+        d2 = await page.evaluate("""() => {
+          const a = JSON.parse(localStorage.getItem('nailiang_decisions_v1') || '[]');
+          return { outcome: a[0].outcome, hidden: document.getElementById('dueZone').hidden };
+        }""")
+        check("点「成了」写入结果并收起回访卡", d2["outcome"] == "good" and d2["hidden"], d2)
+
+        # 三条结案 → 校准 + 档案日志
+        await page.evaluate("""() => {
+          const a = JSON.parse(localStorage.getItem('nailiang_decisions_v1') || '[]');
+          a.push({ id:'t2', q:'测试两条', ts:Date.now(), due:Date.now(), plan:'', verdict:'', bestP:80, outcome:'good', note:'', closedAt:Date.now() });
+          a.push({ id:'t3', q:'测试三条', ts:Date.now(), due:Date.now(), plan:'', verdict:'', bestP:70, outcome:'bad', note:'', closedAt:Date.now() });
+          localStorage.setItem('nailiang_decisions_v1', JSON.stringify(a));
+        }""")
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(500)
+        await page.click('[data-action="openCloud"]')
+        await page.wait_for_function("() => ((document.getElementById('journalArchive') || {}).innerText || '').length > 10", timeout=8000)
+        arc = await page.evaluate("() => (document.getElementById('journalArchive') || {}).innerText || ''")
+        check("档案里显示决策日志与个人校准", "决策日志" in arc and "校准" in arc and "测试两条" in arc, arc[:100])
+        check("新界面无 CSP 违规 / 控制台报错", len(logs) == 0, logs[:3])
         await ctx.close()
 
         # ---------- F. 静态资源 ----------

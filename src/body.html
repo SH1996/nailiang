@@ -46,6 +46,33 @@
         <p class="input-error" id="promptError" hidden>先写下你的问题，或点上面的示例，再开始推演。</p>
       </div>
 
+      <!-- 补充三问：把一段话里抠不到的因子补上（可选）。填了会并进问题一起算 -->
+      <details class="extras" id="extraBox">
+        <summary class="extras__sum">补充三样，推得更准（可选）</summary>
+        <div class="extras__body">
+          <label class="field" for="extraMoney">
+            <span class="field__label">金额 / 期限</span>
+            <input class="input" type="text" id="extraMoney" maxlength="40" placeholder="比如：8 万，3 个月">
+          </label>
+          <label class="field" for="extraFear">
+            <span class="field__label">最怕的那件事</span>
+            <input class="input" type="text" id="extraFear" maxlength="40" placeholder="比如：亏掉存款，家里不放心">
+          </label>
+          <div class="field">
+            <span class="field__label">谁跟着受影响</span>
+            <div class="extras__chips" id="extraWho" role="group" aria-label="谁跟着受影响">
+              <button type="button" class="extra-chip" data-action="extraWho" data-who="家人" aria-pressed="false">家人</button>
+              <button type="button" class="extra-chip" data-action="extraWho" data-who="伴侣" aria-pressed="false">伴侣</button>
+              <button type="button" class="extra-chip" data-action="extraWho" data-who="孩子" aria-pressed="false">孩子</button>
+              <button type="button" class="extra-chip" data-action="extraWho" data-who="老板同事" aria-pressed="false">老板同事</button>
+              <button type="button" class="extra-chip" data-action="extraWho" data-who="朋友合伙人" aria-pressed="false">朋友合伙人</button>
+              <button type="button" class="extra-chip" data-action="extraWho" data-who="只有我自己" aria-pressed="false">只有我自己</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <div class="home-section" id="dueZone" hidden></div>
       <div class="home-section" id="recentZone" hidden></div>
       <div class="home-section" id="snapshotZone" hidden></div>
 
@@ -61,7 +88,7 @@
       </div>
 
       <p class="foot-note">
-        内核含 <strong id="dictSizeLabel">3 万+</strong> 条真实词条 · 八大决策领域 · 六维风险模型<br>
+        内核含 <strong id="dictSizeLabel">3 万+</strong> 条真实词条 · 九大决策领域（含摆摊开店）· 六维风险模型<br>
         <span class="foot-note__audit" id="kernelMeta">正在统计…</span><br>
         AI 模式需先在「设置」填写 API Key。Key 只存在本机浏览器。
       </p>
@@ -164,6 +191,15 @@
           <p class="rsec__sub">乐观、中性、悲观三份剧本，外加判断自己走到哪一步的信号。</p>
         </div>
         <div id="pane-scenario"></div>
+      </section>
+
+      <!-- 03.5 小店算账（仅摆摊/开店类问题显示） -->
+      <section class="rsec" id="secShop" hidden>
+        <div class="rsec__head">
+          <h2 class="rsec__title">这摊账，算得过来吗</h2>
+          <p class="rsec__sub">每天卖多少份才保本、按你估的份数一个月赚多少、多久回本。填数字，当场算。</p>
+        </div>
+        <div id="pane-shop"></div>
       </section>
 
       <!-- 04 推演 -->
@@ -285,6 +321,35 @@
 
 </div>
 
+<!-- ============ 钉住这个决定 ============ -->
+<div class="overlay" id="journalOverlay" data-action="closeJournal"></div>
+<div class="sheet" id="journalSheet" role="dialog" aria-modal="true" aria-label="钉住这个决定">
+  <div class="sheet__handle" aria-hidden="true"></div>
+  <div class="sheet__head">
+    <h2 class="sheet__title">钉住这个决定</h2>
+    <p class="sheet__desc">到日子回来问你一句：后来成了没。记录只存在这台设备。</p>
+  </div>
+  <label class="field" for="journalPlan">
+    <span class="field__label">你打算怎么做</span>
+    <textarea class="textarea" id="journalPlan" maxlength="120" rows="2"></textarea>
+  </label>
+  <div class="field">
+    <span class="field__label">什么时候回访</span>
+    <div class="segmented" id="journalDue" role="tablist" aria-label="回访时间">
+      <button type="button" class="segmented__item" data-action="journalDue" data-days="7" role="tab" aria-selected="false">7 天后</button>
+      <button type="button" class="segmented__item" data-action="journalDue" data-days="30" role="tab" aria-selected="true">30 天后</button>
+      <button type="button" class="segmented__item" data-action="journalDue" data-days="90" role="tab" aria-selected="false">90 天后</button>
+      <button type="button" class="segmented__item" data-action="journalDue" data-days="180" role="tab" aria-selected="false">半年后</button>
+    </div>
+    <p class="field__hint" style="margin-top:var(--sp-3)">到期会在首页问你「现在怎么样了」，点一下就能记结果。攒几条后会给出你的校准结论。</p>
+  </div>
+  <p class="journal-err" id="journalErr" hidden>先写一句你打算怎么做，再钉住。</p>
+  <div class="sheet__actions">
+    <button type="button" class="btn btn--ghost" data-action="closeJournal">取消</button>
+    <button type="button" class="btn btn--primary" data-action="journalSave">钉住</button>
+  </div>
+</div>
+
 <!-- ============ 设置面板 ============ -->
 <div class="overlay" id="overlay" data-action="closeSettings"></div>
 <div class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-label="设置">
@@ -361,7 +426,7 @@
     </button>
     <button type="button" class="settings-extra settings-extra--danger" id="clearDataBtn" data-action="clearData">
       <span class="settings-extra__ic" aria-hidden="true">⌫</span>
-      <span class="settings-extra__tx"><strong>清除本机数据</strong><small>删除历史推演、清单勾选与设置</small></span>
+      <span class="settings-extra__tx"><strong>清除本机数据</strong><small>删除历史推演、决策日志、清单勾选与设置</small></span>
       <span class="settings-extra__arrow" aria-hidden="true">›</span>
     </button>
   </div>
@@ -389,6 +454,7 @@
   </div>
   <div class="cloud-body" id="cloudBody">
     <div class="cloud-list" id="cloudList"></div>
+    <div class="cloud-list" id="journalArchive"></div>
   </div>
 </div>
 
