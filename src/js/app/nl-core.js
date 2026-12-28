@@ -146,7 +146,9 @@ function NLCore(){
       hasMoney: src.hasMoney,
       hasTime: src.hasTime,
       domain: src.domain,
-      domainName: src.domainName
+      domainName: src.domainName,
+      syntax: src.syntax,
+      pathSet: src.pathSet
     };
 
     // 用原始先验路径重新评估（路径文本在与因子无关，避免重复构建开销）
@@ -222,6 +224,10 @@ function NLCore(){
     lines.push('【本地内核预分析 · 供参考，不要逐字复述】');
     lines.push('主领域：' + a.domainName + '；情绪基调：' + a.emotion.tone +
       '；紧迫度：' + a.urgency + '；可逆性：' + a.reversibility);
+    if (a.syntax && a.syntax.label){
+      lines.push('问法：' + a.syntax.label +
+        (a.syntax.left && a.syntax.right ? '（' + a.syntax.left + ' vs ' + a.syntax.right + '）' : ''));
+    }
     lines.push('命中规则：' + (a.rules.length ? a.rules.map(function(r){ return r.id; }).join('、') : '无'));
     lines.push('路径后验概率：' + result.paths.map(function(x){ return x.id + '=' + x.p + '%'; }).join('，'));
     lines.push('内核判断最可能：' + (result.paths[p.bestIdx] ? result.paths[p.bestIdx].id : 'A'));

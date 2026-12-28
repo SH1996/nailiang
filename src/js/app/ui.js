@@ -1899,8 +1899,58 @@
     }, { passive:true });
   })();
 
+  /* 小节标题也按问法微调：二选一不叫「四条路」，找原因不叫「要不要做」 */
+  function adaptSectionCopy(res){
+    var a = res && res.analysis, syn = (a && a.syntax) || {};
+    var kind = syn.kind || 'binary';
+    function setCopy(secId, title, sub){
+      var sec = $(secId);
+      if (!sec) return;
+      var t = sec.querySelector('.rsec__title');
+      var s = sec.querySelector('.rsec__sub');
+      if (t && title) t.textContent = title;
+      if (s && sub) s.textContent = sub;
+    }
+    var defProb = ['四条路，各自多少概率', '灰条是这类事的一般经验，亮条是结合你描述后的估计——差值就是你的信息带来的修正。'];
+    var defScen = ['如果走最可能的那条，会落进哪种局面', '乐观、中性、悲观三份剧本，外加判断自己走到哪一步的信号。'];
+    var defChain = ['先落哪一子，之后局面怎么变', '四步往后推：你出手 → 环境回应 → 局面显形 → 那时再决定。换一条路，推演也跟着换。'];
+    var defSig = ['今天做什么，接下来盯什么', '能立刻做的三件事，加几条能否决判断的信号。勾选会记在这台设备上。'];
+    if (kind === 'choice'){
+      setCopy('secProb', '两条路各有多少胜算', '你选的两边，加上「先不选」和「第三条路」，各自多少可能。灰条是一般经验，亮条是结合你描述后的估计。');
+      setCopy('secScenario', '如果选了更可能的那一边，会落进哪种局面', defScen[1]);
+      setCopy('secChain', '选了之后，局面会怎么一步步变', '四步往后推：你出手 → 环境回应 → 局面显形 → 那时再决定。换一边，推演也跟着换。');
+      setCopy('secSignals', defSig[0], defSig[1]);
+    } else if (kind === 'howmuch'){
+      setCopy('secProb', '投入的几档，各自多少可能', '先小笔试、分两笔、一次投到位、先不投——灰条是一般经验，亮条是结合你描述后的估计。');
+      setCopy('secScenario', '如果按最可能的那档投，会落进哪种局面', defScen[1]);
+      setCopy('secChain', '先投哪一档，之后局面怎么变', defChain[1]);
+      setCopy('secSignals', defSig[0], defSig[1]);
+    } else if (kind === 'diagnose'){
+      setCopy('secProb', '四类做法，哪类更可能有用', '先记漏点、单变量试、照着做、改规则——灰条是一般经验，亮条是结合你描述后的估计。');
+      setCopy('secScenario', '如果先走更可能的那条，会落进哪种局面', defScen[1]);
+      setCopy('secChain', '先动哪一步，之后会怎样', defChain[1]);
+      setCopy('secSignals', '接下来做什么，盯什么', defSig[1]);
+    } else if (kind === 'howtalk'){
+      setCopy('secProb', '几种谈法，各自多少可能', '先算替代方案、先开条件、用条件换条件、谈不拢就走——灰条是一般经验，亮条是结合你描述后的估计。');
+      setCopy('secScenario', '如果先按更可能的谈法开口，会落进哪种局面', defScen[1]);
+      setCopy('secChain', '先开哪句口，之后局面怎么变', '四步往后推：你出手 → 对方回应 → 局面显形 → 那时再决定。换一种说法，推演也跟着换。');
+      setCopy('secSignals', defSig[0], defSig[1]);
+    } else if (kind === 'when'){
+      setCopy('secProb', '现在动还是再等等，各自多少可能', '稳住、小步试、按计划执行、再收集信息——灰条是一般经验，亮条是结合你描述后的估计。');
+      setCopy('secScenario', '如果按更可能的那种时机走，会落进哪种局面', defScen[1]);
+      setCopy('secChain', '现在先做哪一步，之后局面怎么变', defChain[1]);
+      setCopy('secSignals', defSig[0], defSig[1]);
+    } else {
+      setCopy('secProb', defProb[0], defProb[1]);
+      setCopy('secScenario', defScen[0], defScen[1]);
+      setCopy('secChain', defChain[0], defChain[1]);
+      setCopy('secSignals', defSig[0], defSig[1]);
+    }
+  }
+
   function renderAllViz(){
     if (!lastResult) return;
+    adaptSectionCopy(lastResult);
     // 概率视图
     $('pane-prob').innerHTML = viz.probChart(lastResult);
     // 风险雷达
@@ -2946,8 +2996,18 @@
   document.addEventListener('keydown', function(e){
     if (e.key === 'Escape'){
       var tSheet = $('ticketSheet');
+      var jSheet = $('journalSheet');
+      var cSheet = $('cloudSheet');
+      var aSheet = $('auditSheet');
       if (fabNav && fabNav.classList.contains('is-open')) closeNav();
       else if (tSheet && tSheet.classList.contains('is-open')) closeTicket();
+      else if (jSheet && jSheet.classList.contains('is-open')) closeJournal();
+      else if (cSheet && cSheet.classList.contains('is-open')) closeCloud();
+      else if (aSheet && aSheet.classList.contains('is-open')){
+        var aOv = document.querySelector('#auditOverlay');
+        aSheet.classList.remove('is-open');
+        if (aOv) aOv.classList.remove('is-open');
+      }
       else if (sheet.classList.contains('is-open')) closeSettings();
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target === fabPill){

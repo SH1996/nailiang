@@ -120,14 +120,22 @@ function Segmenter(dictRaw){
   };
 
   // 提取数字实体（金额、时间、比例）
+  // 只把「有单位」或「明显是金额」的数字当金额：20% 是比例，5 公里是距离，
+  // 不能让「涨租 20%」被当成「你提到的 20 块」。
   this.entities = function(text){
     var found = [];
-    var moneyRe = /(\d+(?:\.\d+)?)\s*(万|千|百|块|元|美金|美元|欧|rmb|RMB)?/g;
+    var moneyRe = /(\d+(?:\.\d+)?)\s*(万元|万块|万|千元|千|百元|百|块钱|块|元|美金|美元|欧|rmb|RMB)/g;
     var timeRe  = /(\d+(?:\.\d+)?)\s*(年|个月|月|周|天|小时|星期)/g;
     var pctRe   = /(\d+(?:\.\d+)?)\s*%/g;
+    // 没有单位、但数值像金额的裸数字（如「月租 3000」）；带 %、里程、时间的都排除
+    var bareRe  = /(\d+(?:\.\d+)?)(?!\s*(?:%|年|个月|月|周|天|小时|星期|公里|km|KM|平|岁|次|个|份|折|分|倍|号|楼|层|人|页|条|字|克|斤|升|度|瓦|万|千|百|块|元))/g;
     var m;
     while ((m = moneyRe.exec(text)) !== null){
       if (m[0].length > 1) found.push({type:'money', raw:m[0], n:parseFloat(m[1]), unit:m[2] || ''});
+    }
+    while ((m = bareRe.exec(text)) !== null){
+      var bn = parseFloat(m[1]);
+      if (bn >= 100) found.push({type:'money', raw:m[1], n:bn, unit:''});
     }
     while ((m = timeRe.exec(text)) !== null){
       found.push({type:'time', raw:m[0], n:parseFloat(m[1]), unit:m[2]});

@@ -1021,6 +1021,151 @@ async def main():
         check("深挖全程无控制台错误", len(logs) == 0, logs[:3])
         await ctx.close()
 
+        # ---------- K. 问法微调 · 领域细分 · 显示完整性 ----------
+        print("\n[K] 问法微调 · 领域细分 · 显示完整性")
+        ctx, page, logs, reqs = await new_page(browser, MOBILE)
+        await page.route("**/api.github.com/**", lambda route: route.fulfill(status=200, headers={"content-type": "application/json"}, body='{"content":"","sha":"x"}'))
+        await page.goto(base, wait_until="load")
+        await page.wait_for_timeout(600)
+
+        async def ask_k(q):
+            in_res = await page.evaluate("() => document.querySelector('.view.active')?.id === 'view-result'")
+            if in_res:
+                await page.click('[data-action="newQuestion"]')
+                await page.wait_for_timeout(250)
+            await page.fill("#promptInput", q)
+            await page.evaluate("() => document.getElementById('promptInput').blur()")
+            await page.click('[data-action="start"]')
+            await wait_verdict(page)
+            await page.wait_for_timeout(650)
+            return await page.evaluate("""() => ({
+              tag: (document.querySelector('.verdict__ask-tag') || {}).textContent || '',
+              txt: (document.querySelector('.verdict__ask-txt') || {}).textContent || '',
+              hint: (document.querySelector('.verdict__ask-hint') || {}).textContent || '',
+              pnames: [...document.querySelectorAll('#pane-prob .pchart__name')].map(x => x.textContent),
+              pTrunc: [...document.querySelectorAll('#pane-prob .pchart__name')].some(x => x.scrollWidth > x.clientWidth + 1),
+              bars: [...document.querySelectorAll('.verdict__bar-p')].map(x => parseInt(x.textContent, 10)),
+              probP: [...document.querySelectorAll('#pane-prob .pchart__val')].map(x => x.textContent),
+              probHint: (document.querySelector('#pane-prob .viz-card__hint') || {}).textContent || '',
+              note: (document.querySelector('.verdict__note') || {}).textContent || '',
+              stay: (document.querySelector('.verdict__stay') || {}).textContent || '',
+              nums: (document.querySelector('.verdict__nums') || {}).textContent || '',
+              report: (document.getElementById('pane-report') || {}).innerText || '',
+              domain: (document.querySelector('#pane-insight .metric__val') || {}).textContent || '',
+              secProb: (document.querySelector('#secProb .rsec__title') || {}).textContent || '',
+              secChain: (document.querySelector('#secChain .rsec__title') || {}).textContent || '',
+              chain: (document.getElementById('pane-chain') || {}).innerText || '',
+              flat: (document.querySelector('.scen--flat') || {}).innerText || '',
+              bestPath: (document.querySelector('.verdict__path') || {}).textContent || '',
+              tableDisp: (() => { const t = document.querySelector('#pane-report table'); return t ? getComputedStyle(t).display : ''; })(),
+              tdLabels: [...document.querySelectorAll('#pane-report td')].map(td => td.getAttribute('data-label') || ''),
+              overflow: document.documentElement.scrollWidth - window.innerWidth,
+              csp: window.__csp.length
+            })""")
+
+        # 1) 时机题不再被当成「要不要做」
+        k1 = await ask_k("现在是买房的好时机吗？手里 30 万首付，县城房价五千一平。")
+        check("时机题：问法识别为「时机题」并给出该看的账",
+              k1["tag"] == "问法 · 时机题" and "窗口" in k1["hint"], (k1["tag"], k1["hint"]))
+        check("时机题：概率合计 100 且金额一句带过",
+              sum(k1["bars"]) == 100 and "30 万" in k1["nums"] and "已按具体数字算进" in k1["nums"], (k1["bars"], k1["nums"]))
+
+        # 2) 投多少：按投入档位排路，不再套 MVP 路径
+        k2 = await ask_k("手里有 10 万块，拿多少出来开店比较稳？")
+        check("投多少：问法识别为「投多少」", k2["tag"] == "问法 · 投多少", k2["tag"])
+        check("投多少：四档投入路径取代 MVP 模板",
+              "先拿一小笔试（两成以内）" in k2["pnames"] and "一次投到位，别错过窗口" in k2["pnames"] and
+              "最小可行验证（MVP）" not in k2["pnames"], k2["pnames"])
+        check("投多少：小节标题改成投入档位", k2["secProb"] == "投入的几档，各自多少可能", k2["secProb"])
+        check("投多少：数字已记入时不再劝「补个数字」", "补一个具体数字" not in k2["probHint"] and "补上具体数字" not in k2["probHint"], k2["probHint"])
+        check("投多少：报告概率依据不再用「没有证据」搪塞", "没有提供足够证据" not in k2["report"] and "先拿一小笔试" in k2["report"])
+
+        # 3) 二选一：两边直接上桌
+        k3 = await ask_k("去大公司上班还是留在现在的小公司？大公司钱多但加班，小公司轻松但涨薪慢。")
+        check("二选一：两边选项直接成为两条路",
+              k3["pnames"][0] == "选「去大公司上班」" and k3["pnames"][1] == "选「留在现在的小公司」" and
+              "先不选，用小实验换信息" in k3["pnames"], k3["pnames"])
+        check("二选一：小节标题与问法说明跟着换",
+              k3["secProb"] == "两条路各有多少胜算" and "选哪边" in k3["hint"], (k3["secProb"], k3["hint"]))
+        check("二选一：A/B 动作分别点名两边，第四步不嵌套引号",
+              "已经选了「去大公司上班」的人" in k3["report"] and "已经选了「留在现在的小公司」的人" in k3["report"] and
+              "「「" not in k3["chain"] and "继续 A（" in k3["chain"], k3["chain"][:120])
+        check("二选一：概率条路径名完整显示不截断", not k3["pTrunc"], k3["pnames"])
+        check("二选一：报告开头按问法改写",
+              "在「去大公司上班」和「留在现在的小公司」之间做选择" in k3["report"] and
+              "只比两边的好处" in k3["report"], k3["report"][:120])
+        check("报告表格在手机端改为逐卡堆叠（不再横向裁掉右列）",
+              k3["tableDisp"] == "block" and "路径" in k3["tdLabels"] and "最大风险" in k3["tdLabels"], (k3["tableDisp"], k3["tdLabels"][:4]))
+
+        # 4) 涨租怎么谈：进「谈判与沟通」，不再走法律程序
+        k4 = await ask_k("房东下个月要涨租 20%，我该怎么跟他谈？")
+        check("怎么谈：涨租进「谈判与沟通」领域，路径是替代方案/开价/换条件/走人",
+              k4["domain"] == "谈判与沟通" and k4["pnames"][0] == "先算清替代方案，再开口" and
+              all("法律" not in x and "起诉" not in x for x in k4["pnames"]), (k4["domain"], k4["pnames"]))
+        check("怎么谈：20% 不再被当成「你提到的 20 块」",
+              "「20」" not in k4["probHint"] and "「20」" not in k4["report"], k4["probHint"][:60])
+
+        # 5) 跑步：进「习惯与坚持」，不再被当成搬家
+        k5 = await ask_k("我想每天早起跑步 5 公里，值不值得坚持？")
+        check("习惯题：跑步进「习惯与坚持」，不再出现「短期试住验证」",
+              k5["domain"] == "习惯与坚持" and k5["pnames"][0] == "先从最小剂量开始" and
+              "试住" not in "".join(k5["pnames"]) and "搬迁" not in "".join(k5["pnames"]), (k5["domain"], k5["pnames"]))
+
+        # 6) 合伙出资：进「创业与商业」，规则路径被顶上来
+        k6 = await ask_k("朋友拉我合伙开奶茶店，要我出 8 万占三成，能不能干？")
+        check("合伙题：进「创业与商业」且「明确规则后再投入」成为最可能",
+              k6["domain"] == "创业与商业" and k6["bestPath"] == "明确规则后再投入" and
+              "明确规则后再投入" in k6["pnames"] and "先摆小摊试水" not in "".join(k6["pnames"]), (k6["domain"], k6["bestPath"]))
+        check("合伙题：概率修正有可解释的理由（先验→后验挪动 10 个点）",
+              "合伙出资" in k6["report"] and "10 个点" in k6["probHint"], k6["probHint"][:80])
+        check("合伙题：被挤低的路径说明是被其他修正带的，不说「没有证据」",
+              "这一条本身没有单独的加分项" in k6["report"] and "没有提供足够证据" not in k6["report"])
+
+        # 7) 为什么/怎么才能：找原因，而不是硬塞要不要做
+        k7 = await ask_k("为什么我最近老是存不下钱？")
+        check("原因题：问法识别为「找原因 / 想办法」",
+              k7["tag"] == "问法 · 找原因 / 想办法" and "不是要不要的选择题" in k7["hint"], (k7["tag"], k7["hint"]))
+        check("原因题：四类做法 + 小节标题按问法改写",
+              k7["pnames"] == ["先记两周，找到漏点", "只改一个变量，试两周", "找做成的人照着做", "改规则或换环境"] and
+              k7["secProb"] == "四类做法，哪类更可能有用", (k7["pnames"], k7["secProb"]))
+        check("原因题：报告开头改成「琢磨一个卡住的问题」，不摆「不做的账」",
+              "你在琢磨一个卡住的问题" in k7["report"] and "先查漏点" in k7["report"] and k7["stay"] == "", (k7["report"][:90], k7["stay"][:40]))
+
+        # 8) 早餐店加摊位：已有基础会修正概率；数字不再逐条塞括号
+        k8 = await ask_k("要不要把早餐店门口加一个手抓饼摊位？")
+        check("已有基础的小步加码：先验 38 → 后验 45，引导语说明挪了 7 个点",
+              k8["pnames"][0] == "先摆小摊试水，压低投入" and "45%" in k8["probP"] and "7 个点" in k8["probHint"] and
+              "排序比较清楚" in k8["note"], (k8["probP"], k8["probHint"][:60], k8["note"][:40]))
+        check("「换品类/换位置」不再被误当成「不做的账」", "不做的账" not in k8["stay"], k8["stay"][:40])
+        check("报告不再逐条塞「（你提到的…已算进去）」", "已算进去" not in k8["report"])
+        check("报告开头按问题给出最该先做的那一步（先算保本）",
+              "先算每天卖多少份才保本" in k8["report"] and "不再用更多可能性来稀释" not in k8["report"], k8["report"][:170])
+
+        # 8b) 学区房 / 扩店 / 网约车：不误入恋爱模板或通用兜底
+        k9 = await ask_k("孩子上小学，现在买学区房还来得及吗？")
+        check("学区房：进「财务与资产」且识别为时机题，不落恋爱模板",
+              k9["domain"] == "财务与资产" and k9["tag"] == "问法 · 时机题" and
+              "结束关系" not in "".join(k9["pnames"]) and k9["secProb"] == "现在动还是再等等，各自多少可能",
+              (k9["domain"], k9["tag"], k9["pnames"]))
+        k10 = await ask_k("手里有 10 万，要不要现在把店扩大？")
+        check("扩店：进「摆摊与开店」并提示先算保本",
+              k10["domain"] == "摆摊与开店" and "先算每天卖多少份才保本" in k10["report"] and
+              k10["pnames"][0] == "先摆小摊试水，压低投入", (k10["domain"], k10["report"][:80]))
+        k11 = await ask_k("要不要现在买辆车跑网约车？")
+        check("跑网约车：进「创业与商业」，不再落通用兜底",
+              k11["domain"] == "创业与商业" and "先做一个可回退的小步" not in k11["pnames"],
+              (k11["domain"], k11["pnames"]))
+
+        # 9) 中性剧本补上句号；结论卡提示完整
+        check("情景中性剧本：落进局面完整且以句号收尾",
+              "反馈缓慢。" in k8["flat"] and "。。" not in k8["flat"], k8["flat"][:100])
+        scen_mid = await ask_k("我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。")
+        check("结论卡：不做的账即使不动本身最可能，也把成本说清",
+              "不做的账" in scen_mid["stay"] and "本身是目前最可能的" in scen_mid["stay"], scen_mid["stay"][:80])
+        check("全过程无横向溢出 / 无 CSP 违规 / 无控制台错误",
+              k3["overflow"] == 0 and k3["csp"] == 0 and len(logs) == 0, (logs[:2], k3["overflow"]))
+        await ctx.close()
+
         # ---------- F. 静态资源 ----------
         print("\n[F] 静态资源")
         import urllib.request

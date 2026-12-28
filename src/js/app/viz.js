@@ -31,7 +31,9 @@ function Viz(){
     var second = ranked[1];
     var gap = second ? Math.round((best.p - second.p) * 10) / 10 : 0;
     var risk = result.risks && result.risks[p.bestIdx];
-    var tie = gap <= 5;
+    // 差距分档：≤5 并列；6~9 略领先；10~15 有优势但不算稳；>15 排序较清楚
+    var gapBand = gap <= 5 ? 'tie' : gap <= 9 ? 'slight' : gap <= 15 ? 'clear' : 'strong';
+    var tie = gapBand === 'tie';
 
     var aiV = (result.__ai && result.__ai.verdict) || null;
     var aiSrc = (result.__ai && result.__ai.srcNote) || '';
@@ -42,7 +44,8 @@ function Viz(){
     if (syn && syn.label){
       askLine = '<div class="verdict__ask"><span class="verdict__ask-tag">问法 · ' + esc(syn.label) + '</span>' +
         (syn.left && syn.right ? '<span class="verdict__ask-txt">' + esc(syn.left) + ' / ' + esc(syn.right) + '</span>' : '') +
-        '</div>';
+        '</div>' +
+        (syn.hint ? '<div class="verdict__ask-hint">' + esc(syn.hint) + '</div>' : '');
     }
 
     var h = '<div class="verdict">';
@@ -84,19 +87,24 @@ function Viz(){
     } else if (tie){
       h += '<div class="verdict__note">前两名只差 ' + gap + ' 个百分点，可以当作并列。这类事别押注单一答案，先补上最缺的那个信息再定。' +
            '</div>';
-    } else if (gap >= 15){
+    } else if (gapBand === 'strong'){
       h += '<div class="verdict__note">第一条领先第二名 ' + gap + ' 个百分点，排序比较清楚——但仍是估计，不是定数。</div>';
+    } else if (gapBand === 'clear'){
+      h += '<div class="verdict__note">第一条领先第二名 ' + gap + ' 个百分点，有一定优势，但还谈不上稳——一次新信息就可能把差距抹平。</div>';
     } else {
       h += '<div class="verdict__note">第一条略领先 ' + gap + ' 个百分点，差距不大。这几个数字是排序参考，不是精确测算。</div>';
     }
     /* 不做的账：维持/等待/退出类路径哪怕不是最优，也有成本 */
     var stay = null, stayIdx = -1;
     paths.forEach(function(x, xi){
-      if (!stay && /现状|维持|稳住|观望|等待|暂缓|不动|不选|收手|退出|放弃/.test(x.t)){
+      if (!stay && /现状|维持|观望|等待|暂缓|不选|先不动|放弃|退出|止损|收手/.test(x.t) &&
+          !/换品类|换位置|换方向|换货/.test(x.t)){
         stay = x; stayIdx = (x.idx !== undefined) ? x.idx : xi;
       }
     });
-    if (stay && stayIdx !== p.bestIdx){
+    // 「找原因」不是做不做的题，不摆「不做的账」；即使不动本身就是最可能的，也把代价说清
+    if (stay && !(syn && syn.kind === 'diagnose')){
+      var stayIsBest = stayIdx === p.bestIdx;
       var sRisk = (result.risks && result.risks[stayIdx]) || null;
       var sDim = '', sVal = 0;
       if (sRisk && sRisk.dims){
@@ -106,7 +114,8 @@ function Viz(){
       }
       h += '<div class="verdict__stay">不做的账：<b>' + esc(shorten(stay.t, 16)) + '</b> 这条占 ' + stay.p + '%' +
         (sDim ? '，最吃紧的是' + esc(sDim) + '（' + (Math.round(sVal * 10) / 10) + '/5）' : '') +
-        (stay.p >= 30 ? '。它本身就是最可能的结果之一，别只盯着「做还是不做」。' : '。') +
+        (stayIsBest ? '。它本身是目前最可能的——但「不动」也有成本，别把它当成没做选择。'
+          : (stay.p >= 30 ? '。它本身就是最可能的结果之一，别只盯着「做还是不做」。' : '。')) +
         '</div>';
     }
 
@@ -114,6 +123,17 @@ function Viz(){
     if (result.__extra && result.__extra.items && result.__extra.items.length){
       h += '<div class="verdict__extra">已把你补充的 ' + result.__extra.items.length + ' 项（' +
         esc(shorten(result.__extra.items.join('；'), 44)) + '）算进这次推演。</div>';
+    }
+
+    // 你提到的具体数字（金额/时间）只用一句话交代，不再往每条动作里塞括号
+    var numEnts = (result.analysis && result.analysis.entities) || [];
+    var numSeen = {};
+    var numList = [];
+    numEnts.forEach(function(e){
+      if ((e.type === 'money' || e.type === 'time') && !numSeen[e.raw]){ numSeen[e.raw] = 1; numList.push(e.raw); }
+    });
+    if (numList.length){
+      h += '<div class="verdict__nums">你提到的 ' + esc(numList.slice(0, 3).join('、')) + '，已按具体数字算进这次推演。</div>';
     }
 
     h += '<div class="verdict__honest">' +
@@ -168,7 +188,7 @@ function Viz(){
       var dcls = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
       h += '<div class="pchart__row">';
       h += '<div class="pchart__label"><span class="pchart__id">' + esc(p.id) + '</span>' +
-           '<span class="pchart__name">' + esc(p.t.slice(0, 14)) + (p.t.length > 14 ? '…' : '') + '</span></div>';
+           '<span class="pchart__name">' + esc(p.t) + '</span></div>';
       h += '<div class="pchart__bars">';
       h += '<div class="pchart__track"><div class="pchart__fill pchart__fill--prior" style="--p:' + priors[i] + '%"></div>' +
            '<span class="pchart__val">' + priors[i] + '%</span></div>';
@@ -528,7 +548,7 @@ function Viz(){
     if (a.patterns.length){
       h += '<p>这件事和下面这些常见情境对得上，它们的走法被拿来当起点：</p>' +
            '<ul class="ker__list">' + a.patterns.map(function(cp){
-             return '<li><b>' + esc(cp.name) + '</b>' + esc(cp.hint) + '</li>';
+             return '<li><b>' + esc(cp.name) + '</b>：' + esc(cp.hint) + '</li>';
            }).join('') + '</ul>';
     } else {
       h += '<p>没有完全对得上的现成情境，所以更多依赖你描述里的具体线索，参考价值会低一些。</p>';
@@ -536,9 +556,14 @@ function Viz(){
     h += '</div></li>';
 
     // 3 计算
+    var synK = (a.syntax && a.syntax.kind) || 'binary';
+    var baseSrc = synK === 'choice' ? '两边摆上桌的直接比较'
+                : synK === 'howmuch' ? '按投入档位排的经验'
+                : synK === 'diagnose' ? '找原因、单变量试的做法'
+                : '「' + esc(a.domainName) + '」这类事的一般走法';
     h += '<li class="ker__item"><span class="ker__no">3</span><div class="ker__body">' +
-         '<div class="ker__title">四条路和概率是怎么来的</div>' +
-         '<p>' + paths.length + ' 条路的起点是「' + esc(a.domainName) + '」这类事的一般走法（先验），' +
+         '<div class="ker__title">' + (synK === 'choice' ? '两边和备选的概率是怎么来的' : synK === 'howmuch' ? '几档投入的概率是怎么来的' : synK === 'diagnose' ? '四类做法的概率是怎么来的' : '四条路和概率是怎么来的') + '</div>' +
+         '<p>' + paths.length + ' 条路的起点是' + (synK === 'choice' || synK === 'howmuch' || synK === 'diagnose' ? '「' + baseSrc + '」' : baseSrc) + '（先验），' +
          '再按你描述里的线索逐条加减，得到上面的概率（后验）' +
          (iter ? '，最后用 ' + iter + ' 次随机抽样确认排序没有抖' : '') + '。</p>' +
          '<div class="ker__flow"><span>领域先验</span><i>→</i><span>贝叶斯修正</span><i>→</i><span>抽样验证</span><i>→</i><span>' + esc(best.id) + ' ' + best.p + '%</span></div>' +
@@ -550,6 +575,12 @@ function Viz(){
     if (gap <= 5){
       h += '<p>第一名 <b>' + esc(best.id) + '</b> 和第二名 <b>' + esc(second ? second.id : '—') + '</b> 只差 ' +
            gap + ' 个百分点，<b>请把它们当作并列</b>——这个差距落在误差范围内，先补上缺的那个数字再排序。</p>';
+    } else if (gap <= 9){
+      h += '<p>第一名 <b>' + esc(best.id) + '</b> 领先第二名 ' + gap +
+           ' 个百分点，差距不大，排序只能当参考；但这仍是当前信息下的估计，不是命运。</p>';
+    } else if (gap <= 15){
+      h += '<p>第一名 <b>' + esc(best.id) + '</b> 领先第二名 ' + gap +
+           ' 个百分点，有一点点优势，但还谈不上稳；一次新信息就可能把差距抹平。</p>';
     } else {
       h += '<p>第一名 <b>' + esc(best.id) + '</b> 领先第二名 ' + gap +
            ' 个百分点，排序方向比较清楚；但这仍是当前信息下的估计，不是命运。</p>';
@@ -570,7 +601,7 @@ function Viz(){
     h += metric('情绪强度', Math.round(a.emotion.intensity * 100) + '%', toneMap[a.emotion.tone] || '平稳');
     h += metric('紧迫度', { high:'高', medium:'中', low:'低' }[a.urgency] || '—', '');
     h += metric('可逆性', { high:'难回头', medium:'一般', low:'易回头' }[a.reversibility] || '—', '');
-    h += metric('一二名差距', gap + ' 点', gap <= 5 ? '在误差范围内，算并列' : '差距清楚，但仍非定数');
+    h += metric('一二名差距', gap + ' 点', gap <= 5 ? '在误差范围内，算并列' : gap <= 9 ? '差距不大，会随新信息变' : gap <= 15 ? '有优势，但不算稳' : '差距清楚，但仍非定数');
     h += metric('命中规则', a.rules.length + ' 条', a.rules.length ? a.rules.map(function(r){ return r.id; }).slice(0, 3).join('、') : '无');
     h += '</div></details>';
 

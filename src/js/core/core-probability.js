@@ -146,6 +146,26 @@ function BayesEngine(){
       a -= 0.3; reasons.push('存在明确截止点，延迟类路径的空间被压缩');
     }
 
+    // 已有现成生意/资源 → 小步加码加分，推倒重来减分
+    if (f.existing > 0){
+      if (/试水|小摊|先试|加品|扩店|加一|小步/.test(path.t)){
+        a += 0.28; reasons.push('你已经有现成的基础，小步往上加比推倒重来更稳');
+      }
+      if (/换品类|换位置|搬迁|转租|退出|清盘/.test(path.t)){
+        a -= 0.22; reasons.push('已有现成基础，换位置或推倒重来的代价更高');
+      }
+    }
+
+    // 合伙出资 → 规则 / 协议 / 退出条款类路径加分
+    if (f.partner > 0){
+      if (/规则|协议|书面|退出|合同|条款/.test(path.t)){
+        a += 0.5; reasons.push('涉及合伙出资，先把规则、股权和退出写清楚更稳');
+      }
+      if (/全力|一次投|押满|直接切换/.test(path.t)){
+        a -= 0.25; reasons.push('涉及合伙出资，一次性押满的容错空间很小');
+      }
+    }
+
     return { affinity: clamp(a, -1.6, 1.6), reasons: reasons, riskScore: riskScore };
   };
 

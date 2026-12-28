@@ -55,6 +55,7 @@ function ScenarioEngine(){
 
     var up = dist[0], flat = dist[1], down = dist[2];
     var ev = noTail(best.evolve || '真正的变化通常需要一到两周才显形');
+    var evTail = /）$/.test(ev) ? '' : '。';
 
     var scenarios = [
       {
@@ -67,7 +68,7 @@ function ScenarioEngine(){
       {
         key:'flat', label:'中性', tone:'flat', p:flat.p,
         trigger: '信号模糊，既没有明显变好也没有恶化',
-        landscape: '局面维持现状，反馈缓慢。' + ev + (/）$/.test(ev) ? '' : '。'),
+        landscape: '局面维持现状，反馈缓慢。' + ev + evTail,
         action: '维持原计划，但设定一个明确的复盘日期。中性最容易被误读成「安全」，其实它只是还没结算。',
         basis: '这是最容易被低估的情景：它不逼你做决定，却持续消耗时间成本。'
       },

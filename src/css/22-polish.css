@@ -1,0 +1,50 @@
+/* ===== 22-polish.css ===== */
+/* 细节打磨：完整显示、窄屏表格、问法提示 */
+
+/* 概率对比条：路径名单独占一行，完整显示（不再被省略号截成 4 个字） */
+.pchart__row{
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"label delta" "bars bars";
+  row-gap:6px; column-gap:10px; align-items:center;
+}
+.pchart__label{ grid-area:label; align-items:center; gap:8px; }
+.pchart__name{ white-space:normal; overflow:visible; text-overflow:clip; line-height:1.4; word-break:break-word; }
+.pchart__bars{ grid-area:bars; }
+.pchart__delta{ grid-area:delta; align-self:center; }
+
+/* 结论卡：问法说明 & 数字已算入的一句交代 */
+.verdict__ask-hint{ margin-top:6px; font-size:var(--fs-xs); color:var(--text-4); line-height:1.55; }
+.verdict__nums{
+  margin-top:12px; padding:10px 12px; border-radius:var(--r-sm);
+  font-size:var(--fs-sm); line-height:var(--lh-snug); color:var(--text-2);
+  background:var(--surface-2); border:1px solid var(--border-1);
+  border-left:2px solid var(--gold-500);
+}
+
+/* 窄屏：报告里的汇总表改成逐行卡片，避免右列被裁掉或要横向拖动 */
+@media (max-width:560px){
+  .md .table-wrap{ overflow:visible; border:0; border-radius:0; margin:var(--sp-3) 0; }
+  .md .table-wrap table{ display:block; width:100%; min-width:0; }
+  .md .table-wrap thead{ display:none; }
+  .md .table-wrap tbody{ display:block; }
+  .md .table-wrap tr{
+    display:block; margin-bottom:10px; padding:10px 12px;
+    border:1px solid var(--border-1); border-radius:12px; background:var(--surface-2);
+  }
+  .md .table-wrap td{
+    display:grid; grid-template-columns:56px minmax(0,1fr); gap:8px;
+    padding:3px 0; border:0; font-size:var(--fs-sm); line-height:var(--lh-snug);
+  }
+  .md .table-wrap td::before{
+    content:attr(data-label); color:var(--text-3); font-size:var(--fs-xs); line-height:1.75;
+  }
+  .md .table-wrap tbody tr:hover{ background:var(--surface-2); }
+}
+
+/* 320px 窄屏：回访时间的四个选项等分一行，不再把「半年后」挤出屏幕 */
+@media (max-width:360px){
+  #journalDue.segmented{ display:flex; width:100%; }
+  #journalDue .segmented__item{ flex:1 1 0; min-width:0; padding:0 4px; font-size:11.5px; }
+  #cfgModeSwitch.segmented{ display:flex; max-width:100%; }
+  #cfgModeSwitch .segmented__item{ padding:0 10px; }
+}

@@ -32,19 +32,31 @@ function Voice(){
     return s.length > n ? s.slice(0, n - 1) + '…' : s;
   }
 
-  /* 可引用的「钩子」：优先级 引号词 > 金额 > 时间 > 情绪词 > 兜底 */
+  /* 可引用的「钩子」：优先级 引号词 > 金额/时间 > 具体名词 > 兜底
+     不拿「自由」「值得」「轻松」这类情绪形容词当钩子——它们指认不了处境，
+     读起来像在硬贴标签。 */
   function candidates(a){
     var out = [];
     if (!a) return [{ text:'你的描述' }];
     var q = String(a.question || '');
     var m = q.match(/[「『“"]([^」』”"]{2,14})[」』”"]/);
     if (m && clean(m[1])) out.push({ text:'你说的「' + trim(m[1], 14) + '」' });
+    var hasNum = false;
     (a.entities || []).forEach(function(e){
-      if (e.type === 'money') out.push({ text:'你提到的「' + trim(e.raw, 10) + '」' });
-      else if (e.type === 'time') out.push({ text:'你说的「' + trim(e.raw, 8) + '」' });
+      if (e.type === 'money' && /万|千|百|块|元|美|欧|rmb/i.test(e.raw)){
+        hasNum = true;
+        out.push({ text:'你提到的「' + trim(e.raw, 10) + '」' });
+      } else if (e.type === 'time'){
+        hasNum = true;
+        out.push({ text:'你说的「' + trim(e.raw, 8) + '」' });
+      }
     });
-    var dom = a.emotion && a.emotion.dominant && a.emotion.dominant.word;
-    if (dom) out.push({ text:'你话里的「' + trim(dom, 8) + '」' });
+    if (!hasNum){
+      var nouns = ['存款','积蓄','首付','月供','房贷','房租','涨租','工资','收入','客户','订单','孩子','老人','父母','学费','裁员','编制','加班','异地','彩礼','婚房','项目','摊位','店面','设备','客流','考试','体检','身体','债务','合伙','股权','合同','押金','offer','融资','贷款','同事','老板','对象','伴侣'];
+      for (var i = 0; i < nouns.length; i++){
+        if (q.indexOf(nouns[i]) !== -1){ out.push({ text:'你提到的「' + nouns[i] + '」' }); break; }
+      }
+    }
     if (!out.length) out.push({ text:'你的描述' });
     return out;
   }
@@ -77,6 +89,19 @@ function Voice(){
         '这次概率被你的描述挪了位置：灰条是一般经验，亮条是结合你说的算出来的，差得最远的一条动了 ' + n + ' 个点。',
         h + '让几条路的概率明显偏离了灰条（最多差 ' + n + ' 个点）——这就是你的信息换来的修正。',
         '先看灰条和亮条差在哪：' + lead(a, 'prob2') + '概率最多被挪了 ' + n + ' 个点。'
+      ], key);
+    }
+    if (n === 0){
+      if (a.hasMoney || a.hasTime){
+        return pick([
+          '先验到后验没有变化（差 0 个点）：你给的数字已经记进推演，但这次没有哪条路因此被明显抬高或压低。',
+          '灰条和亮条完全重合（最多差 0 个点）：你提到的具体数字没有触发修正，先按一般经验看。'
+        ], key);
+      }
+      return pick([
+        '灰条和亮条完全重合：你的描述没有让任何一条路的概率偏离一般经验。补一个具体数字或约束，才会看到修正。',
+        '这次四条路一条都没动（最多差 0 个点）——你的描述还落在常见情形里；补上具体数字或时间，修正才会出现。',
+        '先验到后验没有变化（差 0 个点）。不是算错了，是你给的信息还不足以把它推离一般经验。'
       ], key);
     }
     return pick([

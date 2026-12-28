@@ -60,6 +60,12 @@ function AiFull(){
     var r = base.result, a = r.analysis || {}, p = r.prob || {}, paths = r.paths || [];
     var lines = [];
     lines.push('用户原话：' + question);
+    var syn = a.syntax || {};
+    if (syn.label){
+      lines.push('问法：' + syn.label +
+        (syn.left && syn.right ? '（' + syn.left + ' vs ' + syn.right + '）' : '') +
+        (syn.hint ? '。' + syn.hint : ''));
+    }
     lines.push('');
     lines.push('【本地内核参考】只是参考，你可以修正；一旦改动数字，请保证全文自洽。');
     lines.push('领域：' + (a.domainName || '—') +
@@ -137,11 +143,25 @@ function AiFull(){
   this.prompts = function(question, base){
     var ids = (base.result.paths || []).map(function(p){ return p.id; }).join('/');
     var b = brief(question, base);
+    var syn = (base.result && base.result.analysis && base.result.analysis.syntax) || {};
+    var tip = '';
+    if (syn.kind === 'choice' && syn.left && syn.right){
+      tip = '本题是二选一：结论直接回答更倾向「' + syn.left + '」还是「' + syn.right + '」，四条路围绕这两个选项和「先不选 / 第三条路」展开。';
+    } else if (syn.kind === 'howmuch'){
+      tip = '本题问「投多少」：结论与路径按投入档位、止损线来谈，给出比例或金额思路。';
+    } else if (syn.kind === 'when'){
+      tip = '本题问时机：结论要回答现在动还是再等，并说清窗口什么时候会关。';
+    } else if (syn.kind === 'howtalk'){
+      tip = '本题问「怎么谈」：结论与清单给出能直接开口的话术、底线和替代方案。';
+    } else if (syn.kind === 'diagnose'){
+      tip = '本题在问原因或办法：不要硬套「做还是不做」，先拆最可能的原因，再给可验证的小改动。';
+    }
+    var tail = tip ? ('\n题干提示：' + tip) : '';
     return {
       systemA: SYSTEM_A,
-      userA: b + '\n\n（四条路编号固定为 ' + ids + '；请严格按结构输出第 1 组 JSON。）',
+      userA: b + '\n\n（四条路编号固定为 ' + ids + '；请严格按结构输出第 1 组 JSON。）' + tail,
       systemB: SYSTEM_B,
-      userB: b + '\n\n（第 2 组；四条路编号固定为 ' + ids + '；base/low/high 数组按这个顺序排。）'
+      userB: b + '\n\n（第 2 组；四条路编号固定为 ' + ids + '；base/low/high 数组按这个顺序排。）' + tail
     };
   };
 

@@ -9,43 +9,26 @@ function clampR(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
 /* ---------- 路径工厂 ---------- */
 function PathFactory(){
 
-  // 把用户提到的具体数字安全地注入到动作/信号描述中
-  function enrich(text, analysis){
-    if (!text) return text;
-    var notes = [];
-    var money = null, time = null;
-    for (var i = 0; i < analysis.entities.length; i++){
-      var e = analysis.entities[i];
-      if (e.type === 'money' && !money) money = e;
-      if (e.type === 'time' && !time) time = e;
-    }
-    if (money && /费用|成本|资金|预算|现金|首付|月供|投入|存款|积蓄|钱|还款/.test(text)){
-      notes.push('你提到的' + String(money.raw).replace(/\s+/g, '') + '已算进去');
-    }
-    if (time && /周期|个月|周|天|时间|观察|期|之后|内/.test(text)){
-      notes.push('你提到的' + String(time.raw).replace(/\s+/g, '') + '也已算进去');
-    }
-    if (notes.length) return text + '（' + notes.join('；') + '）';
-    return text;
-  }
-
   this.build = function(analysis, prob){
-    var domain = NLData.DOMAINS[analysis.domain] || NLData.DOMAINS.life;
+    var domain = NLData.DOMAINS[analysis.domain] || NLData.DOMAINS.general || NLData.DOMAINS.life;
+    // 问法专属路径（二选一 / 投多少）优先；其余用领域路径
+    var rawPaths = (analysis.pathSet && analysis.pathSet.length) ? analysis.pathSet
+                 : (domain.paths || NLData.DOMAINS.general.paths);
     var letters = ['A','B','C','D','E'];
-    var paths = domain.paths.map(function(t, idx){
+    var paths = rawPaths.map(function(t, idx){
       return {
         idx: idx,
         id: letters[idx] || ('P' + (idx + 1)),
         t: t.t,
-        a: (t.a || []).map(function(x){ return enrich(x, analysis); }),
+        a: (t.a || []).slice(),
         prior: t.p,
         p: prob ? prob.posteriors[idx] : t.p,
         r: Object.assign({}, t.r || {}),
-        rtext: enrich(t.rn, analysis),
-        sg: enrich(t.sg, analysis),
-        sb: enrich(t.sb, analysis),
-        react: enrich(t.react, analysis),
-        evolve: enrich(t.evolve, analysis),
+        rtext: t.rn,
+        sg: t.sg,
+        sb: t.sb,
+        react: t.react,
+        evolve: t.evolve,
         affinity: prob ? prob.affinities[idx] : null
       };
     });
@@ -77,7 +60,7 @@ function RiskModel(){
     if (scores.opp >= 3.2) mitigations.push('写下放弃的那两个选项，确认它们的价值被认真计过');
     if (scores.rev >= 3.2) mitigations.push('在行动前保留一个可退回的口子，哪怕成本更高');
     if (scores.rel >= 3.2) mitigations.push('把受影响的关系逐一说清楚，而不是笼统担心');
-    if (!mitigations.length) mitigations.push('风险整体可控，按 signals 定期核对即可');
+    if (!mitigations.length) mitigations.push('风险整体可控，按上面的信号清单定期核对即可');
 
     var level = total >= 3.6 ? '高' : total >= 2.4 ? '中' : '低';
     return { dims: scores, total: total, level: level, mitigations: mitigations };
@@ -101,10 +84,9 @@ function ReasonChain(){
         n: 3, actor: '局面',
         text: p.evolve || '局面会逐渐显形：要么出现正反馈，要么暴露原先忽略的约束。'
       });
-      var lastAction = p.a[p.a.length - 1] || p.a[0] || p.t;
-      steps.push({
+        steps.push({
         n: 4, actor: '后续',
-        text: '此时再决定要不要做「' + lastAction + '」——用前三步的信息做判断，而不是现在。'
+        text: '到这一步再做真正的决定：继续 ' + p.id + '（' + String(p.t).replace(/[「」]/g, '') + '），还是按退路收手。用前三步的信息判断，而不是现在。'
       });
       var narrow = /越走越窄|难以回头|不可逆|风险失控|没有改善|越走越窄/.test(p.evolve || '');
       return { id: p.id, title: p.t, steps: steps, narrowing: narrow, evolve: p.evolve };

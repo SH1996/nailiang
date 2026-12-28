@@ -29,12 +29,13 @@ function ReportBuilder(){
         '%，你的描述没有触发明显修正，暂维持这个估计；这一部分**只能定性判断**。';
     }
     return '我估计 **' + path.p + '%**。该类情境的经验先验为 ' + path.prior +
-      '%，但你的描述没有提供足够证据做进一步校正，这一部分**只能定性判断**。';
+      '%，这一条本身没有单独的加分项，是被其他路径的修正相对挤到 ' + path.p + '% 的；这一部分**只能定性判断**。';
   }
 
-  // 此刻最不该做的事：由真实因子驱动
+  // 此刻最不该做的事：由真实因子与问法驱动（不同问法先提醒不同的坑）
   function worstThing(analysis){
     var f = analysis.factors;
+    var syn = analysis.syntax || {};
     if (analysis.urgency === 'high'){
       return '此刻最不该做的是在情绪最高点上立刻拍板。紧迫感会压缩你对风险的感知，让你把「快」误当成「对」。';
     }
@@ -44,14 +45,38 @@ function ReportBuilder(){
     if (f.reversibility > 0){
       return '此刻最不该做的是在已有不可撤回动作的情况下再追加承诺。先确认退路，再谈下一步。';
     }
-    if (analysis.patterns.length){
-      return '此刻最不该做的是忽略一个基本事实：**' + analysis.patterns[0].hint + '**。你描述的情形已经足够具体，不需要再用更多可能性来稀释它。';
+    if (syn.kind === 'diagnose'){
+      return '此刻最不该做的是还没找到原因就先下重手。先查漏点，一次只改一个变量。';
+    }
+    if (syn.kind === 'choice'){
+      return '此刻最不该做的是只比两边的好处。先把各自的代价和最坏结果摆上桌，再谈选哪边。';
+    }
+    if (syn.kind === 'howmuch'){
+      return '此刻最不该做的是先定金额、后想止损。顺序反过来，数字只会越算越大。';
+    }
+    if (syn.kind === 'when'){
+      return '此刻最不该做的是只问「以后会不会更好」。时机题先看哪件事拖下去会变贵。';
+    }
+    if (syn.kind === 'howtalk'){
+      return '此刻最不该做的是带着情绪先开口。先想清对方在意什么、你的底线在哪、谈崩了还有什么。';
     }
     if (f.infoWeight > 0.8){
       return '此刻最不该做的是用猜测填补信息空白。你缺的不是决心，是一个可以被核实的事实。';
     }
     if (f.pattern > 0){
       return '此刻最不该做的是期待同样的方式产生不同的结果。重复出现的模式需要新的处理方式。';
+    }
+    if (analysis.domain === 'shop'){
+      return '此刻最不该做的是没算清保本就先加投入。先算每天卖多少份才保本，再谈加不加。';
+    }
+    if (analysis.domain === 'career'){
+      return '此刻最不该做的是只拿「新机会好不好」来比。把留在原地的这一年也会得到什么，一起摆上桌。';
+    }
+    if (analysis.domain === 'finance'){
+      return '此刻最不该做的是只算收益、不算最坏情况下的现金流。先问：最坏撑不撑得住。';
+    }
+    if (analysis.patterns.length){
+      return '此刻最不该做的是跳过最要紧的那一步：**' + analysis.patterns[0].hint + '**。';
     }
     return '此刻最不该做的是把「还没想清楚」当作继续拖延的理由。等待本身也有成本，只是不明显。';
   }
@@ -60,6 +85,16 @@ function ReportBuilder(){
   function restate(question, analysis){
     /* 问题本身可能自带句号/问号，包进「」后不要再加一个「。」，否则出现「。」。」 */
     var q = shorten(String(question || '').trim().replace(/[。．.!！?？\s]+$/g, ''), 78);
+    var syn = analysis.syntax || {};
+    if (syn.kind === 'diagnose'){
+      return '你在琢磨一个卡住的问题：「' + q + '」。';
+    }
+    if (syn.kind === 'choice' && syn.left && syn.right){
+      return '你在「' + syn.left + '」和「' + syn.right + '」之间做选择：「' + q + '」。';
+    }
+    if (syn.kind === 'when'){
+      return '你在琢磨一个时机问题：「' + q + '」。';
+    }
     var prefix = analysis.domainConfidence > 0.5
       ? '你正在权衡一个「' + analysis.domainName + '」方向的选择：'
       : '你正在权衡一个选择：';
@@ -84,7 +119,13 @@ function ReportBuilder(){
     }
 
     /* ------ 二、棋盘：有几条路 ------ */
-    out.push('## 二、棋盘：有几条路');
+    var syn = analysis.syntax || {};
+    var sec2 = syn.kind === 'choice' ? '二、两边和两条备选'
+             : syn.kind === 'diagnose' ? '二、四类做法'
+             : syn.kind === 'howmuch' ? '二、投入的几档'
+             : syn.kind === 'when' ? '二、几种时机走法'
+             : '二、棋盘：有几条路';
+    out.push('## ' + sec2);
     paths.forEach(function(p){
       var block = [];
       block.push('### ' + p.id + '、' + p.t);
@@ -131,14 +172,21 @@ function ReportBuilder(){
 
     /* ------ 四、最可能的那条路 ------ */
     var best = paths[prob.bestIdx] || paths[0];
-    out.push('## 四、最可能的那条路');
+    var sec4 = syn.kind === 'choice' ? '四、更可能选的那一边'
+             : syn.kind === 'diagnose' ? '四、更可能有用的那条'
+             : syn.kind === 'howmuch' ? '四、更可能的档位'
+             : syn.kind === 'when' ? '四、更可能的走法'
+             : '四、最可能的那条路';
+    out.push('## ' + sec4);
     out.push('### ' + best.id + '、' + best.t);
     out.push(causal.chain);
     var sortedP = paths.map(function(x){ return x.p; }).sort(function(a, b){ return b - a; });
     var lead = Math.round((sortedP[0] - (sortedP[1] || 0)) * 10) / 10;
     out.push('\n**我有多确定**：第一名领先第二名 ' + lead + ' 个百分点。' +
       (lead <= 5 ? '差距落在误差范围内，可以当作并列，别押单一答案。'
-                 : '排序方向较清楚，但这只是当前信息下的估计，不是对结果的把握。'));
+       : lead <= 9 ? '差距不大，排序只能当参考，别把它当定数。'
+       : lead <= 15 ? '有一定领先，但还谈不上稳，别把它当定数。'
+       : '排序方向较清楚，但这只是当前信息下的估计，不是对结果的把握。'));
     out.push('\n**这不是必然。** 两个可能改变它的变量：');
     out.push(causal.variables.map(function(v, i){ return (i + 1) + '. ' + v; }).join('\n'));
     out.push('\n' + causal.caveat);

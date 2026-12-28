@@ -88,8 +88,8 @@ function QuestionAnalyzer(seg){
     var primary = ranked[0];
     var maxScore = scores[primary].score;
     if (maxScore <= 0){
-      primary = 'life';
-      scores.life.score = 1;
+      primary = 'general';
+      scores.general.score = 1;
       ranked = domainKeys.slice().sort(function(a, b){ return scores[b].score - scores[a].score; });
     }
     var secondary = ranked[1];
@@ -129,7 +129,7 @@ function QuestionAnalyzer(seg){
       urgency:0, reversibility:0, riskUp:0, finWeight:0, emoWeight:0,
       timeWeight:0, oppWeight:0, relWeight:0, infoWeight:0, biasCheck:0,
       pattern:0, deadline:0, support:0, transfer:0, evidence:0,
-      buffer:0, compare:0, regret:0, calmFirst:0
+      buffer:0, compare:0, regret:0, calmFirst:0, existing:0, partner:0
     };
     var factors = Object.create(null);
     Object.keys(defaults).forEach(function(k){ factors[k] = defaults[k]; });
@@ -180,6 +180,20 @@ function QuestionAnalyzer(seg){
     var hasTime = ents.some(function(e){ return e.type === 'time'; });
     var subjectivity = (text.match(/我|我们|自己|我的/g) || []).length;
 
+    /* ---- 7.5 问法分型：不同问法摆不同的路 ---- */
+    var syn = syntaxEngine ? syntaxEngine.detect(text) : { kind:'binary', label:'要不要做', hint:'', left:'', right:'', topic:'' };
+    if (syn.kind === 'diagnose' && NLData.DOMAINS.diagnose){
+      // 「为什么/怎么才能」不是要不要的选择题：换到找原因的路径，别硬套搬迁/辞职模板
+      primary = 'diagnose';
+      domainConfidence = Math.max(domainConfidence, 0.55);
+    }
+    var pathSet = null;
+    if (syn.kind === 'choice' && syn.left && syn.right && typeof NLData.makeChoicePaths === 'function'){
+      pathSet = NLData.makeChoicePaths(syn.left, syn.right);
+    } else if (syn.kind === 'howmuch' && NLData.HOWMUCH_PATHS){
+      pathSet = NLData.HOWMUCH_PATHS;
+    }
+
     /* ---- 8. 权重向量（供概率引擎使用） ---- */
     var weights = {
       fin: clamp(1 + factors.finWeight * 0.5 - factors.buffer * 0.3, 0.4, 2.5),
@@ -219,7 +233,8 @@ function QuestionAnalyzer(seg){
       hasMoney: hasMoney,
       hasTime: hasTime,
       rules: triggered,
-      syntax: syntaxEngine ? syntaxEngine.detect(text) : { kind:'binary', label:'要不要做', hint:'这类题要算两边的账：做的代价，和不做的代价。', left:'', right:'', topic:'' },
+      syntax: syn,
+      pathSet: pathSet,
       length: text.length
     };
   };

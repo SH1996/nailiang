@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1pcWWTPZ2y92CNhr5HxKTFfZzZgGXXAnim9S78Tl2aY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http:; manifest-src 'self'; worker-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-zrwluVnMNWoLDiDplyGwy/KfuHcvZXuRWHlgKyTjPLQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http:; manifest-src 'self'; worker-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="耐良">
@@ -5538,6 +5538,58 @@ select.input{ height:auto; min-height:var(--touch-min); padding:10px 12px; }
 [data-theme="paper"] .think-chip,
 [data-theme="paper"] .deep-tag--ds{ background:rgba(154,109,34,.08); }
 [data-theme="paper"] .moe__wbar i{ background:var(--gold-500); }
+
+/* ===== 22-polish.css ===== */
+/* ===== 22-polish.css ===== */
+/* 细节打磨：完整显示、窄屏表格、问法提示 */
+
+/* 概率对比条：路径名单独占一行，完整显示（不再被省略号截成 4 个字） */
+.pchart__row{
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"label delta" "bars bars";
+  row-gap:6px; column-gap:10px; align-items:center;
+}
+.pchart__label{ grid-area:label; align-items:center; gap:8px; }
+.pchart__name{ white-space:normal; overflow:visible; text-overflow:clip; line-height:1.4; word-break:break-word; }
+.pchart__bars{ grid-area:bars; }
+.pchart__delta{ grid-area:delta; align-self:center; }
+
+/* 结论卡：问法说明 & 数字已算入的一句交代 */
+.verdict__ask-hint{ margin-top:6px; font-size:var(--fs-xs); color:var(--text-4); line-height:1.55; }
+.verdict__nums{
+  margin-top:12px; padding:10px 12px; border-radius:var(--r-sm);
+  font-size:var(--fs-sm); line-height:var(--lh-snug); color:var(--text-2);
+  background:var(--surface-2); border:1px solid var(--border-1);
+  border-left:2px solid var(--gold-500);
+}
+
+/* 窄屏：报告里的汇总表改成逐行卡片，避免右列被裁掉或要横向拖动 */
+@media (max-width:560px){
+  .md .table-wrap{ overflow:visible; border:0; border-radius:0; margin:var(--sp-3) 0; }
+  .md .table-wrap table{ display:block; width:100%; min-width:0; }
+  .md .table-wrap thead{ display:none; }
+  .md .table-wrap tbody{ display:block; }
+  .md .table-wrap tr{
+    display:block; margin-bottom:10px; padding:10px 12px;
+    border:1px solid var(--border-1); border-radius:12px; background:var(--surface-2);
+  }
+  .md .table-wrap td{
+    display:grid; grid-template-columns:56px minmax(0,1fr); gap:8px;
+    padding:3px 0; border:0; font-size:var(--fs-sm); line-height:var(--lh-snug);
+  }
+  .md .table-wrap td::before{
+    content:attr(data-label); color:var(--text-3); font-size:var(--fs-xs); line-height:1.75;
+  }
+  .md .table-wrap tbody tr:hover{ background:var(--surface-2); }
+}
+
+/* 320px 窄屏：回访时间的四个选项等分一行，不再把「半年后」挤出屏幕 */
+@media (max-width:360px){
+  #journalDue.segmented{ display:flex; width:100%; }
+  #journalDue .segmented__item{ flex:1 1 0; min-width:0; padding:0 4px; font-size:11.5px; }
+  #cfgModeSwitch.segmented{ display:flex; max-width:100%; }
+  #cfgModeSwitch .segmented__item{ padding:0 10px; }
+}
 </style>
 </head>
 <body>
@@ -6180,7 +6232,7 @@ career: {
 
 relationship: {
   name: "关系与情感",
-  kw: "分手 离婚 结婚 恋爱 伴侣 老公 老婆 男朋友 女朋友 感情 关系 吵架 沟通 异地 出轨 冷暴力 婚姻 婚礼 订婚 相亲 暧昧 复合 婆媳 家庭 孩子 忠诚 信任 陪伴 安全感 在一起 分开 继续 不合适 累了 心寒 沟通不了 冷战 排斥 在意 委屈 付出 回应 冷淡 热情 承诺 未来 见家长 彩礼 房子 分居 拉黑 删除".split(" "),
+  kw: "分手 离婚 结婚 恋爱 伴侣 老公 老婆 男朋友 女朋友 感情 关系 吵架 沟通 异地 出轨 冷暴力 婚姻 婚礼 订婚 相亲 暧昧 复合 婆媳 家庭 忠诚 信任 陪伴 安全感 在一起 分开 继续 不合适 累了 心寒 沟通不了 冷战 排斥 在意 委屈 付出 回应 冷淡 热情 承诺 未来 见家长 彩礼 房子 分居 拉黑 删除".split(" "),
   frame: "关系决策的关键是区分「可修复的具体问题」和「不可调和的模式」。先看行为是否改变，再看感受是否愿意留下。",
   paths: [
     {
@@ -6233,7 +6285,7 @@ relationship: {
 
 finance: {
   name: "财务与资产",
-  kw: "买房 买房时机 房价 首付 房贷 贷款 投资 理财 基金 股票 股市 储蓄 存款 债务 负债 还款 月供 利率 利息 首付比例 公积金 商贷 二手房 新房 楼盘 地段 租金 租房 资产 现金 流动性 通胀 收益 亏损 风险 定投 债券 黄金 保险 退休 养老 应急金 攒钱 花销 消费 省钱 收入 支出 预算 财务自由 被动收入 复利".split(" "),
+  kw: "买房 买房时机 学区房 学区 房价 首付 房贷 车贷 买车 贷款 投资 理财 基金 股票 股市 储蓄 存款 债务 负债 还款 月供 利率 利息 首付比例 公积金 商贷 二手房 新房 楼盘 地段 租金 租房 资产 现金 流动性 通胀 收益 亏损 风险 定投 债券 黄金 保险 退休 养老 应急金 攒钱 存钱 存不下 攒不下 月光 花呗 信用卡 记账 花销 消费 开销 生活费 省钱 借钱 借款 借给 还钱 不还 借条 应急 收入 工资 月薪 到手 支出 预算 财务自由 被动收入 复利".split(" "),
   frame: "财务决策先问「最坏情况能不能承受」，再问「最好情况能赚多少」。流动性比收益率更重要。",
   paths: [
     {
@@ -6500,7 +6552,7 @@ NLData.DOMAINS.legal = {
 
 NLData.DOMAINS.business = {
   name: "创业与商业",
-  kw: "创业 合伙人 融资 产品 市场 客户 商业模式 团队 股权 分工 退出 启动资金 现金流 获客 竞品 增长 亏损 盈利 加盟 开店 电商 自媒体 独立开发 接单 需求 验证 定价 渠道 供应链 库存 毛利 烧钱 盈亏平衡 天使 轮次 估值 搬家 办公室 注册 工商 税".split(" "),
+  kw: "创业 合伙 合伙人 入股 占股 占三成 股份 分红 股东 出资 融资 网约车 跑滴滴 滴滴 跑外卖 外卖骑手 扩大经营 扩店 产品 市场 客户 商业模式 团队 股权 分工 退出 启动资金 现金流 获客 竞品 增长 亏损 盈利 加盟 开店 电商 自媒体 独立开发 接单 需求 验证 定价 渠道 供应链 库存 毛利 烧钱 盈亏平衡 天使 轮次 估值 搬家 办公室 注册 工商 税".split(" "),
   frame: "创业决策的关键是「用最小成本买到最多真实信息」。现金流断裂是最常见的死因，不是想法不够好。",
   paths: [
     {
@@ -6556,7 +6608,7 @@ NLData.DOMAINS.business = {
    单独成一个领域，是为了让「摆摊/开店」类问题不再被硬塞进创业模板。 */
 NLData.DOMAINS.shop = {
   name: "摆摊与开店",
-  kw: "摆摊 出摊 摊位 地摊 夜市 集市 早市 摆地摊 摆个摊 小摊 叫卖 开摊 收摊 开店 开个店 小店 门店 铺面 档口 门面 店铺 奶茶店 咖啡店 早餐店 包子铺 烘焙店 水果店 便利店 小吃店 卤味 炸串 烧烤摊 煎饼 豆浆 早点 摊位费 租铺 转租 转让费 房租 押金 客流 客单价 毛利率 单份成本 进货价 备货 备货量 损耗 卖不完 回本 回本周期 保本 保本点 日流水 营业额 选址 招牌 装修 试营业 翻台 出餐 品类 单品 爆款 淡季 旺季 回头客 老客 拉新 出摊时间 摆摊证 卫生许可 营业执照 外卖 堂食 库存 压货".split(" "),
+  kw: "摆摊 出摊 摊位 地摊 夜市 集市 早市 摆地摊 摆个摊 小摊 叫卖 开摊 收摊 开店 开个店 小店 门店 把店扩大 扩店 加品 上新 增加品类 店里 铺面 档口 门面 店铺 奶茶店 咖啡店 早餐店 包子铺 烘焙店 水果店 便利店 小吃店 卤味 炸串 烧烤摊 煎饼 豆浆 早点 摊位费 租铺 转租 转让费 房租 押金 客流 客单价 毛利率 单份成本 进货价 备货 备货量 损耗 卖不完 回本 回本周期 保本 保本点 日流水 营业额 选址 招牌 装修 试营业 翻台 出餐 品类 单品 爆款 淡季 旺季 回头客 老客 拉新 出摊时间 摆摊证 卫生许可 营业执照 外卖 堂食 库存 压货".split(" "),
   frame: "小店决策先算三笔账：每天卖多少份才保本、最差一天亏多少、多久能把本钱挣回来。",
   paths: [
     {
@@ -6606,6 +6658,326 @@ NLData.DOMAINS.shop = {
   ],
   signals: ["日均卖出的份数是否达到保本量", "原料损耗有没有超过一成", "回头客会不会主动再来", "房租或摊位费占流水比例是否超过三成"]
 };
+
+/* ---------- 习惯与坚持：跑步、早起、戒烟、打卡这类「做不做得到」的问题 ----------
+   它和「看病」不是一回事：看的是启动难度、触发点和完成率，不是诊断与治疗。 */
+NLData.DOMAINS.habit = {
+  name: "习惯与坚持",
+  kw: "跑步 晨跑 夜跑 早起 健身 锻炼 运动 减肥 减脂 戒烟 戒酒 自律 打卡 背单词 冥想 瑜伽 游泳 骑行 步数 早睡".split(" "),
+  frame: "习惯决策不靠决心靠设计：先把启动难度降到不会失败，再用完成率决定要不要加量。",
+  paths: [
+    {
+      t: "先从最小剂量开始",
+      a: ["把目标砍到不会失败的程度（如每周 3 次、每次 2 公里）", "固定在同一个时间、同一个地点，减少每次做决定的消耗", "先连续做满两周，再谈加量"],
+      p: 34,
+      r: {fin:1, emo:1, tim:2, opp:1, rev:1, rel:1},
+      rn: "强度低、见效慢，容易觉得「不过如此」而放弃；但它最容易活过前两周。",
+      sg: "连续两周完成率在 80% 以上，且身体没有明显不适",
+      sb: "第一周就连续缺了三次，或每次都要靠硬撑",
+      react: "身体会先给反馈：轻松了、睡得好了，坚持才有燃料。",
+      evolve: "完成率稳了就每次加一点量；连续缺席就退回更小的剂量重来。"
+    },
+    {
+      t: "绑定已有习惯并打卡",
+      a: ["把它接在一个已经在做的动作后面（起床后、刷牙后、晚饭后）", "每天只在日历或纸上打一个勾，不写长篇记录", "每周日看一眼完成率，只调整一个变量"],
+      p: 28,
+      r: {fin:1, emo:1, tim:2, opp:1, rev:1, rel:1},
+      rn: "记录会变成额外负担；绑定的触发点一旦被打乱，习惯容易断。",
+      sg: "不用提醒也会在固定时点做，完成率超过八成",
+      sb: "打卡开始漏记，或每次都拖到最后一刻",
+      react: "重复会让动作变自动，前两周最费力。",
+      evolve: "变成自动动作就固定下来；断了就回到原来的触发点重新接上。"
+    },
+    {
+      t: "找个搭子或外部约束",
+      a: ["找一个同目标的人每周互相报进度", "交一笔押金，或报一个要签到的班", "把计划告诉一个会在意你做不到的人"],
+      p: 22,
+      r: {fin:2, emo:2, tim:1, opp:1, rev:1, rel:2},
+      rn: "靠别人盯，热度过了会反弹；搭子也可能一起放弃。",
+      sg: "有人主动来问你今天做没做，你不好意思糊弄",
+      sb: "搭子先停了，你也跟着停",
+      react: "外部约束能补上意志力的波动。",
+      evolve: "靠约束稳住前四周，再逐步转成自己的节奏。"
+    },
+    {
+      t: "先查身体底子再定强度",
+      a: ["先做一次基础体检或找教练评估", "确认没有不适合这类情况的隐患", "按评估结果定上限，不跟别人比"],
+      p: 16,
+      r: {fin:2, emo:1, tim:2, opp:1, rev:2, rel:1},
+      rn: "检查要花时间和钱，也可能查出让你犹豫的指标；但硬撑的风险更大。",
+      sg: "评估结果给你一个明确的安全区间",
+      sb: "已有不适还硬撑加量",
+      react: "身体的底线清楚了，才敢长期坚持。",
+      evolve: "确认安全就按计划练；有隐患就先处理再恢复。"
+    }
+  ],
+  signals: ["连续两周完成率是否过八成", "做的时候身体有没有明显不适", "不靠提醒会不会自动去做", "断了一天后能不能马上接上"]
+};
+
+/* ---------- 谈判与沟通：涨租、谈薪、要条件、拒绝 ----------
+   问的是「怎么开口」，看的是替代方案、底线和交换条件，而不是法律程序。 */
+NLData.DOMAINS.negotiate = {
+  name: "谈判与沟通",
+  kw: "涨租 加租 涨房租 退租 续租 续约 谈薪 加薪 涨薪 谈工资 砍价 还价 讲价 议价 开价 报价 谈价 要价 讨价还价 谈判 谈条件 房东 怎么谈 跟他谈 跟她谈 找他谈 找她谈 谈一下".split(" "),
+  frame: "谈判不是说服对方，而是让对方觉得「跟你成交比不成交划算」。先算清替代方案和底线，再开口。",
+  paths: [
+    {
+      t: "先算清替代方案，再开口",
+      a: ["写下谈崩后的最佳备选（换铺、合租、换工作），越具体越好", "算清你的底线数字和理想数字，只放在心里", "弄清对方最在意什么（空置期、长约、一次付清）"],
+      p: 34,
+      r: {fin:1, emo:2, tim:2, opp:2, rev:1, rel:2},
+      rn: "准备要花时间；如果算完发现没有像样的替代方案，底气会受影响。",
+      sg: "你手里有一个说得出口、也做得到的替代方案",
+      sb: "你发现没有替代方案，只能接受对方条件",
+      react: "对方会试探你的底线，看你是否真的有别的选择。",
+      evolve: "替代方案越硬，对方越愿意让；没有替代方案，这条路越谈越窄。"
+    },
+    {
+      t: "先开条件，留出让步空间",
+      a: ["先报一个合理但略高的条件，别一开口就报底线", "只在不重要的条件上让步，换取核心数字松动", "每次让步都要求对等交换，别白让"],
+      p: 28,
+      r: {fin:1, emo:2, tim:1, opp:1, rev:2, rel:3},
+      rn: "先开价可能让对方觉得你不好说话；报得太离谱会直接失去谈的空间。",
+      sg: "对方开始还价，而不是一口回绝",
+      sb: "对方一口回绝，且不给任何反提案",
+      react: "你先开的条件会定下谈判的锚点，对方的还价会围着它转。",
+      evolve: "对方还价说明有得谈；直接拒绝就回到替代方案。"
+    },
+    {
+      t: "用条件换条件，别只砍一个数",
+      a: ["列出你能给的（长约、一次付清、少麻烦、介绍客源）", "把「降涨幅」换成「多签两年」「分两次涨」这类组合", "把谈成的条件当场写进消息或补充协议"],
+      p: 22,
+      r: {fin:1, emo:1, tim:2, opp:2, rev:2, rel:1},
+      rn: "换条件需要你也有对方想要的东西；筹码不够时很难换动。",
+      sg: "对方接受一个组合方案，而不只是单点让步",
+      sb: "对方只要现金，不接受任何交换条件",
+      react: "多数僵局卡在只谈一个数字，换成组合往往能松动。",
+      evolve: "换条件成功则各取所需；对方不接，说明分歧是硬性的。"
+    },
+    {
+      t: "谈不拢就走：执行替代方案",
+      a: ["设一个最后期限，到期就启动备选", "别在情绪上继续拉扯，把沟通拉回文字", "走之前确认押金、合同和交接没有尾巴"],
+      p: 16,
+      r: {fin:3, emo:3, tim:2, opp:3, rev:3, rel:2},
+      rn: "搬走或换工作都有实打实的成本；也可能只是换个地方遇到同样的问题。",
+      sg: "你在期限内启动了备选，且条件不比留下差",
+      sb: "拖过期限还在原地反复谈，越谈越被动",
+      react: "你真的能走，对方才会重新评估你的分量。",
+      evolve: "有备选兜底，谈到哪一步都不慌；没有备选就容易被拖着走。"
+    }
+  ],
+  signals: ["你的替代方案是否具体到能执行", "对方是否开始还价或给反提案", "核心数字有没有松动", "最后期限是不是已经过了"]
+};
+
+/* ---------- 找原因 / 想办法：为什么存不下钱、怎么才能坚持、如何改掉某个问题 ----------
+   这类问题不是「选哪条路」，先查漏点，再单变量小改。 */
+NLData.DOMAINS.diagnose = {
+  name: "找原因 / 想办法",
+  kw: [],
+  frame: "先别急着选做不做：把问题拆成可观察的环节，找到最大的那个漏点，再一次只改一个变量。",
+  paths: [
+    {
+      t: "先记两周，找到漏点",
+      a: ["把每次发生的场景、时间、金额或情绪记下来", "先只记录、不改，避免边记边下结论", "两周后找重复次数最多的那个触发点"],
+      p: 34,
+      r: {fin:1, emo:2, tim:3, opp:1, rev:1, rel:1},
+      rn: "记录本身费时间；记漏了或只记自己在意的那部分，会得到偏掉的答案。",
+      sg: "两周记录里有一个反复出现的触发点",
+      sb: "记了几天就断了，或记完看不出任何规律",
+      react: "真实的记录会告诉你问题出在哪个环节，而不是你以为的那个。",
+      evolve: "找到漏点就只改那一处；找不到就换一个指标再记两周。"
+    },
+    {
+      t: "只改一个变量，试两周",
+      a: ["选最可疑的那一个原因，只动它，其他不变", "设一个两周后的对比节点", "用同一指标衡量前后，不凭感觉判断"],
+      p: 28,
+      r: {fin:1, emo:2, tim:2, opp:1, rev:1, rel:1},
+      rn: "两周可能不够看出变化；只改一个变量也意味着见效慢。",
+      sg: "两周后指标出现可对比的改善",
+      sb: "同时改了好几件事，分不清是哪件起了作用",
+      react: "单变量试验会给出一个能归因的结果。",
+      evolve: "有效就固定下来；无效就换下一个可疑原因。"
+    },
+    {
+      t: "找做成的人照着做",
+      a: ["找一个已经解决同类问题的人，问清他做过的三个动作", "照着做一遍，先别自作主张改", "记下哪一步在你这儿不适用"],
+      p: 22,
+      r: {fin:1, emo:1, tim:2, opp:2, rev:1, rel:2},
+      rn: "别人的条件和你不完全一样；照搬会水土不服。",
+      sg: "照做后同类指标出现同样的改善",
+      sb: "对方说的方法很空，落不到你今天能做的一件事",
+      react: "已经有人走通过的路，至少能帮你排掉几个错方向。",
+      evolve: "有效就留下适合自己的那几步；无效就换一个样本。"
+    },
+    {
+      t: "改规则或换环境",
+      a: ["列出让你反复回到原习惯的场景或人", "改掉一个规则（自动转存、换路线、断掉入口）", "换不掉的，设一个外部约束或找人监督"],
+      p: 16,
+      r: {fin:2, emo:2, tim:2, opp:2, rev:2, rel:2},
+      rn: "换环境有成本，也可能只是把老问题带到新地方。",
+      sg: "新规则下，旧行为出现的次数明显减少",
+      sb: "环境换了，原来的模式照样回来",
+      react: "规则和环境比意志力更稳定，也更容易验证。",
+      evolve: "有效就说明问题在结构，不在你；无效就回到第一步继续找漏点。"
+    }
+  ],
+  signals: ["两周记录里有没有重复的触发点", "只改一个变量后指标有没有变化", "照做的方法能不能落到今天的一步", "新规则有没有真的减少旧行为"]
+};
+
+/* ---------- 通用决策：没有明显领域信号时的兜底 ----------
+   以前直接落到「生活与环境」，会把跑步、存钱这类问题塞进「搬家/试住」路径。 */
+NLData.DOMAINS.general = {
+  name: "通用决策",
+  kw: [],
+  frame: "问题不在常见领域里时，先把能做的动作缩到可回退的一步，再用信息换确定性。",
+  paths: [
+    {
+      t: "先做一个可回退的小步",
+      a: ["找一件成本最低、还能撤回的动作，先做出来", "把投入限制在「全亏掉也不心疼」的范围", "设一个期限，到期按结果决定要不要加码"],
+      p: 34,
+      r: {fin:1, emo:1, tim:2, opp:1, rev:1, rel:1},
+      rn: "小步换来的信息可能不够；推进速度也会比直接押注慢。",
+      sg: "小步做完后，你拿到了一条能支持或否决的事实",
+      sb: "试了之后只有感受，没有任何可核对的结果",
+      react: "现实会给出一手反馈，比在脑子里反复推演准。",
+      evolve: "反馈是正的再加码；是负的就趁代价还小时停下。"
+    },
+    {
+      t: "先补关键信息再定",
+      a: ["写下三个还不知道、但会改变结论的问题", "花一周把这三个问题查清楚（问过来人、查数据、现场看）", "只定判断标准，不急着定答案"],
+      p: 30,
+      r: {fin:1, emo:1, tim:2, opp:2, rev:1, rel:1},
+      rn: "信息收集容易拖成拖延；有些信息只有做了才会知道。",
+      sg: "关键问题有了可核对的答案，选项的排序变清楚",
+      sb: "查了一周只有更多意见，没有一个硬数字",
+      react: "信息一到位，很多纠结会自己消失。",
+      evolve: "信息齐了就进入行动；收不到就当作信息本身也是答案。"
+    },
+    {
+      t: "维持现状，设个复盘期限",
+      a: ["先保持现在的做法，不急着改变", "给现状设一个明确的复盘日期（比如一个月后）", "写下到期时用什么标准判断「要不要变」"],
+      p: 22,
+      r: {fin:1, emo:2, tim:2, opp:3, rev:1, rel:1},
+      rn: "维持本身也有成本；容易把「暂时不动」拖成「一直不动」。",
+      sg: "到期时现状没有变坏，你也没有更想改变",
+      sb: "到期仍说不清自己要不要变，只是又拖了一个月",
+      react: "时间会筛掉一部分冲动，也会放大真正的问题。",
+      evolve: "到期仍想变就别再拖；发现其实能接受，也就不必折腾。"
+    },
+    {
+      t: "换个做法或降低目标",
+      a: ["问自己：是这件事不对，还是做法太重", "保留目标，把做法换成更轻的一种", "先试两周，看是不是更合适"],
+      p: 14,
+      r: {fin:2, emo:2, tim:2, opp:2, rev:2, rel:2},
+      rn: "换做法可能只是逃避；也要防止把目标一降再降。",
+      sg: "换了做法之后，推进明显变轻，且没有偏离真正想要的",
+      sb: "换了几次做法，仍然停在原地",
+      react: "换一个角度，常常能看见原先没摆上桌的选项。",
+      evolve: "更轻的做法跑得动就继续；跑不动就回头重新定义目标。"
+    }
+  ],
+  signals: ["小步试完有没有拿到可核对的事实", "关键问题有没有硬答案", "复盘期限到了没有", "换个做法之后推进有没有变轻"]
+};
+
+/* ---------- 问法专属路径：二选一 / 投多少 ----------
+   同样四条路，问法不同，摆出来的选项就该不同：
+   - 二选一：直接把两边摆上桌，再加「先不选」和「第三条路」
+   - 投多少：按投入档位排，而不是套「产品验证」的路径 */
+NLData.makeChoicePaths = function(left, right){
+  return [
+    {
+      t: '选「' + left + '」',
+      a: ["写下「" + left + "」最吸引你的三点，每点各配一条反证", "找两个已经选了「" + left + "」的人，问他们最后悔的一点", "先做一件两周内能验证的小事，别一次押满"],
+      p: 34,
+      r: {fin:2, emo:2, tim:2, opp:3, rev:3, rel:2},
+      rn: "选了「" + left + "」，就放弃了「" + right + "」现在给你的好处；最坏结果要在选之前想清楚。",
+      sg: "试运行两周后，选了「" + left + "」的日常状态比现在更顺，而不是只在想象里顺",
+      sb: "选了「" + left + "」两周，就发现最在意的那一点没有被满足",
+      react: "「" + left + "」的好处会变得理所当然，缺点会变得具体。",
+      evolve: "试运行顺就逐步加码；不顺就趁退路还在时退回，别因为已经选了就硬撑。"
+    },
+    {
+      t: '选「' + right + '」',
+      a: ["写下「" + right + "」最吸引你的三点，每点各配一条反证", "找两个已经选了「" + right + "」的人，问他们最后悔的一点", "先做一件两周内能验证的小事，别一次押满"],
+      p: 32,
+      r: {fin:2, emo:2, tim:2, opp:3, rev:3, rel:2},
+      rn: "选了「" + right + "」，就放弃了「" + left + "」现在给你的好处；最坏结果要在选之前想清楚。",
+      sg: "试运行两周后，选了「" + right + "」的日常状态比现在更顺，而不是只在想象里顺",
+      sb: "选了「" + right + "」两周，就发现最在意的那一点没有被满足",
+      react: "「" + right + "」的好处会变得理所当然，缺点会变得具体。",
+      evolve: "试运行顺就逐步加码；不顺就趁退路还在时退回，别因为已经选了就硬撑。"
+    },
+    {
+      t: "先不选，用小实验换信息",
+      a: ["找出两边最大的一处差别，设计一件两周内能做的验证", "给选择定一个截止日，别让拖延替你做决定", "验证期间先不做不可撤回的承诺"],
+      p: 22,
+      r: {fin:1, emo:1, tim:2, opp:2, rev:1, rel:1},
+      rn: "验证可能不够像真实情况；同时占着两边会消耗精力。",
+      sg: "两周内拿到一条能区分两边的事实，而不是更纠结",
+      sb: "拖过截止日还在原地比较，没有任何新信息",
+      react: "真实体验会给出比想象更清楚的偏好。",
+      evolve: "拿到区分信息就收敛到其中一边；拿不到就换一个验证方式。"
+    },
+    {
+      t: "两条都不选，找第三条路",
+      a: ["写下你最在意的两个条件，而不是两边各自的好处", "找同时满足这两个条件的第三种做法（折中安排、延后、换赛道）", "花两周试一下第三种可能"],
+      p: 12,
+      r: {fin:2, emo:2, tim:3, opp:2, rev:2, rel:2},
+      rn: "第三条路可能只是逃避二选一；也可能确实存在，需要验证。",
+      sg: "第三种做法同时满足你最在意的那两个条件",
+      sb: "试了两周，发现第三条路只是拖延的借口",
+      react: "跳出二选一，往往能看见原先没摆上桌的选项。",
+      evolve: "第三条路可行就选它；不行就回到两边，用前面的信息做决定。"
+    }
+  ];
+};
+
+NLData.HOWMUCH_PATHS = [
+  {
+    t: "先拿一小笔试（两成以内）",
+    a: ["先把「全亏光也不影响生活」的上限写下来", "只用这笔小钱跑一个最小版本，验证最关键的那个假设", "设一个期限（比如一个月），到期按数据决定加不加"],
+    p: 34,
+    r: {fin:1, emo:1, tim:2, opp:1, rev:1, rel:1},
+    rn: "钱少，试出来的结论也可能不够准；试完还是不敢加也常见。",
+    sg: "小范围试下来，关键指标达到你事先写下的标准",
+    sb: "到期了，最关键的假设还是没验证到",
+    react: "市场或现实会给出一手反馈，比纸面账准。",
+    evolve: "验证成立就把剩下的大部分分批复投；不成立就只亏这一小笔。"
+  },
+  {
+    t: "分两笔投，过一道验证再加",
+    a: ["把总额拆成两笔，第二笔和验证节点绑定", "事先写清楚：出现什么数据才加第二笔", "第二笔之前不动应急金"],
+    p: 30,
+    r: {fin:2, emo:1, tim:3, opp:2, rev:2, rel:1},
+    rn: "窗口可能不等人，验证期太长会错过时机；两笔加起来仍是全额。",
+    sg: "第一笔跑出的数据达到加投条件",
+    sb: "第一笔不达预期，却因为舍不得已投入的而想加码",
+    react: "第一笔的结果会直接影响第二笔该不该投。",
+    evolve: "数据达标就按计划加第二笔；不达标就停在第一笔，保留大头现金。"
+  },
+  {
+    t: "一次投到位，别错过窗口",
+    a: ["确认最坏情况全损也能承受，再决定一次投满", "把限时优惠、租金涨幅等时间成本算进去", "设一条明确的止损线，到了就停"],
+    p: 14,
+    r: {fin:4, emo:3, tim:2, opp:2, rev:4, rel:2},
+    rn: "一次押满可逆性最差；判断错了没有第二次机会。",
+    sg: "投入后一个月内，回报或进展达到事先定的目标",
+    sb: "投完才发现关键假设不成立，现金又抽不回来",
+    react: "全额投入会逼你全力以赴，也会让错误没有缓冲。",
+    evolve: "跑通就尽快回本；跑不通只能止损，代价最大。"
+  },
+  {
+    t: "先不投，先把关键数字查清",
+    a: ["列出三个还不知道、但直接决定回报的数字", "花一周把这三个数字查清楚（问同行、蹲点、算成本）", "先只定判断标准，不急着定金额"],
+    p: 22,
+    r: {fin:1, emo:1, tim:2, opp:3, rev:1, rel:1},
+    rn: "等下去可能错过窗口；也可能只是给拖延找理由。",
+    sg: "一周内把关键数字补齐，算出来的结果能支持或否决投入",
+    sb: "查了一周还是没数字，只有更多意见",
+    react: "关键数字一清楚，该投多少通常会自己浮出来。",
+    evolve: "数字齐了就按档位执行；查不到就说明这门生意的底还没摸清。"
+  }
+];
 
 /* ---------- 情绪图谱：词|极性(-2..2)|强度(1..3) ---------- */
 NLData.EMOTION_RAW = `焦虑|-2|3
@@ -6778,9 +7150,12 @@ NLData.RULES = [
   {id:"evidence_strong", when:["有合同","有记录","有截图","有证据","书面"], effect:{evidence:2}, note:"证据充分，可考虑强路径"},
   {id:"cash_buffer", when:["存款","积蓄","应急金","攒了","有积蓄","半年生活费"], effect:{buffer:1, finWeight:-1}, note:"现金缓冲充足"},
   {id:"cash_tight", when:["没钱","紧张","月光","借","欠款","刷信用卡"], effect:{buffer:-1, finWeight:2, riskUp:1}, note:"现金紧张，抗风险能力低"},
-  {id:"option_compare", when:["或者","还是","两个选择","A 还是","B 还是","对比","比较"], effect:{compare:1}, note:"多方案比较情境"},
+  {id:"option_compare", when:["或者","还是","两个选择","A 还是","B 还是","对比","比较一下","相比"], effect:{compare:1}, note:"多方案比较情境"},
   {id:"fear_regret", when:["后悔","错过","来不及","遗憾","不甘"], effect:{emoWeight:1, regret:1}, note:"后悔恐惧驱动，需区分情绪与事实"},
-  {id:"hesitant", when:["纠结","犹豫","拿不准","举棋不定","下不了决心","很矛盾","纠结要不要"], effect:{emoWeight:1.2, calmFirst:0.6, infoWeight:1}, note:"纠结状态：先稳住、补信息，别急着定"}
+  {id:"hesitant", when:["纠结","犹豫","拿不准","举棋不定","下不了决心","很矛盾","纠结要不要"], effect:{emoWeight:1.2, calmFirst:0.6, infoWeight:1}, note:"纠结状态：先稳住、补信息，别急着定"},
+  {id:"existing_base", when:["早餐店","老店","已经开","已有","现有的","客源","老客","回头客","生意稳定","干了几年","摆了几年"], effect:{existing:1}, note:"已有现成的生意或资源，小步往上加比推倒重来稳"},
+  {id:"partner_deal", when:["合伙","入股","占股","占三成","股份","分红","出资","拉我"], effect:{partner:1}, note:"涉及合伙出资：规则、股权和退出要先写清楚"},
+  {id:"borrow_money", when:["借钱","借给","还钱","不还","借条","应急"], effect:{buffer:-1, relWeight:1}, note:"私人借贷：先想好对方不还时你能不能承受"}
 ];
 
 /* ---------- 案例模式：典型情境 → 领域权重 + 强调点 ---------- */
@@ -6801,6 +7176,7 @@ NLData.CASE_PATTERNS = [
   {name:"劳动仲裁与欠薪", keys:["欠薪","仲裁","劳动","证据"], domain:"legal", boost:3, hint:"证据固定优先于情绪表达"},
   {name:"租房押金纠纷", keys:["押金","房东","退房","合同"], domain:"legal", boost:2, hint:"书面记录决定协商空间"},
   {name:"合伙创业分股权", keys:["合伙","股权","创业","分工"], domain:"business", boost:3, hint:"先谈规则再谈感情"},
+  {name:"朋友拉合伙出资", keys:["合伙","拉我","占三成","入股","占股","股份","分红","出资"], domain:"business", boost:3, hint:"先谈规则、股权和退出，再谈感情"},
   {name:"小项目验证需求", keys:["创业","客户","付费","验证"], domain:"business", boost:3, hint:"付费意愿是唯一真实信号"},
   {name:"现金流快断了", keys:["现金流","烧钱","亏损","融资"], domain:"business", boost:3, hint:"跑道长度压倒一切"},
   {name:"摆摊或开小店", keys:["摆摊","摊位","开店","房租","客流"], domain:"shop", boost:3, hint:"先算每天卖多少份才保本"},
@@ -6919,8 +7295,8 @@ function QuestionAnalyzer(seg){
     var primary = ranked[0];
     var maxScore = scores[primary].score;
     if (maxScore <= 0){
-      primary = 'life';
-      scores.life.score = 1;
+      primary = 'general';
+      scores.general.score = 1;
       ranked = domainKeys.slice().sort(function(a, b){ return scores[b].score - scores[a].score; });
     }
     var secondary = ranked[1];
@@ -6960,7 +7336,7 @@ function QuestionAnalyzer(seg){
       urgency:0, reversibility:0, riskUp:0, finWeight:0, emoWeight:0,
       timeWeight:0, oppWeight:0, relWeight:0, infoWeight:0, biasCheck:0,
       pattern:0, deadline:0, support:0, transfer:0, evidence:0,
-      buffer:0, compare:0, regret:0, calmFirst:0
+      buffer:0, compare:0, regret:0, calmFirst:0, existing:0, partner:0
     };
     var factors = Object.create(null);
     Object.keys(defaults).forEach(function(k){ factors[k] = defaults[k]; });
@@ -7011,6 +7387,20 @@ function QuestionAnalyzer(seg){
     var hasTime = ents.some(function(e){ return e.type === 'time'; });
     var subjectivity = (text.match(/我|我们|自己|我的/g) || []).length;
 
+    /* ---- 7.5 问法分型：不同问法摆不同的路 ---- */
+    var syn = syntaxEngine ? syntaxEngine.detect(text) : { kind:'binary', label:'要不要做', hint:'', left:'', right:'', topic:'' };
+    if (syn.kind === 'diagnose' && NLData.DOMAINS.diagnose){
+      // 「为什么/怎么才能」不是要不要的选择题：换到找原因的路径，别硬套搬迁/辞职模板
+      primary = 'diagnose';
+      domainConfidence = Math.max(domainConfidence, 0.55);
+    }
+    var pathSet = null;
+    if (syn.kind === 'choice' && syn.left && syn.right && typeof NLData.makeChoicePaths === 'function'){
+      pathSet = NLData.makeChoicePaths(syn.left, syn.right);
+    } else if (syn.kind === 'howmuch' && NLData.HOWMUCH_PATHS){
+      pathSet = NLData.HOWMUCH_PATHS;
+    }
+
     /* ---- 8. 权重向量（供概率引擎使用） ---- */
     var weights = {
       fin: clamp(1 + factors.finWeight * 0.5 - factors.buffer * 0.3, 0.4, 2.5),
@@ -7050,7 +7440,8 @@ function QuestionAnalyzer(seg){
       hasMoney: hasMoney,
       hasTime: hasTime,
       rules: triggered,
-      syntax: syntaxEngine ? syntaxEngine.detect(text) : { kind:'binary', label:'要不要做', hint:'这类题要算两边的账：做的代价，和不做的代价。', left:'', right:'', topic:'' },
+      syntax: syn,
+      pathSet: pathSet,
       length: text.length
     };
   };
@@ -7204,6 +7595,26 @@ function BayesEngine(){
       a -= 0.3; reasons.push('存在明确截止点，延迟类路径的空间被压缩');
     }
 
+    // 已有现成生意/资源 → 小步加码加分，推倒重来减分
+    if (f.existing > 0){
+      if (/试水|小摊|先试|加品|扩店|加一|小步/.test(path.t)){
+        a += 0.28; reasons.push('你已经有现成的基础，小步往上加比推倒重来更稳');
+      }
+      if (/换品类|换位置|搬迁|转租|退出|清盘/.test(path.t)){
+        a -= 0.22; reasons.push('已有现成基础，换位置或推倒重来的代价更高');
+      }
+    }
+
+    // 合伙出资 → 规则 / 协议 / 退出条款类路径加分
+    if (f.partner > 0){
+      if (/规则|协议|书面|退出|合同|条款/.test(path.t)){
+        a += 0.5; reasons.push('涉及合伙出资，先把规则、股权和退出写清楚更稳');
+      }
+      if (/全力|一次投|押满|直接切换/.test(path.t)){
+        a -= 0.25; reasons.push('涉及合伙出资，一次性押满的容错空间很小');
+      }
+    }
+
     return { affinity: clamp(a, -1.6, 1.6), reasons: reasons, riskScore: riskScore };
   };
 
@@ -7300,43 +7711,26 @@ function clampR(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); }
 /* ---------- 路径工厂 ---------- */
 function PathFactory(){
 
-  // 把用户提到的具体数字安全地注入到动作/信号描述中
-  function enrich(text, analysis){
-    if (!text) return text;
-    var notes = [];
-    var money = null, time = null;
-    for (var i = 0; i < analysis.entities.length; i++){
-      var e = analysis.entities[i];
-      if (e.type === 'money' && !money) money = e;
-      if (e.type === 'time' && !time) time = e;
-    }
-    if (money && /费用|成本|资金|预算|现金|首付|月供|投入|存款|积蓄|钱|还款/.test(text)){
-      notes.push('你提到的' + String(money.raw).replace(/\s+/g, '') + '已算进去');
-    }
-    if (time && /周期|个月|周|天|时间|观察|期|之后|内/.test(text)){
-      notes.push('你提到的' + String(time.raw).replace(/\s+/g, '') + '也已算进去');
-    }
-    if (notes.length) return text + '（' + notes.join('；') + '）';
-    return text;
-  }
-
   this.build = function(analysis, prob){
-    var domain = NLData.DOMAINS[analysis.domain] || NLData.DOMAINS.life;
+    var domain = NLData.DOMAINS[analysis.domain] || NLData.DOMAINS.general || NLData.DOMAINS.life;
+    // 问法专属路径（二选一 / 投多少）优先；其余用领域路径
+    var rawPaths = (analysis.pathSet && analysis.pathSet.length) ? analysis.pathSet
+                 : (domain.paths || NLData.DOMAINS.general.paths);
     var letters = ['A','B','C','D','E'];
-    var paths = domain.paths.map(function(t, idx){
+    var paths = rawPaths.map(function(t, idx){
       return {
         idx: idx,
         id: letters[idx] || ('P' + (idx + 1)),
         t: t.t,
-        a: (t.a || []).map(function(x){ return enrich(x, analysis); }),
+        a: (t.a || []).slice(),
         prior: t.p,
         p: prob ? prob.posteriors[idx] : t.p,
         r: Object.assign({}, t.r || {}),
-        rtext: enrich(t.rn, analysis),
-        sg: enrich(t.sg, analysis),
-        sb: enrich(t.sb, analysis),
-        react: enrich(t.react, analysis),
-        evolve: enrich(t.evolve, analysis),
+        rtext: t.rn,
+        sg: t.sg,
+        sb: t.sb,
+        react: t.react,
+        evolve: t.evolve,
         affinity: prob ? prob.affinities[idx] : null
       };
     });
@@ -7368,7 +7762,7 @@ function RiskModel(){
     if (scores.opp >= 3.2) mitigations.push('写下放弃的那两个选项，确认它们的价值被认真计过');
     if (scores.rev >= 3.2) mitigations.push('在行动前保留一个可退回的口子，哪怕成本更高');
     if (scores.rel >= 3.2) mitigations.push('把受影响的关系逐一说清楚，而不是笼统担心');
-    if (!mitigations.length) mitigations.push('风险整体可控，按 signals 定期核对即可');
+    if (!mitigations.length) mitigations.push('风险整体可控，按上面的信号清单定期核对即可');
 
     var level = total >= 3.6 ? '高' : total >= 2.4 ? '中' : '低';
     return { dims: scores, total: total, level: level, mitigations: mitigations };
@@ -7392,10 +7786,9 @@ function ReasonChain(){
         n: 3, actor: '局面',
         text: p.evolve || '局面会逐渐显形：要么出现正反馈，要么暴露原先忽略的约束。'
       });
-      var lastAction = p.a[p.a.length - 1] || p.a[0] || p.t;
-      steps.push({
+        steps.push({
         n: 4, actor: '后续',
-        text: '此时再决定要不要做「' + lastAction + '」——用前三步的信息做判断，而不是现在。'
+        text: '到这一步再做真正的决定：继续 ' + p.id + '（' + String(p.t).replace(/[「」]/g, '') + '），还是按退路收手。用前三步的信息判断，而不是现在。'
       });
       var narrow = /越走越窄|难以回头|不可逆|风险失控|没有改善|越走越窄/.test(p.evolve || '');
       return { id: p.id, title: p.t, steps: steps, narrowing: narrow, evolve: p.evolve };
@@ -7540,12 +7933,13 @@ function ReportBuilder(){
         '%，你的描述没有触发明显修正，暂维持这个估计；这一部分**只能定性判断**。';
     }
     return '我估计 **' + path.p + '%**。该类情境的经验先验为 ' + path.prior +
-      '%，但你的描述没有提供足够证据做进一步校正，这一部分**只能定性判断**。';
+      '%，这一条本身没有单独的加分项，是被其他路径的修正相对挤到 ' + path.p + '% 的；这一部分**只能定性判断**。';
   }
 
-  // 此刻最不该做的事：由真实因子驱动
+  // 此刻最不该做的事：由真实因子与问法驱动（不同问法先提醒不同的坑）
   function worstThing(analysis){
     var f = analysis.factors;
+    var syn = analysis.syntax || {};
     if (analysis.urgency === 'high'){
       return '此刻最不该做的是在情绪最高点上立刻拍板。紧迫感会压缩你对风险的感知，让你把「快」误当成「对」。';
     }
@@ -7555,14 +7949,38 @@ function ReportBuilder(){
     if (f.reversibility > 0){
       return '此刻最不该做的是在已有不可撤回动作的情况下再追加承诺。先确认退路，再谈下一步。';
     }
-    if (analysis.patterns.length){
-      return '此刻最不该做的是忽略一个基本事实：**' + analysis.patterns[0].hint + '**。你描述的情形已经足够具体，不需要再用更多可能性来稀释它。';
+    if (syn.kind === 'diagnose'){
+      return '此刻最不该做的是还没找到原因就先下重手。先查漏点，一次只改一个变量。';
+    }
+    if (syn.kind === 'choice'){
+      return '此刻最不该做的是只比两边的好处。先把各自的代价和最坏结果摆上桌，再谈选哪边。';
+    }
+    if (syn.kind === 'howmuch'){
+      return '此刻最不该做的是先定金额、后想止损。顺序反过来，数字只会越算越大。';
+    }
+    if (syn.kind === 'when'){
+      return '此刻最不该做的是只问「以后会不会更好」。时机题先看哪件事拖下去会变贵。';
+    }
+    if (syn.kind === 'howtalk'){
+      return '此刻最不该做的是带着情绪先开口。先想清对方在意什么、你的底线在哪、谈崩了还有什么。';
     }
     if (f.infoWeight > 0.8){
       return '此刻最不该做的是用猜测填补信息空白。你缺的不是决心，是一个可以被核实的事实。';
     }
     if (f.pattern > 0){
       return '此刻最不该做的是期待同样的方式产生不同的结果。重复出现的模式需要新的处理方式。';
+    }
+    if (analysis.domain === 'shop'){
+      return '此刻最不该做的是没算清保本就先加投入。先算每天卖多少份才保本，再谈加不加。';
+    }
+    if (analysis.domain === 'career'){
+      return '此刻最不该做的是只拿「新机会好不好」来比。把留在原地的这一年也会得到什么，一起摆上桌。';
+    }
+    if (analysis.domain === 'finance'){
+      return '此刻最不该做的是只算收益、不算最坏情况下的现金流。先问：最坏撑不撑得住。';
+    }
+    if (analysis.patterns.length){
+      return '此刻最不该做的是跳过最要紧的那一步：**' + analysis.patterns[0].hint + '**。';
     }
     return '此刻最不该做的是把「还没想清楚」当作继续拖延的理由。等待本身也有成本，只是不明显。';
   }
@@ -7571,6 +7989,16 @@ function ReportBuilder(){
   function restate(question, analysis){
     /* 问题本身可能自带句号/问号，包进「」后不要再加一个「。」，否则出现「。」。」 */
     var q = shorten(String(question || '').trim().replace(/[。．.!！?？\s]+$/g, ''), 78);
+    var syn = analysis.syntax || {};
+    if (syn.kind === 'diagnose'){
+      return '你在琢磨一个卡住的问题：「' + q + '」。';
+    }
+    if (syn.kind === 'choice' && syn.left && syn.right){
+      return '你在「' + syn.left + '」和「' + syn.right + '」之间做选择：「' + q + '」。';
+    }
+    if (syn.kind === 'when'){
+      return '你在琢磨一个时机问题：「' + q + '」。';
+    }
     var prefix = analysis.domainConfidence > 0.5
       ? '你正在权衡一个「' + analysis.domainName + '」方向的选择：'
       : '你正在权衡一个选择：';
@@ -7595,7 +8023,13 @@ function ReportBuilder(){
     }
 
     /* ------ 二、棋盘：有几条路 ------ */
-    out.push('## 二、棋盘：有几条路');
+    var syn = analysis.syntax || {};
+    var sec2 = syn.kind === 'choice' ? '二、两边和两条备选'
+             : syn.kind === 'diagnose' ? '二、四类做法'
+             : syn.kind === 'howmuch' ? '二、投入的几档'
+             : syn.kind === 'when' ? '二、几种时机走法'
+             : '二、棋盘：有几条路';
+    out.push('## ' + sec2);
     paths.forEach(function(p){
       var block = [];
       block.push('### ' + p.id + '、' + p.t);
@@ -7642,14 +8076,21 @@ function ReportBuilder(){
 
     /* ------ 四、最可能的那条路 ------ */
     var best = paths[prob.bestIdx] || paths[0];
-    out.push('## 四、最可能的那条路');
+    var sec4 = syn.kind === 'choice' ? '四、更可能选的那一边'
+             : syn.kind === 'diagnose' ? '四、更可能有用的那条'
+             : syn.kind === 'howmuch' ? '四、更可能的档位'
+             : syn.kind === 'when' ? '四、更可能的走法'
+             : '四、最可能的那条路';
+    out.push('## ' + sec4);
     out.push('### ' + best.id + '、' + best.t);
     out.push(causal.chain);
     var sortedP = paths.map(function(x){ return x.p; }).sort(function(a, b){ return b - a; });
     var lead = Math.round((sortedP[0] - (sortedP[1] || 0)) * 10) / 10;
     out.push('\n**我有多确定**：第一名领先第二名 ' + lead + ' 个百分点。' +
       (lead <= 5 ? '差距落在误差范围内，可以当作并列，别押单一答案。'
-                 : '排序方向较清楚，但这只是当前信息下的估计，不是对结果的把握。'));
+       : lead <= 9 ? '差距不大，排序只能当参考，别把它当定数。'
+       : lead <= 15 ? '有一定领先，但还谈不上稳，别把它当定数。'
+       : '排序方向较清楚，但这只是当前信息下的估计，不是对结果的把握。'));
     out.push('\n**这不是必然。** 两个可能改变它的变量：');
     out.push(causal.variables.map(function(v, i){ return (i + 1) + '. ' + v; }).join('\n'));
     out.push('\n' + causal.caveat);
@@ -7754,6 +8195,7 @@ function ScenarioEngine(){
 
     var up = dist[0], flat = dist[1], down = dist[2];
     var ev = noTail(best.evolve || '真正的变化通常需要一到两周才显形');
+    var evTail = /）$/.test(ev) ? '' : '。';
 
     var scenarios = [
       {
@@ -7766,7 +8208,7 @@ function ScenarioEngine(){
       {
         key:'flat', label:'中性', tone:'flat', p:flat.p,
         trigger: '信号模糊，既没有明显变好也没有恶化',
-        landscape: '局面维持现状，反馈缓慢。' + ev + (/）$/.test(ev) ? '' : '。'),
+        landscape: '局面维持现状，反馈缓慢。' + ev + evTail,
         action: '维持原计划，但设定一个明确的复盘日期。中性最容易被误读成「安全」，其实它只是还没结算。',
         basis: '这是最容易被低估的情景：它不逼你做决定，却持续消耗时间成本。'
       },
@@ -7923,14 +8365,22 @@ function Segmenter(dictRaw){
   };
 
   // 提取数字实体（金额、时间、比例）
+  // 只把「有单位」或「明显是金额」的数字当金额：20% 是比例，5 公里是距离，
+  // 不能让「涨租 20%」被当成「你提到的 20 块」。
   this.entities = function(text){
     var found = [];
-    var moneyRe = /(\d+(?:\.\d+)?)\s*(万|千|百|块|元|美金|美元|欧|rmb|RMB)?/g;
+    var moneyRe = /(\d+(?:\.\d+)?)\s*(万元|万块|万|千元|千|百元|百|块钱|块|元|美金|美元|欧|rmb|RMB)/g;
     var timeRe  = /(\d+(?:\.\d+)?)\s*(年|个月|月|周|天|小时|星期)/g;
     var pctRe   = /(\d+(?:\.\d+)?)\s*%/g;
+    // 没有单位、但数值像金额的裸数字（如「月租 3000」）；带 %、里程、时间的都排除
+    var bareRe  = /(\d+(?:\.\d+)?)(?!\s*(?:%|年|个月|月|周|天|小时|星期|公里|km|KM|平|岁|次|个|份|折|分|倍|号|楼|层|人|页|条|字|克|斤|升|度|瓦|万|千|百|块|元))/g;
     var m;
     while ((m = moneyRe.exec(text)) !== null){
       if (m[0].length > 1) found.push({type:'money', raw:m[0], n:parseFloat(m[1]), unit:m[2] || ''});
+    }
+    while ((m = bareRe.exec(text)) !== null){
+      var bn = parseFloat(m[1]);
+      if (bn >= 100) found.push({type:'money', raw:m[1], n:bn, unit:''});
     }
     while ((m = timeRe.exec(text)) !== null){
       found.push({type:'time', raw:m[0], n:parseFloat(m[1]), unit:m[2]});
@@ -8108,16 +8558,18 @@ function ShopCalc(){
 function Syntax(){
 
   var KINDS = {
-    binary:  { label:'要不要做', hint:'这类题要算两边的账：做的代价，和不做的代价。维持现状也不是零成本。' },
-    choice:  { label:'二选一',   hint:'别急着比优点。先比哪一边最可能让你后悔，哪一边还留得住退路。' },
-    when:    { label:'时机题',   hint:'时机看窗口：哪件事拖下去会变贵，哪件事拖下去反而更便宜。' },
-    howmuch: { label:'投多少',   hint:'先定止损线，再定上限；能小步试，就别一次押满。' },
-    howtalk: { label:'怎么谈',   hint:'开口前想清三样：对方最在意什么、你的底线在哪、谈崩了你还有什么。' }
+    binary:   { label:'要不要做',     hint:'这类题要算两边的账：做的代价，和不做的代价。维持现状也不是零成本。' },
+    choice:   { label:'二选一',       hint:'别急着比优点。先比选哪边最可能让你后悔，哪边还留得住退路。' },
+    when:     { label:'时机题',       hint:'时机看窗口：哪件事拖下去会变贵，哪件事拖下去反而更便宜。' },
+    howmuch:  { label:'投多少',       hint:'先定止损线，再定上限；能小步试，就别一次押满。' },
+    howtalk:  { label:'怎么谈',       hint:'开口前想清三样：对方最在意什么、你的底线在哪、谈崩了你还有什么。' },
+    diagnose: { label:'找原因 / 想办法', hint:'这不是要不要的选择题：先找准原因，再一次只改一个变量。' }
   };
 
-  var RE_WHEN = /什么时候|何时|该不该等|要不要等|现在.{0,10}还是.{0,6}(等|以后|明年|后面)|(等|再等).{0,6}还是.{0,6}(现在|马上)|的时机|时机(对不对|成熟|到了)/;
-  var RE_HOWMUCH = /投多少|投入多少|投多少钱|花多少|要花多少钱|多少钱合适|多少合适|做多久|干多久|持续多久|下注多少|准备多少|预算(多少|怎么定)|押多少|放多少钱|砸多少钱/;
+  var RE_WHEN = /什么时候|何时|该不该等|要不要等|现在.{0,10}还是.{0,6}(等|以后|明年|后面)|(等|再等).{0,6}还是.{0,6}(现在|马上)|的时机|时机(对不对|成熟|到了)|好时机|时机(好不好|怎么样|合适)|是不是时候|适不适合现在|现在.{0,8}(合适|适合)吗|该趁现在|来得及|赶得上|是不是太晚|太晚(了|吗)|晚不晚/;
+  var RE_HOWMUCH = /投多少|投入多少|投多少钱|花多少|要花多少钱|多少钱合适|多少合适|做多久|干多久|持续多久|下注多少|准备多少|预算(多少|怎么定)|押多少|放多少钱|砸多少钱|拿多少|出多少|掏多少|留多少|拿.{0,4}多少.{0,2}(出来|投|花|做|开店)|多少.{0,2}出来/;
   var RE_HOWTALK = /怎么(跟|和|向|去)?\s*.{0,10}(说|谈|提|开口|拒绝|回绝|要|讲|辞|请假|要价|要回)|如何(拒绝|开口|谈|提|要|请假)|要不要(拒绝|翻脸|摊牌|直接说|开口)/;
+  var RE_DIAG = /为什么|为啥|怎么才能|怎么样才能|如何(才能|避免|改掉|解决)|怎么回事|啥原因|什么原因|问题出在哪/;
   var RE_CHOICE_WORD = /二选一|选哪个|选哪一个|哪个更|哪个好|哪个划算|怎么选|对比|比较一下|不如/;
   var RE_CHOICE_OR = /还是/;
   var RE_BINARY = /要不要|该不该|该不该|能不能|可不可以|值不值|有没有必要|是不是应该|是否应该|该选|该买|该做/;
@@ -8158,6 +8610,8 @@ function Syntax(){
 
     if (RE_HOWTALK.test(t)){
       kind = 'howtalk';
+    } else if (RE_DIAG.test(t)){
+      kind = 'diagnose';
     } else if (RE_WHEN.test(t)){
       kind = 'when';
     } else if (RE_CHOICE_WORD.test(t) || RE_CHOICE_OR.test(t)){
@@ -8221,19 +8675,31 @@ function Voice(){
     return s.length > n ? s.slice(0, n - 1) + '…' : s;
   }
 
-  /* 可引用的「钩子」：优先级 引号词 > 金额 > 时间 > 情绪词 > 兜底 */
+  /* 可引用的「钩子」：优先级 引号词 > 金额/时间 > 具体名词 > 兜底
+     不拿「自由」「值得」「轻松」这类情绪形容词当钩子——它们指认不了处境，
+     读起来像在硬贴标签。 */
   function candidates(a){
     var out = [];
     if (!a) return [{ text:'你的描述' }];
     var q = String(a.question || '');
     var m = q.match(/[「『“"]([^」』”"]{2,14})[」』”"]/);
     if (m && clean(m[1])) out.push({ text:'你说的「' + trim(m[1], 14) + '」' });
+    var hasNum = false;
     (a.entities || []).forEach(function(e){
-      if (e.type === 'money') out.push({ text:'你提到的「' + trim(e.raw, 10) + '」' });
-      else if (e.type === 'time') out.push({ text:'你说的「' + trim(e.raw, 8) + '」' });
+      if (e.type === 'money' && /万|千|百|块|元|美|欧|rmb/i.test(e.raw)){
+        hasNum = true;
+        out.push({ text:'你提到的「' + trim(e.raw, 10) + '」' });
+      } else if (e.type === 'time'){
+        hasNum = true;
+        out.push({ text:'你说的「' + trim(e.raw, 8) + '」' });
+      }
     });
-    var dom = a.emotion && a.emotion.dominant && a.emotion.dominant.word;
-    if (dom) out.push({ text:'你话里的「' + trim(dom, 8) + '」' });
+    if (!hasNum){
+      var nouns = ['存款','积蓄','首付','月供','房贷','房租','涨租','工资','收入','客户','订单','孩子','老人','父母','学费','裁员','编制','加班','异地','彩礼','婚房','项目','摊位','店面','设备','客流','考试','体检','身体','债务','合伙','股权','合同','押金','offer','融资','贷款','同事','老板','对象','伴侣'];
+      for (var i = 0; i < nouns.length; i++){
+        if (q.indexOf(nouns[i]) !== -1){ out.push({ text:'你提到的「' + nouns[i] + '」' }); break; }
+      }
+    }
     if (!out.length) out.push({ text:'你的描述' });
     return out;
   }
@@ -8266,6 +8732,19 @@ function Voice(){
         '这次概率被你的描述挪了位置：灰条是一般经验，亮条是结合你说的算出来的，差得最远的一条动了 ' + n + ' 个点。',
         h + '让几条路的概率明显偏离了灰条（最多差 ' + n + ' 个点）——这就是你的信息换来的修正。',
         '先看灰条和亮条差在哪：' + lead(a, 'prob2') + '概率最多被挪了 ' + n + ' 个点。'
+      ], key);
+    }
+    if (n === 0){
+      if (a.hasMoney || a.hasTime){
+        return pick([
+          '先验到后验没有变化（差 0 个点）：你给的数字已经记进推演，但这次没有哪条路因此被明显抬高或压低。',
+          '灰条和亮条完全重合（最多差 0 个点）：你提到的具体数字没有触发修正，先按一般经验看。'
+        ], key);
+      }
+      return pick([
+        '灰条和亮条完全重合：你的描述没有让任何一条路的概率偏离一般经验。补一个具体数字或约束，才会看到修正。',
+        '这次四条路一条都没动（最多差 0 个点）——你的描述还落在常见情形里；补上具体数字或时间，修正才会出现。',
+        '先验到后验没有变化（差 0 个点）。不是算错了，是你给的信息还不足以把它推离一般经验。'
       ], key);
     }
     return pick([
@@ -8635,7 +9114,9 @@ function NLCore(){
       hasMoney: src.hasMoney,
       hasTime: src.hasTime,
       domain: src.domain,
-      domainName: src.domainName
+      domainName: src.domainName,
+      syntax: src.syntax,
+      pathSet: src.pathSet
     };
 
     // 用原始先验路径重新评估（路径文本在与因子无关，避免重复构建开销）
@@ -8711,6 +9192,10 @@ function NLCore(){
     lines.push('【本地内核预分析 · 供参考，不要逐字复述】');
     lines.push('主领域：' + a.domainName + '；情绪基调：' + a.emotion.tone +
       '；紧迫度：' + a.urgency + '；可逆性：' + a.reversibility);
+    if (a.syntax && a.syntax.label){
+      lines.push('问法：' + a.syntax.label +
+        (a.syntax.left && a.syntax.right ? '（' + a.syntax.left + ' vs ' + a.syntax.right + '）' : ''));
+    }
     lines.push('命中规则：' + (a.rules.length ? a.rules.map(function(r){ return r.id; }).join('、') : '无'));
     lines.push('路径后验概率：' + result.paths.map(function(x){ return x.id + '=' + x.p + '%'; }).join('，'));
     lines.push('内核判断最可能：' + (result.paths[p.bestIdx] ? result.paths[p.bestIdx].id : 'A'));
@@ -8787,7 +9272,11 @@ function Markdown(){
     t += '</tr></thead><tbody>';
     rows.forEach(function(r){
       t += '<tr>';
-      header.forEach(function(_, idx){ t += '<td>' + inline(r[idx] || '') + '</td>'; });
+      // data-label 供窄屏堆叠成卡片时显示列名，避免右列被横向裁掉
+      header.forEach(function(h, idx){
+        var label = escapeHtml(String(h).replace(/[*`]/g, ''));
+        t += '<td data-label="' + label + '">' + inline(r[idx] || '') + '</td>';
+      });
       t += '</tr>';
     });
     t += '</tbody></table></div>';
@@ -9345,6 +9834,12 @@ function AiFull(){
     var r = base.result, a = r.analysis || {}, p = r.prob || {}, paths = r.paths || [];
     var lines = [];
     lines.push('用户原话：' + question);
+    var syn = a.syntax || {};
+    if (syn.label){
+      lines.push('问法：' + syn.label +
+        (syn.left && syn.right ? '（' + syn.left + ' vs ' + syn.right + '）' : '') +
+        (syn.hint ? '。' + syn.hint : ''));
+    }
     lines.push('');
     lines.push('【本地内核参考】只是参考，你可以修正；一旦改动数字，请保证全文自洽。');
     lines.push('领域：' + (a.domainName || '—') +
@@ -9422,11 +9917,25 @@ function AiFull(){
   this.prompts = function(question, base){
     var ids = (base.result.paths || []).map(function(p){ return p.id; }).join('/');
     var b = brief(question, base);
+    var syn = (base.result && base.result.analysis && base.result.analysis.syntax) || {};
+    var tip = '';
+    if (syn.kind === 'choice' && syn.left && syn.right){
+      tip = '本题是二选一：结论直接回答更倾向「' + syn.left + '」还是「' + syn.right + '」，四条路围绕这两个选项和「先不选 / 第三条路」展开。';
+    } else if (syn.kind === 'howmuch'){
+      tip = '本题问「投多少」：结论与路径按投入档位、止损线来谈，给出比例或金额思路。';
+    } else if (syn.kind === 'when'){
+      tip = '本题问时机：结论要回答现在动还是再等，并说清窗口什么时候会关。';
+    } else if (syn.kind === 'howtalk'){
+      tip = '本题问「怎么谈」：结论与清单给出能直接开口的话术、底线和替代方案。';
+    } else if (syn.kind === 'diagnose'){
+      tip = '本题在问原因或办法：不要硬套「做还是不做」，先拆最可能的原因，再给可验证的小改动。';
+    }
+    var tail = tip ? ('\n题干提示：' + tip) : '';
     return {
       systemA: SYSTEM_A,
-      userA: b + '\n\n（四条路编号固定为 ' + ids + '；请严格按结构输出第 1 组 JSON。）',
+      userA: b + '\n\n（四条路编号固定为 ' + ids + '；请严格按结构输出第 1 组 JSON。）' + tail,
       systemB: SYSTEM_B,
-      userB: b + '\n\n（第 2 组；四条路编号固定为 ' + ids + '；base/low/high 数组按这个顺序排。）'
+      userB: b + '\n\n（第 2 组；四条路编号固定为 ' + ids + '；base/low/high 数组按这个顺序排。）' + tail
     };
   };
 
@@ -10125,6 +10634,13 @@ function Deep(){
     var aiV = (result.__ai && result.__ai.verdict) || {};
     var lines = [];
     lines.push('用户原话：' + q);
+    var ana = result.analysis || {};
+    var syn = ana.syntax || {};
+    if (ana.domainName || syn.label){
+      lines.push('问题类型：' + (ana.domainName || '—') + ' · 问法：' + (syn.label || '—') +
+        (syn.left && syn.right ? '（' + syn.left + ' vs ' + syn.right + '）' : ''));
+    }
+    if (syn.hint) lines.push('这类问法该盯的账：' + syn.hint);
     if (paths.length){
       lines.push('四条路：' + paths.map(function(x){ return x.id + '｜' + x.t + '｜' + x.p + '%'; }).join('；'));
       lines.push('当前最可能：' + (best.id || '—') + '（' + (best.p != null ? best.p + '%' : '—') + '）' + (best.t ? ' · ' + best.t : ''));
@@ -11056,7 +11572,9 @@ function Viz(){
     var second = ranked[1];
     var gap = second ? Math.round((best.p - second.p) * 10) / 10 : 0;
     var risk = result.risks && result.risks[p.bestIdx];
-    var tie = gap <= 5;
+    // 差距分档：≤5 并列；6~9 略领先；10~15 有优势但不算稳；>15 排序较清楚
+    var gapBand = gap <= 5 ? 'tie' : gap <= 9 ? 'slight' : gap <= 15 ? 'clear' : 'strong';
+    var tie = gapBand === 'tie';
 
     var aiV = (result.__ai && result.__ai.verdict) || null;
     var aiSrc = (result.__ai && result.__ai.srcNote) || '';
@@ -11067,7 +11585,8 @@ function Viz(){
     if (syn && syn.label){
       askLine = '<div class="verdict__ask"><span class="verdict__ask-tag">问法 · ' + esc(syn.label) + '</span>' +
         (syn.left && syn.right ? '<span class="verdict__ask-txt">' + esc(syn.left) + ' / ' + esc(syn.right) + '</span>' : '') +
-        '</div>';
+        '</div>' +
+        (syn.hint ? '<div class="verdict__ask-hint">' + esc(syn.hint) + '</div>' : '');
     }
 
     var h = '<div class="verdict">';
@@ -11109,19 +11628,24 @@ function Viz(){
     } else if (tie){
       h += '<div class="verdict__note">前两名只差 ' + gap + ' 个百分点，可以当作并列。这类事别押注单一答案，先补上最缺的那个信息再定。' +
            '</div>';
-    } else if (gap >= 15){
+    } else if (gapBand === 'strong'){
       h += '<div class="verdict__note">第一条领先第二名 ' + gap + ' 个百分点，排序比较清楚——但仍是估计，不是定数。</div>';
+    } else if (gapBand === 'clear'){
+      h += '<div class="verdict__note">第一条领先第二名 ' + gap + ' 个百分点，有一定优势，但还谈不上稳——一次新信息就可能把差距抹平。</div>';
     } else {
       h += '<div class="verdict__note">第一条略领先 ' + gap + ' 个百分点，差距不大。这几个数字是排序参考，不是精确测算。</div>';
     }
     /* 不做的账：维持/等待/退出类路径哪怕不是最优，也有成本 */
     var stay = null, stayIdx = -1;
     paths.forEach(function(x, xi){
-      if (!stay && /现状|维持|稳住|观望|等待|暂缓|不动|不选|收手|退出|放弃/.test(x.t)){
+      if (!stay && /现状|维持|观望|等待|暂缓|不选|先不动|放弃|退出|止损|收手/.test(x.t) &&
+          !/换品类|换位置|换方向|换货/.test(x.t)){
         stay = x; stayIdx = (x.idx !== undefined) ? x.idx : xi;
       }
     });
-    if (stay && stayIdx !== p.bestIdx){
+    // 「找原因」不是做不做的题，不摆「不做的账」；即使不动本身就是最可能的，也把代价说清
+    if (stay && !(syn && syn.kind === 'diagnose')){
+      var stayIsBest = stayIdx === p.bestIdx;
       var sRisk = (result.risks && result.risks[stayIdx]) || null;
       var sDim = '', sVal = 0;
       if (sRisk && sRisk.dims){
@@ -11131,7 +11655,8 @@ function Viz(){
       }
       h += '<div class="verdict__stay">不做的账：<b>' + esc(shorten(stay.t, 16)) + '</b> 这条占 ' + stay.p + '%' +
         (sDim ? '，最吃紧的是' + esc(sDim) + '（' + (Math.round(sVal * 10) / 10) + '/5）' : '') +
-        (stay.p >= 30 ? '。它本身就是最可能的结果之一，别只盯着「做还是不做」。' : '。') +
+        (stayIsBest ? '。它本身是目前最可能的——但「不动」也有成本，别把它当成没做选择。'
+          : (stay.p >= 30 ? '。它本身就是最可能的结果之一，别只盯着「做还是不做」。' : '。')) +
         '</div>';
     }
 
@@ -11139,6 +11664,17 @@ function Viz(){
     if (result.__extra && result.__extra.items && result.__extra.items.length){
       h += '<div class="verdict__extra">已把你补充的 ' + result.__extra.items.length + ' 项（' +
         esc(shorten(result.__extra.items.join('；'), 44)) + '）算进这次推演。</div>';
+    }
+
+    // 你提到的具体数字（金额/时间）只用一句话交代，不再往每条动作里塞括号
+    var numEnts = (result.analysis && result.analysis.entities) || [];
+    var numSeen = {};
+    var numList = [];
+    numEnts.forEach(function(e){
+      if ((e.type === 'money' || e.type === 'time') && !numSeen[e.raw]){ numSeen[e.raw] = 1; numList.push(e.raw); }
+    });
+    if (numList.length){
+      h += '<div class="verdict__nums">你提到的 ' + esc(numList.slice(0, 3).join('、')) + '，已按具体数字算进这次推演。</div>';
     }
 
     h += '<div class="verdict__honest">' +
@@ -11193,7 +11729,7 @@ function Viz(){
       var dcls = delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat';
       h += '<div class="pchart__row">';
       h += '<div class="pchart__label"><span class="pchart__id">' + esc(p.id) + '</span>' +
-           '<span class="pchart__name">' + esc(p.t.slice(0, 14)) + (p.t.length > 14 ? '…' : '') + '</span></div>';
+           '<span class="pchart__name">' + esc(p.t) + '</span></div>';
       h += '<div class="pchart__bars">';
       h += '<div class="pchart__track"><div class="pchart__fill pchart__fill--prior" style="--p:' + priors[i] + '%"></div>' +
            '<span class="pchart__val">' + priors[i] + '%</span></div>';
@@ -11553,7 +12089,7 @@ function Viz(){
     if (a.patterns.length){
       h += '<p>这件事和下面这些常见情境对得上，它们的走法被拿来当起点：</p>' +
            '<ul class="ker__list">' + a.patterns.map(function(cp){
-             return '<li><b>' + esc(cp.name) + '</b>' + esc(cp.hint) + '</li>';
+             return '<li><b>' + esc(cp.name) + '</b>：' + esc(cp.hint) + '</li>';
            }).join('') + '</ul>';
     } else {
       h += '<p>没有完全对得上的现成情境，所以更多依赖你描述里的具体线索，参考价值会低一些。</p>';
@@ -11561,9 +12097,14 @@ function Viz(){
     h += '</div></li>';
 
     // 3 计算
+    var synK = (a.syntax && a.syntax.kind) || 'binary';
+    var baseSrc = synK === 'choice' ? '两边摆上桌的直接比较'
+                : synK === 'howmuch' ? '按投入档位排的经验'
+                : synK === 'diagnose' ? '找原因、单变量试的做法'
+                : '「' + esc(a.domainName) + '」这类事的一般走法';
     h += '<li class="ker__item"><span class="ker__no">3</span><div class="ker__body">' +
-         '<div class="ker__title">四条路和概率是怎么来的</div>' +
-         '<p>' + paths.length + ' 条路的起点是「' + esc(a.domainName) + '」这类事的一般走法（先验），' +
+         '<div class="ker__title">' + (synK === 'choice' ? '两边和备选的概率是怎么来的' : synK === 'howmuch' ? '几档投入的概率是怎么来的' : synK === 'diagnose' ? '四类做法的概率是怎么来的' : '四条路和概率是怎么来的') + '</div>' +
+         '<p>' + paths.length + ' 条路的起点是' + (synK === 'choice' || synK === 'howmuch' || synK === 'diagnose' ? '「' + baseSrc + '」' : baseSrc) + '（先验），' +
          '再按你描述里的线索逐条加减，得到上面的概率（后验）' +
          (iter ? '，最后用 ' + iter + ' 次随机抽样确认排序没有抖' : '') + '。</p>' +
          '<div class="ker__flow"><span>领域先验</span><i>→</i><span>贝叶斯修正</span><i>→</i><span>抽样验证</span><i>→</i><span>' + esc(best.id) + ' ' + best.p + '%</span></div>' +
@@ -11575,6 +12116,12 @@ function Viz(){
     if (gap <= 5){
       h += '<p>第一名 <b>' + esc(best.id) + '</b> 和第二名 <b>' + esc(second ? second.id : '—') + '</b> 只差 ' +
            gap + ' 个百分点，<b>请把它们当作并列</b>——这个差距落在误差范围内，先补上缺的那个数字再排序。</p>';
+    } else if (gap <= 9){
+      h += '<p>第一名 <b>' + esc(best.id) + '</b> 领先第二名 ' + gap +
+           ' 个百分点，差距不大，排序只能当参考；但这仍是当前信息下的估计，不是命运。</p>';
+    } else if (gap <= 15){
+      h += '<p>第一名 <b>' + esc(best.id) + '</b> 领先第二名 ' + gap +
+           ' 个百分点，有一点点优势，但还谈不上稳；一次新信息就可能把差距抹平。</p>';
     } else {
       h += '<p>第一名 <b>' + esc(best.id) + '</b> 领先第二名 ' + gap +
            ' 个百分点，排序方向比较清楚；但这仍是当前信息下的估计，不是命运。</p>';
@@ -11595,7 +12142,7 @@ function Viz(){
     h += metric('情绪强度', Math.round(a.emotion.intensity * 100) + '%', toneMap[a.emotion.tone] || '平稳');
     h += metric('紧迫度', { high:'高', medium:'中', low:'低' }[a.urgency] || '—', '');
     h += metric('可逆性', { high:'难回头', medium:'一般', low:'易回头' }[a.reversibility] || '—', '');
-    h += metric('一二名差距', gap + ' 点', gap <= 5 ? '在误差范围内，算并列' : '差距清楚，但仍非定数');
+    h += metric('一二名差距', gap + ' 点', gap <= 5 ? '在误差范围内，算并列' : gap <= 9 ? '差距不大，会随新信息变' : gap <= 15 ? '有优势，但不算稳' : '差距清楚，但仍非定数');
     h += metric('命中规则', a.rules.length + ' 条', a.rules.length ? a.rules.map(function(r){ return r.id; }).slice(0, 3).join('、') : '无');
     h += '</div></details>';
 
@@ -11732,7 +12279,7 @@ function Viz(){
     if (dictState === 'loading') return;
     dictState = 'loading';
     var s = document.createElement('script');
-    s.src = './dict.js?v=c4a5dfabbb';
+    s.src = './dict.js?v=58cfdd04a6';
     s.async = true;
     s.onload = function(){
       dictState = dictReady() ? 'ready' : 'error';
@@ -12930,10 +13477,10 @@ function Viz(){
     return (h >>> 0).toString(36);
   }
   function aiFullCacheGet(q){
-    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:c4a5dfabbb:' + aiFullHash(q)) || 'null'); } catch (e){ return null; }
+    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:58cfdd04a6:' + aiFullHash(q)) || 'null'); } catch (e){ return null; }
   }
   function aiFullCacheSet(q, data){
-    try { sessionStorage.setItem('nailiang_aifull_v2:c4a5dfabbb:' + aiFullHash(q), JSON.stringify(data)); } catch (e){}
+    try { sessionStorage.setItem('nailiang_aifull_v2:58cfdd04a6:' + aiFullHash(q), JSON.stringify(data)); } catch (e){}
   }
   function resetAiFull(){
     if (aiState && aiState.bridges){
@@ -13556,8 +14103,58 @@ function Viz(){
     }, { passive:true });
   })();
 
+  /* 小节标题也按问法微调：二选一不叫「四条路」，找原因不叫「要不要做」 */
+  function adaptSectionCopy(res){
+    var a = res && res.analysis, syn = (a && a.syntax) || {};
+    var kind = syn.kind || 'binary';
+    function setCopy(secId, title, sub){
+      var sec = $(secId);
+      if (!sec) return;
+      var t = sec.querySelector('.rsec__title');
+      var s = sec.querySelector('.rsec__sub');
+      if (t && title) t.textContent = title;
+      if (s && sub) s.textContent = sub;
+    }
+    var defProb = ['四条路，各自多少概率', '灰条是这类事的一般经验，亮条是结合你描述后的估计——差值就是你的信息带来的修正。'];
+    var defScen = ['如果走最可能的那条，会落进哪种局面', '乐观、中性、悲观三份剧本，外加判断自己走到哪一步的信号。'];
+    var defChain = ['先落哪一子，之后局面怎么变', '四步往后推：你出手 → 环境回应 → 局面显形 → 那时再决定。换一条路，推演也跟着换。'];
+    var defSig = ['今天做什么，接下来盯什么', '能立刻做的三件事，加几条能否决判断的信号。勾选会记在这台设备上。'];
+    if (kind === 'choice'){
+      setCopy('secProb', '两条路各有多少胜算', '你选的两边，加上「先不选」和「第三条路」，各自多少可能。灰条是一般经验，亮条是结合你描述后的估计。');
+      setCopy('secScenario', '如果选了更可能的那一边，会落进哪种局面', defScen[1]);
+      setCopy('secChain', '选了之后，局面会怎么一步步变', '四步往后推：你出手 → 环境回应 → 局面显形 → 那时再决定。换一边，推演也跟着换。');
+      setCopy('secSignals', defSig[0], defSig[1]);
+    } else if (kind === 'howmuch'){
+      setCopy('secProb', '投入的几档，各自多少可能', '先小笔试、分两笔、一次投到位、先不投——灰条是一般经验，亮条是结合你描述后的估计。');
+      setCopy('secScenario', '如果按最可能的那档投，会落进哪种局面', defScen[1]);
+      setCopy('secChain', '先投哪一档，之后局面怎么变', defChain[1]);
+      setCopy('secSignals', defSig[0], defSig[1]);
+    } else if (kind === 'diagnose'){
+      setCopy('secProb', '四类做法，哪类更可能有用', '先记漏点、单变量试、照着做、改规则——灰条是一般经验，亮条是结合你描述后的估计。');
+      setCopy('secScenario', '如果先走更可能的那条，会落进哪种局面', defScen[1]);
+      setCopy('secChain', '先动哪一步，之后会怎样', defChain[1]);
+      setCopy('secSignals', '接下来做什么，盯什么', defSig[1]);
+    } else if (kind === 'howtalk'){
+      setCopy('secProb', '几种谈法，各自多少可能', '先算替代方案、先开条件、用条件换条件、谈不拢就走——灰条是一般经验，亮条是结合你描述后的估计。');
+      setCopy('secScenario', '如果先按更可能的谈法开口，会落进哪种局面', defScen[1]);
+      setCopy('secChain', '先开哪句口，之后局面怎么变', '四步往后推：你出手 → 对方回应 → 局面显形 → 那时再决定。换一种说法，推演也跟着换。');
+      setCopy('secSignals', defSig[0], defSig[1]);
+    } else if (kind === 'when'){
+      setCopy('secProb', '现在动还是再等等，各自多少可能', '稳住、小步试、按计划执行、再收集信息——灰条是一般经验，亮条是结合你描述后的估计。');
+      setCopy('secScenario', '如果按更可能的那种时机走，会落进哪种局面', defScen[1]);
+      setCopy('secChain', '现在先做哪一步，之后局面怎么变', defChain[1]);
+      setCopy('secSignals', defSig[0], defSig[1]);
+    } else {
+      setCopy('secProb', defProb[0], defProb[1]);
+      setCopy('secScenario', defScen[0], defScen[1]);
+      setCopy('secChain', defChain[0], defChain[1]);
+      setCopy('secSignals', defSig[0], defSig[1]);
+    }
+  }
+
   function renderAllViz(){
     if (!lastResult) return;
+    adaptSectionCopy(lastResult);
     // 概率视图
     $('pane-prob').innerHTML = viz.probChart(lastResult);
     // 风险雷达
@@ -14603,8 +15200,18 @@ function Viz(){
   document.addEventListener('keydown', function(e){
     if (e.key === 'Escape'){
       var tSheet = $('ticketSheet');
+      var jSheet = $('journalSheet');
+      var cSheet = $('cloudSheet');
+      var aSheet = $('auditSheet');
       if (fabNav && fabNav.classList.contains('is-open')) closeNav();
       else if (tSheet && tSheet.classList.contains('is-open')) closeTicket();
+      else if (jSheet && jSheet.classList.contains('is-open')) closeJournal();
+      else if (cSheet && cSheet.classList.contains('is-open')) closeCloud();
+      else if (aSheet && aSheet.classList.contains('is-open')){
+        var aOv = document.querySelector('#auditOverlay');
+        aSheet.classList.remove('is-open');
+        if (aOv) aOv.classList.remove('is-open');
+      }
       else if (sheet.classList.contains('is-open')) closeSettings();
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target === fabPill){
@@ -15712,7 +16319,7 @@ function Viz(){
     deepState = 'loading';
     elStatus.textContent = '正在载入深度内核…';
     var s = doc.createElement('script');
-    s.src = './deep-kernels.js?v=c4a5dfabbb';
+    s.src = './deep-kernels.js?v=58cfdd04a6';
     s.async = true;
     s.onload = function(){
       deepState = deepReady() ? 'ready' : 'error';

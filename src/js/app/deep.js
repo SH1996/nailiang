@@ -52,6 +52,13 @@ function Deep(){
     var aiV = (result.__ai && result.__ai.verdict) || {};
     var lines = [];
     lines.push('用户原话：' + q);
+    var ana = result.analysis || {};
+    var syn = ana.syntax || {};
+    if (ana.domainName || syn.label){
+      lines.push('问题类型：' + (ana.domainName || '—') + ' · 问法：' + (syn.label || '—') +
+        (syn.left && syn.right ? '（' + syn.left + ' vs ' + syn.right + '）' : ''));
+    }
+    if (syn.hint) lines.push('这类问法该盯的账：' + syn.hint);
     if (paths.length){
       lines.push('四条路：' + paths.map(function(x){ return x.id + '｜' + x.t + '｜' + x.p + '%'; }).join('；'));
       lines.push('当前最可能：' + (best.id || '—') + '（' + (best.p != null ? best.p + '%' : '—') + '）' + (best.t ? ' · ' + best.t : ''));

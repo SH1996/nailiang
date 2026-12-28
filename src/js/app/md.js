@@ -52,7 +52,11 @@ function Markdown(){
     t += '</tr></thead><tbody>';
     rows.forEach(function(r){
       t += '<tr>';
-      header.forEach(function(_, idx){ t += '<td>' + inline(r[idx] || '') + '</td>'; });
+      // data-label 供窄屏堆叠成卡片时显示列名，避免右列被横向裁掉
+      header.forEach(function(h, idx){
+        var label = escapeHtml(String(h).replace(/[*`]/g, ''));
+        t += '<td data-label="' + label + '">' + inline(r[idx] || '') + '</td>';
+      });
       t += '</tr>';
     });
     t += '</tbody></table></div>';
