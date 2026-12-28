@@ -9,7 +9,7 @@
    ============================================================ */
 'use strict';
 
-var VERSION = '3cfb08aaf1';
+var VERSION = '0ba089a37d';
 var CACHE = 'nailiang-' + VERSION;
 var CORE = [
   './',

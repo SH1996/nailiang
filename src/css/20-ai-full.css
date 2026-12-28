@@ -1,0 +1,94 @@
+/* ===== 20-ai-full.css ===== */
+/* ============================================================
+   耐良 · AI 全量生成（v26）
+   AI 模式下 10 个环节都由 AI 生成：结论卡加来源标与一句话结论；
+   等待期间各节占位；追问区放 AI 拟的追问建议；本地兜底标色。
+   ============================================================ */
+
+/* ---------- 结论卡：来源小标 + 一句话结论 ---------- */
+.verdict__eyebrow{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; }
+.verdict__src{
+  display:inline-flex; align-items:center;
+  padding:1px 7px;
+  border:1px solid var(--border-gold);
+  border-radius:var(--r-full);
+  color:var(--gold-300);
+  font-size:10px; font-weight:600; letter-spacing:.04em;
+  white-space:nowrap;
+}
+.verdict__headline{
+  margin-top:12px;
+  padding:10px 12px;
+  border-left:3px solid var(--gold-400);
+  border-radius:0 var(--r-sm) var(--r-sm) 0;
+  background:var(--surface-2);
+  font-size:var(--fs-base);
+  font-weight:600;
+  line-height:1.65;
+  color:var(--text-1);
+}
+
+/* ---------- AI 生成中的占位 ---------- */
+.verdict--pending .verdict__honest{ margin-top:var(--sp-3); }
+.ai-pending{ display:flex; flex-direction:column; gap:8px; margin-top:14px; }
+.ai-pending span{
+  display:block; height:12px; border-radius:6px;
+  background:linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3, rgba(255,255,255,.09)) 50%, var(--surface-2) 100%);
+  background-size:200% 100%;
+  animation:ai-pending-sweep 1.4s linear infinite;
+}
+.ai-pending span:nth-child(1){ width:62%; height:16px; }
+.ai-pending span:nth-child(2){ width:88%; }
+.ai-pending span:nth-child(3){ width:74%; }
+.ai-pending span:nth-child(4){ width:46%; }
+.ai-pending-box{ animation:ai-pending-pulse 1.6s ease-in-out infinite; }
+@keyframes ai-pending-sweep{
+  from{ background-position:200% 0; }
+  to{ background-position:-200% 0; }
+}
+@keyframes ai-pending-pulse{
+  0%, 100%{ opacity:.55; }
+  50%{ opacity:1; }
+}
+@media (prefers-reduced-motion: reduce){
+  .ai-pending span, .ai-pending-box{ animation:none; }
+}
+
+/* ---------- 分诊来源标：AI 生成 / 本地兜底 ---------- */
+.triage--fallback .triage__src{
+  border-color:var(--warn-400);
+  color:var(--warn-400);
+}
+
+/* ---------- 追问建议 ---------- */
+.followup__suggest{
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px;
+  margin:0 0 var(--sp-3);
+}
+.followup__suggest-label{
+  flex:0 0 100%;
+  font-size:var(--fs-2xs);
+  letter-spacing:.06em;
+  color:var(--text-4);
+}
+.followup-chip{
+  appearance:none; -webkit-appearance:none;
+  max-width:100%;
+  padding:6px 11px;
+  border:1px solid var(--border-gold);
+  border-radius:var(--r-full);
+  background:var(--surface-2);
+  color:var(--text-2);
+  font-size:var(--fs-xs);
+  font-family:inherit;
+  line-height:1.5;
+  text-align:left;
+  cursor:pointer;
+  transition:background .15s ease, color .15s ease, border-color .15s ease;
+}
+.followup-chip:hover{ background:var(--surface-3, rgba(255,255,255,.09)); color:var(--text-1); }
+.followup-chip:active{ transform:scale(.98); }
+.followup-chip:focus-visible{ outline:2px solid var(--gold-400); outline-offset:2px; }
+@media (prefers-reduced-motion: reduce){
+  .followup-chip, .followup-chip:active{ transition:none; transform:none; }
+}

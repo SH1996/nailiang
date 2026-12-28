@@ -337,18 +337,73 @@ async def main():
         check("说法层无 CSP 违规/控制台报错", len(g2["csp"]) == 0 and len(logs) == 0, (g2["csp"], logs[:3]))
         await ctx.close()
 
-        # ---------- H. 逐节 AI 重说（mock 兼容接口） ----------
-        print("\n[H] 逐节 AI 重说（mock 接口）")
-        MOCK_VOICE = {
-            "prob": "你提到的那 8 万存款，决定辞职后能撑多久；目前最可能是先稳住再接单。",
-            "scenario": "如果走最可能的那条，最坏那格是存款见底还没稳定客户；乐观只占三成。",
-            "chain": "按你提到的自由职业机会，第一步先落一小子试单，第三步开始定型。",
-            "radar": "六维里钱这一项最吃紧；你说的 8 万存款能缓冲，但撑不了太久。",
-            "signals": "这周先做一件：找两个潜在客户聊一聊；信号每七天对一次。",
-            "sens": "把现金缓冲推到另一头，最可能的路会换人，先把能撑几个月算清。",
-            "insight": "你说的 8 万存款和没稳定客户，是这四步推算的起点。"
+        # ---------- H. AI 全量生成（mock 兼容接口） ----------
+        print("\n[H] AI 模式：10 个环节全部由 AI 生成")
+        AI_A = {
+            "verdict": {"best":"B","headline":"先别裸辞，用三个月接单验证再走","path":"先稳住主业，业余试单",
+              "tags":[{"k":"代价","v":"中"},{"k":"第二名","v":"A 22%"},{"k":"领先幅度","v":"差 22 点"}],
+              "note":"B 领先 22 个点，主要靠你说的 8 万存款撑出来的缓冲。",
+              "honest":"这些百分比是 AI 按你的描述估的，补一个数字就会变。"},
+            "paths": [
+              {"id":"A","t":"立刻辞职全力接单","p":22},
+              {"id":"B","t":"先稳住主业业余试单","p":44},
+              {"id":"C","t":"放弃自由职业留下","p":18},
+              {"id":"D","t":"边找工作边试单","p":16}],
+            "prob": {"hint":"你提到的 8 万存款，把「先稳住」这条路的概率往上挪了不少。",
+              "rows":[{"id":"A","prior":30,"post":22},{"id":"B","prior":30,"post":44},{"id":"C","prior":25,"post":18},{"id":"D","prior":15,"post":16}],
+              "foot":"四条路合计 100%，AI 按你的描述做的排序估计。"},
+            "scenario": {"base":"B","fragility":38,"hint":"走 B 这条路，更可能落进不温不火的中性局面。","scenarios":[
+                {"key":"up","label":"乐观","p":34,"trigger":"三个月内接到两个稳定小单","landscape":"副业收入接近主业的六成，接单节奏踩出来了。","action":"别急着辞职，先把第二个客户维护住。"},
+                {"key":"flat","label":"中性","p":46,"trigger":"偶尔有单但接不满","landscape":"主业和试单两头跑，8 万存款基本没动。","action":"定个 90 天复盘日，还在原地就换方法。"},
+                {"key":"down","label":"悲观","p":20,"trigger":"半年接不到稳定客户","landscape":"精力被拖散，主业也受影响，8 万存款开始往下走。","action":"提前写好止损线，接单连续两个月为负就停。"}],
+              "fork":{"up":"客户主动回头找第二次","down":"连续两周没新询价","window":"90 天内"},"note":"脆弱度 38%，三份剧本都有余地。"},
+            "chain": {"chains":[
+                {"id":"A","narrowing":True,"lead":"立刻辞职：代价高，到第 3 步就很难回头。","note":"辞职之后最贵的回退点是重新找工作。","steps":[{"actor":"你","text":"你先递了辞职信，8 万存款变成唯一的缓冲。"},{"actor":"环境","text":"前两个月几乎没有稳定客户上门。"},{"actor":"局面","text":"存款按每月一万多往下掉，你开始接不合适的单。"},{"actor":"后续","text":"这时再决定要不要回头找工作。"}]},
+                {"id":"B","narrowing":False,"lead":"先稳住主业：代价中，前两步都还能退。","note":"最便宜的回退点在第 1、2 步之间。","steps":[{"actor":"你","text":"你先用周末接一单最小试单，不动主业。"},{"actor":"环境","text":"客户对新人的报价和交付速度会有回应。"},{"actor":"局面","text":"三个月后大概能看出接单有没有可持续性。"},{"actor":"后续","text":"那时再决定要不要把辞职提上日程。"}]},
+                {"id":"C","narrowing":False,"lead":"放弃自由职业：代价低，但机会成本不小。","note":"适合把这次当成一次试错后的收尾。","steps":[{"actor":"你","text":"你先把自由职业的邀约推掉，专心主业。"},{"actor":"环境","text":"主业里的机会短期内会重新集中到你身上。"},{"actor":"局面","text":"半年后看到别人接单你会开始怀疑自己。"},{"actor":"后续","text":"那时再决定要不要重来一次。"}]},
+                {"id":"D","narrowing":False,"lead":"边找工作边试单：代价中，退路最多。","note":"找工作本身也能反过来验证你的市场价值。","steps":[{"actor":"你","text":"你先投几份同类岗位，同时留一条试单渠道。"},{"actor":"环境","text":"面试反馈会告诉你市场愿意为你付多少。"},{"actor":"局面","text":"两边的信息凑齐后，选择会变清楚。"},{"actor":"后续","text":"再决定是留在新岗位还是接单。"}]}],
+              "foot":"第 4 步才需要做真正的决定，现在不用答应后面几步。"},
+            "radar": {"risks":[
+                {"id":"A","dims":{"fin":4.6,"emo":3.8,"tim":4.2,"opp":3.5,"rev":4.5,"rel":3.2},"mitigations":["先算清 8 万存款能撑几个月","留一笔只用于回退的钱"],"hint":"立刻辞职最吃紧的是财务和可逆，8 万存款撑不了太久。"},
+                {"id":"B","dims":{"fin":2.4,"emo":2.2,"tim":3.1,"opp":2.6,"rev":1.8,"rel":2.2},"mitigations":["给周末试单定一个上限时长","90 天复盘一次"],"hint":"先稳住主业这一条，最吃紧的是时间，但不是致命。"},
+                {"id":"C","dims":{"fin":1.6,"emo":3.4,"tim":2.2,"opp":4.1,"rev":1.5,"rel":1.8},"mitigations":["把放弃的机会写成清单","留一条业余作品渠道"],"hint":"放弃这条路最吃紧的是机会成本。"},
+                {"id":"D","dims":{"fin":2.0,"emo":2.8,"tim":3.4,"opp":2.0,"rev":2.2,"rel":1.8},"mitigations":["面试和试单分开时段","每周复盘一次"],"hint":"边找边试最吃紧的是时间精力两头烧。"}]},
+            "signals": {"hint":"先做今天那一件，剩下的每 7 天对一次。",
+              "today":["把 8 万存款按每月支出现在算清","找两个潜在客户聊一次需求","周末接一单最小试单"],
+              "watch":[{"text":"客户主动回头找第二次","type":"good","freq":"每周"},{"text":"连续两周没新询价","type":"bad","freq":"每周"},{"text":"主业是否开始要求加班","type":"fact","freq":"每周"},{"text":"存款余额每月变化","type":"fact","freq":"每月"}],
+              "checkin":"每 7 天回看一次今日动作，连续两周没变化就是一个信号。"}
         }
-        bad = {"on": False}
+        AI_B = {
+            "sens": {"summary":"结论对「现金缓冲」最敏感，8 万存款再薄一点，最可能的路就会从 B 换人。",
+              "verdictTitle":"结论最怕「现金缓冲」偏薄","verdictSub":"把缓冲推到最薄的一端，最可能的路从 B 换成 A。",
+              "note":"一次只动一个假设，其余保持现状；看的是稳不稳，不是新预测。",
+              "knobs":[
+                {"id":"buffer","label":"现金缓冲","plain":"8 万存款能撑多久，决定你能不能等。","lowLabel":"缓冲偏薄","highLabel":"缓冲充足","effect":"缓冲最薄时，最可能的路会从 B 换成 A。","flip":True,
+                  "base":[22,44,18,16],"low":[38,30,16,16],"high":[14,52,18,16],"lowBest":"A","highBest":"B"},
+                {"id":"info","label":"信息完备度","plain":"客户需求了解得越清楚，越敢接单。","lowLabel":"信息缺口大","highLabel":"信息已补齐","effect":"信息越少，A 和 B 的差距会缩小。","flip":False,
+                  "base":[22,44,18,16],"low":[27,39,18,16],"high":[18,48,18,16],"lowBest":"B","highBest":"B"},
+                {"id":"urgency","label":"时间压力","plain":"越被催着走，越容易直接辞职。","lowLabel":"时间宽裕","highLabel":"迫在眉睫","effect":"迫在眉睫时 A 会追上来一些。","flip":False,
+                  "base":[22,44,18,16],"low":[19,47,18,16],"high":[29,38,17,16],"lowBest":"B","highBest":"B"},
+                {"id":"aversion","label":"风险规避","plain":"越怕出错越愿意留在主业。","lowLabel":"愿意承担","highLabel":"厌恶风险","effect":"两头都只动概率，不换最可能的路。","flip":False,
+                  "base":[22,44,18,16],"low":[28,39,17,16],"high":[17,47,19,17],"lowBest":"B","highBest":"B"}]},
+            "insight": {"lead":"这个结论是按你说的 8 万存款和没稳定客户一步步推出来的。",
+              "steps":[{"title":"先读懂你的问题","text":"你说的是辞职做自由职业，钱有 8 万，客户还不稳定。"},
+                {"title":"参照了哪些经验","text":"类似的选择通常看现金能撑多久、试单周期和家庭态度。"},
+                {"title":"四条路和概率是怎么来的","text":"先按这类事的一般走法给个底，再按你的 8 万和客户情况往上调。"},
+                {"title":"这个结论有多可信","text":"B 领先 A 约 22 个点，排序比较清楚，但仍会随新事实变。"}],
+              "caveat":"补一个客户或存款的新数字，重推一次排序就可能变。",
+              "metrics":[{"label":"主领域","value":"职业","sub":"AI 判断"},{"label":"情绪强度","value":"58%","sub":"偏焦虑"},{"label":"紧迫度","value":"高","sub":"你提到现在"},{"label":"可逆性","value":"一般","sub":"辞职难回头"},{"label":"一二名差距","value":"22 点","sub":"排序较清楚"}]},
+            "triage": {"report":{"focus":True,"reason":"整份报告由 AI 重写，先读它最省时间。"},
+              "prob":{"focus":True,"reason":"你提到的 8 万存款把 B 路从三成推到四成四，值得对着看。"},
+              "scenario":{"focus":True,"reason":"最坏的悲观情景占两成，先看那格怎么应对。"},
+              "chain":{"focus":False,"reason":"四条路都是常规模板，先收着，想看再展开。"},
+              "radar":{"focus":True,"reason":"财务和可逆两项最吃紧，8 万存款是核心缓冲。"},
+              "signals":{"focus":True,"reason":"今天那三件事具体、能直接做。"},
+              "sens":{"focus":False,"reason":"四个假设推到头结论没翻盘，暂时不用细看。"},
+              "insight":{"focus":True,"reason":"AI 把推导过程摊开了，较真的人可以看。"}},
+            "followups":["8 万存款具体能撑几个月？","如果三个月接不到单怎么办？","家里人对辞职怎么看？"]
+        }
+        bad = {"b": False, "all": False}
         seen_sys = []
 
         async def chat(route):
@@ -359,18 +414,18 @@ async def main():
             msgs = body.get("messages") or [{}]
             sysmsg = msgs[0].get("content", "") if msgs else ""
             seen_sys.append(sysmsg)
-            if "各节话事人" in sysmsg:
-                content = "这根本不是 JSON" if bad["on"] else json.dumps(MOCK_VOICE, ensure_ascii=False)
-            elif "热点" in sysmsg:
-                content = '[{"tag":"测试","q":"要不要现在辞职去做自由职业？"}]'
-            else:
+            if "（第 2 组，共 2 组）" in sysmsg:
+                content = "坏数据" if (bad["all"] or bad["b"]) else json.dumps(AI_B, ensure_ascii=False)
+            elif "第 1 组（共 2 组）" in sysmsg:
+                content = "这不是 JSON" if bad["all"] else json.dumps(AI_A, ensure_ascii=False)
+            elif "热点选题" in sysmsg:
+                content = "[]"
+            elif "冷静的决策推演师" in sysmsg:
                 content = "## 一、先稳住\n\n模拟报告正文。\n"
-            if body.get("stream"):
-                sse = "data: " + json.dumps({"choices": [{"delta": {"content": content}}]}, ensure_ascii=False) + "\ndata: [DONE]\n\n"
-                await route.fulfill(status=200, headers={"content-type": "text/event-stream"}, body=sse)
             else:
-                await route.fulfill(status=200, headers={"content-type": "application/json"},
-                                    body=json.dumps({"choices": [{"message": {"content": content}}]}, ensure_ascii=False))
+                content = "模拟追问回复：先把 8 万存款能撑几个月算清。"
+            sse = "data: " + json.dumps({"choices": [{"delta": {"content": content}}]}, ensure_ascii=False) + "\ndata: [DONE]\n\n"
+            await route.fulfill(status=200, headers={"content-type": "text/event-stream"}, body=sse)
 
         ctx, page, logs, reqs = await new_page(browser, MOBILE)
         await page.route("**/chat/completions", chat)
@@ -379,42 +434,110 @@ async def main():
             baseUrl:'https://mock.local/v1', apiKey:'sk-test', model:'mock-1', theme:'ink', prefetch:false, mode:'ai'}))""")
         await page.reload(wait_until="load")
         await page.wait_for_timeout(500)
-        await page.fill("#promptInput", q1)
-        await page.evaluate("() => document.getElementById('promptInput').blur()")
-        await page.click('[data-action="start"]')
-        await wait_verdict(page)
-        r = {}
-        for _ in range(40):
-            await page.wait_for_timeout(300)
-            r = await page.evaluate("""() => ({
-              n: document.querySelectorAll('#resultContent .triage--ai').length,
-              src: (document.querySelector('#resultContent .triage--ai .triage__src') || {}).textContent || '',
-              reason: (document.querySelector('#resultContent .triage--ai .triage__reason') || {}).textContent || '',
-              csp: window.__csp
-            })""")
-            if r["n"] >= 7:
-                break
-        check("逐节 AI 重说覆盖 7 节", r.get("n") == 7, r.get("n"))
-        check("来源标记为「AI 重说」", r.get("src") == "AI 重说", r.get("src"))
-        check("AI 文案真的替换了本地说明", "8 万存款" in r.get("reason", ""), r.get("reason"))
-        check("逐节请求携带专用提示词", any("各节话事人" in x for x in seen_sys), len(seen_sys))
+        qa = "我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。"
+        qb = "要不要跟朋友合伙开奶茶店？我出 15 万，他说半年能回本，但我怕他中途撂挑子不干。"
+        qc = "我到底要不要今年买一辆十万左右的二手车代步？"
 
-        bad["on"] = True
-        await page.click('[data-action="newQuestion"]')
-        await page.wait_for_timeout(300)
-        await page.fill("#promptInput", q2)
-        await page.evaluate("() => document.getElementById('promptInput').blur()")
-        await page.click('[data-action="start"]')
-        await wait_verdict(page)
-        await page.wait_for_timeout(2500)
-        fb = await page.evaluate("""() => ({
-          n: document.querySelectorAll('#resultContent .triage--ai').length,
-          bars: document.querySelectorAll('#resultContent .rsec > .triage').length,
-          src: [...document.querySelectorAll('#resultContent .triage__src')].map(x => x.textContent),
+        async def ask(q, wait_ai=True):
+            in_res = await page.evaluate("() => document.querySelector('.view.active')?.id === 'view-result'")
+            if in_res:
+                await page.click('[data-action="newQuestion"]')
+                await page.wait_for_timeout(300)
+            await page.fill("#promptInput", q)
+            await page.evaluate("() => document.getElementById('promptInput').blur()")
+            await page.click('[data-action="start"]')
+            if wait_ai:
+                await page.wait_for_function(
+                    "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && "
+                    "!!document.querySelector('.verdict__src')", timeout=30000)
+            else:
+                await page.wait_for_function(
+                    "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8", timeout=30000)
+
+        await ask(qa)
+        await page.wait_for_timeout(500)
+        h = await page.evaluate("""() => ({
+          prob: (document.querySelector('.verdict__prob') || {}).textContent || '',
+          headline: (document.querySelector('.verdict__headline') || {}).textContent || '',
+          srcNote: (document.querySelector('.verdict__src') || {}).textContent || '',
+          srcs: [...document.querySelectorAll('#resultContent .triage__src')].map(x => x.textContent),
+          probHint: (document.querySelector('#pane-prob .viz-card__hint') || {}).textContent || '',
+          pnames: [...document.querySelectorAll('#pane-prob .pchart__name')].map(x => x.textContent),
+          scHint: (document.querySelector('#pane-scenario .viz-card__hint') || {}).textContent || '',
+          chLead: (document.querySelector('#pane-chain .chain-lead') || {}).textContent || '',
+          chFoot: (document.querySelector('#pane-chain .chain-foot') || {}).textContent || '',
+          radarHint: (document.querySelector('#pane-radar .viz-card__hint') || {}).textContent || '',
+          sigHint: (document.querySelector('#pane-signals .viz-card__hint') || {}).textContent || '',
+          sensTitle: (document.querySelector('#pane-sens .sens-verdict b') || {}).textContent || '',
+          sensFoot: (document.querySelector('#pane-sens .chain-foot') || {}).textContent || '',
+          insLead: (document.querySelector('#pane-insight .ker__lead') || {}).textContent || '',
+          chips: [...document.querySelectorAll('.followup-chip')].map(x => x.textContent),
           csp: window.__csp
         })""")
-        check("坏 JSON 时自动回退本地说明", fb["n"] == 0 and fb["bars"] == 8 and all(x == "本地" for x in fb["src"]), fb)
-        check("AI 模式下也无 CSP 违规/控制台报错", len(fb["csp"]) == 0 and len(logs) == 0, (fb["csp"], logs[:3]))
+        check("AI 模式结论由 AI 生成（标题/结论句/数字）",
+              h["headline"] == "先别裸辞，用三个月接单验证再走" and h["prob"].startswith("44") and
+              "AI" in h["srcNote"], (h["headline"], h["prob"], h["srcNote"]))
+        check("8 节来源全部标「AI 生成」", len(h["srcs"]) == 8 and all(x == "AI 生成" for x in h["srcs"]), h["srcs"])
+        check("概率/概率说明由 AI 生成", "8 万存款" in h["probHint"] and "先稳住主业业余试单" in h["pnames"], (h["probHint"], h["pnames"]))
+        check("情景/推演/风险/清单由 AI 生成",
+              "走 B 这条路" in h["scHint"] and "立刻辞职：代价高" in h["chLead"] and
+              "第 4 步才需要" in h["chFoot"] and "财务和可逆" in h["radarHint"] and "先做今天那一件" in h["sigHint"],
+              (h["scHint"][:20], h["chLead"][:20], h["radarHint"][:20], h["sigHint"][:20]))
+        check("敏感性与内核由 AI 生成",
+              h["sensTitle"] == "结论最怕「现金缓冲」偏薄" and "不是新预测" in h["sensFoot"] and
+              "8 万存款和没稳定客户" in h["insLead"], (h["sensTitle"], h["sensFoot"], h["insLead"]))
+        check("追问建议由 AI 生成（3 条）", len(h["chips"]) == 3 and "8 万存款具体能撑几个月？" in h["chips"], h["chips"])
+        check("AI 请求同时包含 A/B 两组专用提示词",
+              any("第 1 组（共 2 组）" in x for x in seen_sys) and any("（第 2 组，共 2 组）" in x for x in seen_sys), len(seen_sys))
+
+        # 敏感性滑块按 AI 两端概率插值
+        await page.evaluate("""() => {
+          const el = document.querySelector('#pane-sens input[data-knob="buffer"]');
+          el.value = '1';
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        }""")
+        await page.wait_for_timeout(200)
+        live = await page.evaluate("""() => ({
+          nums: [...document.querySelectorAll('#pane-sens .sens-live__num')].map(x => x.textContent),
+          best: (document.querySelector('#pane-sens .sens-live__best') || {}).textContent || ''
+        })""")
+        check("敏感性滑块按 AI 端点概率实时重算", live["nums"] == ["14%", "52%", "18%", "16%"] and "B" in live["best"], live)
+
+        # B 组坏 JSON：只有敏感性/内核回退，其余仍是 AI
+        bad["b"] = True
+        await ask(qb)
+        await page.wait_for_timeout(500)
+        pb = await page.evaluate("""() => ({
+          srcNote: (document.querySelector('.verdict__src') || {}).textContent || '',
+          headline: (document.querySelector('.verdict__headline') || {}).textContent || '',
+          srcs: [...document.querySelectorAll('#resultContent .triage__src')].map(x => x.textContent),
+          fb: [...document.querySelectorAll('#resultContent .triage--fallback')].map(x => x.getAttribute('data-triage')),
+          chipLabel: (document.querySelector('.followup__suggest-label') || {}).textContent || '',
+          csp: window.__csp
+        })""")
+        check("B 组坏 JSON 时只有敏感性/内核回退本地",
+              pb["fb"] == ["sens", "insight"] and pb["headline"] == "先别裸辞，用三个月接单验证再走" and
+              "部分本地兜底" in pb["srcNote"], pb)
+        check("部分回退时追问建议标「本地给的追问方向」", pb["chipLabel"] == "本地给的追问方向", pb["chipLabel"])
+
+        # 两组都坏：整页本地兜底，不留占位
+        bad["b"] = False
+        bad["all"] = True
+        await ask(qc, wait_ai=False)
+        await page.wait_for_function(
+            "() => { const e = document.querySelector('.verdict__src'); return e && e.textContent.indexOf('本地兜底（AI 未返回）') >= 0; }",
+            timeout=30000)
+        await page.wait_for_timeout(400)
+        pf = await page.evaluate("""() => ({
+          pending: !!document.querySelector('.verdict--pending'),
+          srcNote: (document.querySelector('.verdict__src') || {}).textContent || '',
+          srcs: [...document.querySelectorAll('#resultContent .triage__src')].map(x => x.textContent),
+          csp: window.__csp
+        })""")
+        check("两组都失败时整页回退本地并标明原因",
+              (not pf["pending"]) and "本地兜底（AI 未返回）" in pf["srcNote"] and
+              pf["srcs"].count("本地兜底") == 7 and pf["srcs"][0] == "AI 生成", pf)
+        check("AI 模式全程无 CSP 违规 / 控制台报错", len(pf["csp"]) == 0 and len(logs) == 0, (pf["csp"], logs[:3]))
         await ctx.close()
 
         # ---------- F. 静态资源 ----------

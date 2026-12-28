@@ -99,6 +99,7 @@
   }
   var viz = new Viz();
   var lenses = new LensManager();
+  var aiFull = new AiFull();
 
   function $(id){ return document.getElementById(id); }
   var views = { home:$('view-home'), transition:$('view-transition'), result:$('view-result'), chess:$('view-chess') };
@@ -123,6 +124,7 @@
   var lensStatus = $('lensStatus'), kernelDivider = $('kernelDivider');
   var followupZone = $('followupZone');
   var followupInput = $('followupInput'), followupThread = $('followupThread');
+  var followupSuggest = $('followupSuggest');
   var paneReport = $('pane-report');
 
   /* ---------- 状态 ---------- */
@@ -588,6 +590,8 @@
     var best = paths[p.bestIdx] || paths[0];
     if (!best) return '';
     var lines = [];
+    var aiV = (result.__ai && result.__ai.verdict) || null;
+    if (aiV && aiV.headline) lines.push(aiV.headline);
     lines.push('最可能：' + best.id + ' · ' + (best.t || '') + '（' + best.p + '%）');
     var ranked = paths.map(function(x, i){ return { id:x.id, p:x.p, i:i }; })
       .sort(function(a, b){ return b.p - a.p; });
@@ -917,7 +921,7 @@
     lensQueue = [];
     lensWorkers = 0;
     primaryBridge = null;
-    resetAiVoice();
+    resetAiFull();
   }
 
   /* ---------- 一次结果可渲染 ---------- */
@@ -1044,7 +1048,7 @@
         if (id === lens) renderReportForLens();
         renderLensGrid();
         if (isPrimary) prefetchRest();
-        if (isPrimary && mode === 'ai') runAiVoice(currentQuestion);
+        if (isPrimary && aiState && !aiState.settled) stopBtn.hidden = false;
         if (onFinish) onFinish();
       },
       onError: function(info){
@@ -1140,165 +1144,152 @@
     else if (pending > 0) lensPrefetch.textContent = '补齐其余 ' + pending + ' 个';
   }
 
-  /* ---------- 逐维度 AI 重说 ----------
-     AI 只改每一节顶部那句「为什么这次看它」的说法，不改任何数字；
-     一次调用批量返回 7 节，失败或没配 Key 就悄悄用本地版。 */
-  var aiVoiceBusy = false, aiVoiceBridge = null, aiVoiceQ = '', aiVoiceData = null;
-  var AI_VOICE_KEYS = ['prob','scenario','chain','radar','signals','sens','insight'];
+  /* ---------- AI 全量生成（AI 模式下 10 个环节全部由 AI 写） ----------
+     两组请求并行：A 组出 结论/概率/情景/推演/风险/清单，B 组出 敏感性/内核/分诊/追问；
+     本地内核只提供结构骨架与失败兜底。两组都返回（或失败）后一次性上屏。 */
+  var aiBase = null;
+  var aiState = null;
+  var aiTriage = null;
+  var aiFollowups = null;
+  var aiFollowupsAi = false;
+  var aiSectionFallback = {};
+  var aiAny = false;
 
-  function aiVoiceHash(q){
+  function aiFullHash(q){
     var h = 2166136261; q = String(q || '');
     for (var i = 0; i < q.length; i++){ h ^= q.charCodeAt(i); h = Math.imul(h, 16777619); }
     return (h >>> 0).toString(36);
   }
-  function aiVoiceCacheGet(q){
-    try { return JSON.parse(sessionStorage.getItem('nailiang_aivoice_v1:__BUILD__:' + aiVoiceHash(q)) || 'null'); } catch (e){ return null; }
+  function aiFullCacheGet(q){
+    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:__BUILD__:' + aiFullHash(q)) || 'null'); } catch (e){ return null; }
   }
-  function aiVoiceCacheSet(q, data){
-    try { sessionStorage.setItem('nailiang_aivoice_v1:__BUILD__:' + aiVoiceHash(q), JSON.stringify(data)); } catch (e){}
+  function aiFullCacheSet(q, data){
+    try { sessionStorage.setItem('nailiang_aifull_v2:__BUILD__:' + aiFullHash(q), JSON.stringify(data)); } catch (e){}
   }
-  function resetAiVoice(){
-    aiVoiceBusy = false;
-    if (aiVoiceBridge){ try { aiVoiceBridge.abort(); } catch (e) {} }
-    aiVoiceBridge = null;
-    aiVoiceQ = '';
-    aiVoiceData = null;
-  }
-
-  function parseAiVoice(text){
-    var t = String(text || '').replace(/```[a-zA-Z]*\n?/g, '');
-    var s = t.indexOf('{'), e = t.lastIndexOf('}');
-    if (s < 0 || e <= s) return null;
-    try {
-      var o = JSON.parse(t.slice(s, e + 1));
-      var out = {};
-      AI_VOICE_KEYS.forEach(function(k){
-        if (typeof o[k] === 'string' && o[k].trim()) out[k] = o[k].trim().replace(/\*\*/g, '').slice(0, 160);
-      });
-      return Object.keys(out).length >= 3 ? out : null;
-    } catch (err){ return null; }
-  }
-
-  /* 给模型的本地结果摘要：只给事实，不给它编数字的空间 */
-  function aiVoiceBrief(){
-    if (!lastResult || !lastResult.analysis) return '';
-    var a = lastResult.analysis, p = lastResult.prob, paths = lastResult.paths || [];
-    var best = paths[p.bestIdx] || paths[0] || {};
-    var lines = [];
-    lines.push('用户原话：' + currentQuestion);
-    lines.push('本地结论：' + paths.map(function(x){ return x.id + '=' + x.p + '%'; }).join('，') +
-      '（最可能 ' + (best.id || '—') + '）');
-    if (lastScenario && lastScenario.scenarios){
-      lines.push('三情景（已选 ' + lastScenario.baseId + '）：' + lastScenario.scenarios.map(function(s){
-        return s.label + s.p + '%';
-      }).join('，') + '；脆弱度 ' + Math.round(lastScenario.fragility * 100) + '%');
-      var down = null;
-      lastScenario.scenarios.forEach(function(s){ if (s.key === 'down') down = s; });
-      if (down) lines.push('悲观情景：触发=' + down.trigger + '；局面=' + down.landscape);
+  function resetAiFull(){
+    if (aiState && aiState.bridges){
+      aiState.bridges.forEach(function(b){ try { b.abort(); } catch (e) {} });
     }
-    if (lastResult.risks){
-      var r = lastResult.risks[p.bestIdx] || lastResult.risks[0];
-      if (r && r.dims && typeof NLData !== 'undefined' && NLData.RISK_DIMS){
-        lines.push('六维风险（0-5）：' + Object.keys(r.dims).map(function(k){
-          return NLData.RISK_DIMS[k].name + '=' + Math.round(r.dims[k] * 10) / 10;
-        }).join('，') + '；综合 ' + r.level);
-      }
-    }
-    if (lastResult.signals){
-      lines.push('今日动作：' + (lastResult.signals.today || []).map(function(x){ return x.text; }).join('；').slice(0, 140));
-      lines.push('要盯的信号：' + (lastResult.signals.watch || []).map(function(x){ return x.text; }).join('；').slice(0, 140));
-    }
-    if (lastResult.causal) lines.push('主因果链：' + String(lastResult.causal.chain || '').slice(0, 150));
-    if (lastSens) lines.push('敏感性：' + (lastSens.summary || '') + '；最敏感假设=' + (lastSens.mostSensitive || '—'));
-    lines.push('用户特征：领域=' + a.domainName + '，情绪=' + a.emotion.tone + '，紧迫=' + a.urgency);
-    return lines.join('\n');
+    aiState = null;
+    aiBase = null;
+    aiTriage = null;
+    aiFollowups = null;
+    aiFollowupsAi = false;
+    aiSectionFallback = {};
+    aiAny = false;
   }
 
-  var AI_VOICE_SYSTEM = [
-    '你是决策推演页里的「各节话事人」。用户刚问了一个现实决策，本地内核已经算出结果。',
-    '请为下面 7 个小节各写一句「人话版」的引导语，用来替换原本那行模板说明。',
-    '',
-    '输出格式（必须严格遵守）：',
-    '只输出一个 JSON 对象，不要 markdown 代码块，不要解释。键固定为：',
-    '{"prob":"…","scenario":"…","chain":"…","radar":"…","signals":"…","sens":"…","insight":"…"}',
-    '',
-    '每条的要求：',
-    '1. 简体中文，口语、具体，45~70 字，只写一句或两句。',
-    '2. 必须用到用户原话里的一个具体信息（金额、时间、职业、关系、情绪词或引号里的词）。',
-    '3. 不许修改、编造任何数字；概率、分数照抄给出的数值。',
-    '4. 语气克制，不喊口号，不用「一定」「必然」「注定」。',
-    '5. 每节只讲这一节的重点，不要重复别节：',
-    '   prob=四条路的概率谁最高、和一般经验差多少；',
-    '   scenario=乐观/中性/悲观三份剧本，最坏那格是什么；',
-    '   chain=四步推演里哪一步开始定型、哪里还有退路；',
-    '   radar=钱/情绪/时间/机会/可逆/关系里哪一项最吃紧；',
-    '   signals=今天能做的动作和要盯的信号；',
-    '   sens=哪个假设一变结论就翻；',
-    '   insight=结论怎么算出来的、有多确定。'
-  ].join('\n');
-
-  function applyAiVoice(data){
-    if (!data) return;
-    AI_VOICE_KEYS.forEach(function(key){
+  /* AI 模式等待期间不展示本地内容：结论卡与各节先摆占位 */
+  function renderAiPending(){
+    aiTriage = null;
+    aiFollowups = null;
+    aiFollowupsAi = false;
+    aiSectionFallback = {};
+    aiAny = false;
+    verdictCard.hidden = false;
+    verdictCard.innerHTML = '<div class="verdict verdict--pending">' +
+      '<div class="verdict__eyebrow">这次推演的结论</div>' +
+      '<div class="ai-pending" aria-hidden="true"><span></span><span></span><span></span><span></span></div>' +
+      '<p class="verdict__honest">AI 正在从结论开始逐节生成这次推演…</p></div>';
+    ['prob','scenario','chain','radar','signals','sens','insight'].forEach(function(k){
+      var el = $('pane-' + k);
+      if (el) el.innerHTML = '<div class="viz-empty ai-pending-box"><div class="viz-empty__icon">◌</div>AI 正在生成这一节…</div>';
+    });
+    Object.keys(TRIAGE_SEC).forEach(function(key){
       var sec = $(TRIAGE_SEC[key]);
       if (!sec) return;
       var bar = triageBarOf(sec);
-      if (!bar) return;
-      var txt = data[key];
-      if (!txt) return;
-      var reasonEl = bar.querySelector('.triage__reason');
-      var srcEl = bar.querySelector('[data-src]');
-      if (reasonEl) reasonEl.textContent = txt;
-      if (srcEl) srcEl.textContent = 'AI 重说';
-      bar.classList.add('triage--ai');
+      if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+      sec.classList.remove('is-quiet', 'is-open');
     });
+    if (followupSuggest){ followupSuggest.hidden = true; followupSuggest.innerHTML = ''; }
   }
 
-  function runAiVoice(question){
-    if (mode !== 'ai' || !lastResult || !question) return;
-    var cfg = loadConfig();
-    if (!cfg.apiKey) return;
-    if (aiVoiceQ === question && aiVoiceData){ applyAiVoice(aiVoiceData); return; }
-    var cached = aiVoiceCacheGet(question);
-    if (cached && Object.keys(cached).length){
-      aiVoiceQ = question; aiVoiceData = cached;
-      applyAiVoice(cached);
+  function startAiFull(question, cfg){
+    var parts = aiFull.prompts(question, aiBase);
+    var st = { q: question, pending: 2, bridges: [], A: null, B: null, settled: false };
+    aiState = st;
+    stopBtn.hidden = false;
+    setStatus('AI 正在生成 10 个环节…');
+    function settle(){
+      st.pending--;
+      if (st.pending > 0 || st.settled) return;
+      st.settled = true;
+      if (aiState !== st) return;
+      finishAiFull();
+    }
+    function runPart(key, system, user){
+      var bridge = new AIBridge();
+      st.bridges.push(bridge);
+      var acc = '';
+      bridge.stream({
+        baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model,
+        systemPrompt: system, question: user,
+        onDelta: function(t){ if (aiState === st) acc += t; },
+        onDone: function(){
+          if (aiState !== st) return;
+          st[key] = aiFull.parse(acc);
+          settle();
+        },
+        onError: function(){
+          if (aiState !== st) return;
+          st[key] = null;
+          settle();
+        }
+      });
+    }
+    runPart('A', parts.systemA, parts.userA);
+    runPart('B', parts.systemB, parts.userB);
+  }
+
+  function finishAiFull(){
+    var st = aiState;
+    if (!st || !aiBase) return;
+    var merged = aiFull.merge(st.A, st.B, aiBase);
+    applyAiMerge(merged);
+    if (!merged.anyAi){
+      setStatus('AI 没有返回可用结果 · 已回退本地内核', 'error');
+    } else {
+      var lst = lensStore[lens];
+      if (lst && lst.state === 'streaming'){
+        setStatus('AI 各节已生成，报告还在写…');
+      } else {
+        setStatus(merged.fallbacks.length ? 'AI 已生成（部分回退本地）' : 'AI 已生成全部环节 · 可继续追问', 'done');
+      }
+      aiFullCacheSet(st.q, { A: st.A, B: st.B });
+    }
+  }
+
+  function applyAiMerge(m){
+    lastResult = m.result;
+    lastScenario = m.scenario;
+    lastSens = m.sens;
+    sensLive = null;
+    aiTriage = m.triage || null;
+    aiFollowups = m.followups || null;
+    aiFollowupsAi = !!m.followupsAi;
+    aiSectionFallback = {};
+    (m.fallbacks || []).forEach(function(k){ aiSectionFallback[k] = true; });
+    aiAny = !!m.anyAi;
+    afterResultReady();
+    renderFollowupSuggest();
+  }
+
+  function renderFollowupSuggest(){
+    if (!followupSuggest) return;
+    var list = (mode === 'ai' && aiFollowups) ? aiFollowups : null;
+    if (!list || !list.length){
+      followupSuggest.hidden = true;
+      followupSuggest.innerHTML = '';
       return;
     }
-    if (aiVoiceBusy) return;
-    aiVoiceBusy = true;
-    aiVoiceQ = question;
-    aiVoiceData = null;
-    var acc = '';
-    var bridge = new AIBridge();
-    aiVoiceBridge = bridge;
-    bridge.stream({
-      baseUrl: cfg.baseUrl,
-      apiKey: cfg.apiKey,
-      model: cfg.model,
-      systemPrompt: AI_VOICE_SYSTEM,
-      question: aiVoiceBrief(),
-      onDelta: function(t){
-        if (aiVoiceQ !== question) return;
-        acc += t;
-      },
-      onDone: function(){
-        if (aiVoiceQ !== question) return;
-        aiVoiceBusy = false;
-        aiVoiceBridge = null;
-        var data = parseAiVoice(acc);
-        if (data){
-          aiVoiceData = data;
-          aiVoiceCacheSet(question, data);
-          applyAiVoice(data);
-        }
-      },
-      onError: function(){
-        if (aiVoiceQ !== question) return;
-        aiVoiceBusy = false;
-        aiVoiceBridge = null;
-      }
+    followupSuggest.hidden = false;
+    var h = '<span class="followup__suggest-label">' +
+      (aiFollowupsAi ? 'AI 帮你拟的追问' : '本地给的追问方向') + '</span>';
+    list.forEach(function(q){
+      h += '<button type="button" class="followup-chip" data-action="followupChip" data-q="' + esc(q) + '">' + esc(q) + '</button>';
     });
+    followupSuggest.innerHTML = h;
   }
 
   /* ---------- 本地内核推演 ---------- */
@@ -1343,21 +1334,29 @@
     stopBtn.hidden = false;
     setStatus('AI 正在接入…');
 
-    /* 本地内核先给整页骨架：摘要、概率、情景、清单立刻可读；
-       AI 只负责把「报告」这一节换成更贴合语境的叙述。 */
+    /* AI 模式：10 个环节全部由 AI 生成。本地内核只算一遍做结构骨架与兜底，
+       不拿本地文案当展示内容；等 AI 两组 JSON 回来一次性上屏。 */
     var local = core.run(question);
-    if (local && !local.error){
+    if (!local || local.error){
+      running = false;
+      stopBtn.hidden = true;
+      topProgress.classList.add('u-hidden');
+      setStatus('内核错误', 'error');
+      showError({ title:'本地内核未就绪', lines:[local ? local.error : '未知错误'] });
+      return;
+    }
+    aiBase = { result: local, scenario: core.scenario(local), sens: core.sensitivity(local) };
+    renderAiPending();
+
+    var cached = aiFullCacheGet(question);
+    if (cached && (cached.A || cached.B)){
+      var m = aiFull.merge(cached.A, cached.B, aiBase);
+      applyAiMerge(m);
+      setStatus('AI 已生成全部环节（沿用本次会话的缓存）', 'done');
+    } else {
+      /* 报告镜头需要一份上下文（本地骨架即可），等 AI 全量回来再整体替换 */
       lastResult = local;
-      lastScenario = core.scenario(local);
-      lastSens = core.sensitivity(local);
-      afterResultReady();
-      /* 同一问题重推时：上次的逐节 AI 说明直接沿用，不再花钱 */
-      var cachedVoice = aiVoiceCacheGet(question);
-      if (cachedVoice && Object.keys(cachedVoice).length){
-        aiVoiceQ = question;
-        aiVoiceData = cachedVoice;
-        applyAiVoice(cachedVoice);
-      }
+      startAiFull(question, cfg);
     }
 
     lens = 'full';
@@ -1478,6 +1477,7 @@
     if (lensStatus) lensStatus.hidden = !show;
     if (kernelDivider) kernelDivider.hidden = !show;
     followupZone.hidden = !show;
+    if (followupSuggest && !show){ followupSuggest.hidden = true; followupSuggest.innerHTML = ''; }
     var jf = $('jumpFollowup'); if (jf) jf.hidden = !show;
   }
 
@@ -1634,7 +1634,12 @@
   function applyTriage(){
     if (!lastResult) return;
     var t = null;
-    try { t = core.triage(lastResult, lastScenario, lastSens); } catch (e) { t = null; }
+    var aiMap = (mode === 'ai' && aiTriage && aiTriage.map) ? aiTriage.map : null;
+    if (aiMap){
+      t = { map: aiMap };
+    } else {
+      try { t = core.triage(lastResult, lastScenario, lastSens); } catch (e) { t = null; }
+    }
     if (!t || !t.map) return;
     Object.keys(TRIAGE_SEC).forEach(function(key){
       var sec = $(TRIAGE_SEC[key]);
@@ -1648,11 +1653,33 @@
         if (head && head.parentNode === sec) head.insertAdjacentElement('afterend', bar);
         else sec.insertBefore(bar, sec.firstChild);
       }
-      bar.className = 'triage triage--' + (item.quiet ? 'quiet' : 'focus');
+      var srcLabel = '本地', srcCls = '';
+      if (mode === 'ai'){
+        var fb = aiSectionFallback[key];
+        if (key === 'report'){
+          /* 报告这一节只由 AI 镜头流式生成，不参与本地兜底 */
+          srcLabel = 'AI 生成';
+          srcCls = ' triage--ai';
+        } else if (fb){
+          srcLabel = '本地兜底';
+          srcCls = ' triage--fallback';
+        } else if (aiMap){
+          srcLabel = 'AI 生成';
+          srcCls = ' triage--ai';
+        } else if (aiAny){
+          /* 各节正文是 AI 的，但分诊说明没拿到，退回本地分诊 */
+          srcLabel = 'AI 正文 · 本地点评';
+          srcCls = ' triage--ai';
+        } else {
+          srcLabel = '本地兜底';
+          srcCls = ' triage--fallback';
+        }
+      }
+      bar.className = 'triage triage--' + (item.quiet ? 'quiet' : 'focus') + srcCls;
       bar.setAttribute('data-triage', key);
       bar.innerHTML = '<span class="triage__tag">' + (item.quiet ? '这次没触发' : '本次重点') + '</span>' +
         '<span class="triage__reason">' + esc(item.reason) + '</span>' +
-        '<span class="triage__src" data-src>本地</span>' +
+        '<span class="triage__src" data-src>' + srcLabel + '</span>' +
         (item.quiet ? '<button type="button" class="triage__fold" data-action="triageToggle" data-sec="' + sec.id +
           '" aria-expanded="false">展开看看</button>' : '');
       sec.classList.toggle('is-quiet', !!item.quiet);
@@ -1689,7 +1716,9 @@
 
   function recomputeSens(){
     if (!lastResult) return;
-    var r = core.recomputeKnobs(sensLevels);
+    var r = (mode === 'ai' && lastSens && lastSens.__ai)
+      ? aiFull.interpSens(lastSens, sensLevels, lastResult.paths)
+      : core.recomputeKnobs(sensLevels);
     if (r && r.posteriors){
       sensLive = { paths:r.paths, posteriors:r.posteriors, bestIdx:r.bestIdx };
       // 只更新实时条，不整块重绘（避免滑块失焦）
@@ -1786,7 +1815,8 @@
   function exportResult(){
     var text = buildShareText();
     if (!text){ flashCopy(exportBtn, '没有内容'); return; }
-    var md = '# 耐良 · 一次决策推演\n\n' + text + '\n\n---\n\n由耐良本地内核生成 · 百分比为排序估计，仅供参考\n';
+    var madeBy = (mode === 'ai') ? '由耐良 AI 深度分析生成' : '由耐良本地内核生成';
+    var md = '# 耐良 · 一次决策推演\n\n' + text + '\n\n---\n\n' + madeBy + ' · 百分比为排序估计，仅供参考\n';
     var stamp = new Date().toISOString().slice(0, 10);
     var fname = '耐良推演-' + stamp + '.md';
     try {
@@ -1966,10 +1996,21 @@
         sendFollowup();
         break;
 
+      case 'followupChip':
+        followupInput.value = el.getAttribute('data-q') || '';
+        sendFollowup();
+        break;
+
       case 'stop':
-        if (!running) return;
+        if (!running && !(aiState && !aiState.settled)) return;
         clearTransition();
         if (primaryBridge){ try { primaryBridge.abort(); } catch (e) {} }
+        if (aiState && !aiState.settled && aiBase){
+          var stAbort = aiState;
+          aiState = null;
+          stAbort.bridges.forEach(function(b){ try { b.abort(); } catch (e) {} });
+          applyAiMerge(aiFull.merge(null, null, aiBase));
+        }
         running = false;
         topProgress.classList.add('u-hidden');
         stopBtn.hidden = true;
