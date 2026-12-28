@@ -885,6 +885,7 @@
     paneReport.innerHTML = '';
     setReportShell(null, null);
     resultContent.scrollTop = 0;
+    setOnlyVerdict(false);
 
     showView('transition');
     setStatus('冷静推演中…');
@@ -936,6 +937,23 @@
     if (!lastResult) return;
     verdictCard.innerHTML = viz.verdict(lastResult);
     verdictCard.hidden = false;
+  }
+
+  /* 只看结论：把 8 节正文收起，只留结论卡；再点一次展开。
+     收起时章节导航胶囊也一起藏掉，免得跳到一个已经不在的小节。 */
+  function setOnlyVerdict(on){
+    on = !!on;
+    resultContent.classList.toggle('only-verdict', on);
+    document.body.classList.toggle('only-verdict-mode', on);
+    var btns = resultContent.querySelectorAll('[data-action="onlyVerdict"]');
+    for (var i = 0; i < btns.length; i++){
+      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      btns[i].textContent = on ? '展开完整推演' : '收起长报告 · 只看结论';
+    }
+    if (on) resultContent.scrollTop = 0;
+  }
+  function toggleOnlyVerdict(){
+    setOnlyVerdict(!resultContent.classList.contains('only-verdict'));
   }
 
   /* ---------- 报告外壳：视角名只在选中的 chip 上出现一次 ---------- */
@@ -1764,6 +1782,7 @@
         paneReport.innerHTML = '';
         verdictCard.hidden = true;
         verdictCard.innerHTML = '';
+        setOnlyVerdict(false);
         setAiZones(false);
         promptInput.value = '';
         topProgress.classList.add('u-hidden');
@@ -1781,6 +1800,7 @@
 
       case 'copy': copyResult(); break;
       case 'export': exportResult(); break;
+      case 'onlyVerdict': toggleOnlyVerdict(); break;
 
       /* ---------- 对弈模式 ---------- */
       case 'openChess': openChess(); break;

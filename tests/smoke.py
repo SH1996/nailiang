@@ -142,6 +142,24 @@ async def main():
         check("CSP 无违规", len(csp) == 0, csp)
         check("无控制台错误/告警", len(logs) == 0, logs[:5])
 
+        # 只看结论开关
+        await page.evaluate("() => document.querySelector('[data-action=\"onlyVerdict\"]').click()")
+        await page.wait_for_timeout(200)
+        only_on = await page.evaluate('''() => ({
+          cls: document.getElementById('resultContent').className,
+          visibleSecs: [...document.querySelectorAll('.rsec')].filter(s => s.offsetParent !== null).length,
+          verdictVisible: document.getElementById('verdictCard').offsetParent !== null,
+          label: document.querySelector('[data-action="onlyVerdict"]').innerText
+        })''')
+        check("只看结论：正文收起、结论卡仍在", "only-verdict" in only_on["cls"] and only_on["visibleSecs"] == 0 and only_on["verdictVisible"], only_on)
+        check("只看结论：按钮文案切换", "展开" in only_on["label"], only_on["label"])
+        fab_hidden = await page.evaluate("() => getComputedStyle(document.getElementById('fabNav')).display")
+        check("只看结论：章节胶囊一并隐藏", fab_hidden == "none", fab_hidden)
+        await page.evaluate("() => document.querySelector('[data-action=\"onlyVerdict\"]').click()")
+        await page.wait_for_timeout(200)
+        all_back = await page.evaluate("() => [...document.querySelectorAll('.rsec')].filter(s => s.offsetParent !== null).length")
+        check("再点一次恢复 8 节", all_back >= 7, all_back)
+
         # 复制 / 导出（CSP 下 blob 下载是否可用）
         await page.evaluate("() => document.querySelector('[data-action=\"copy\"]').click()")
         await page.wait_for_timeout(300)

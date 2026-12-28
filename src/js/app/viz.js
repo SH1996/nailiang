@@ -64,6 +64,8 @@ function Viz(){
       h += '<div class="verdict__note">第一条略领先 ' + gap + ' 个百分点，差距不大。这几个数字是排序参考，不是精确测算。</div>';
     }
     h += '<div class="verdict__honest">这些百分比是结合你描述的排序估计，换个说法或补一条信息就会变。看相对高低，别看小数点。</div>';
+    /* 长报告收纳：8 节正文十几屏，先给只想看结论的人一个开关 */
+    h += '<button type="button" class="btn btn--ghost btn--sm verdict__only" data-action="onlyVerdict" aria-pressed="false">收起长报告 · 只看结论</button>';
     h += '</div>';
     return h;
   };

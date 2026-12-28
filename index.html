@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-tSGnQn6DUYg95n92PR6Vy0Ll5yD+SK026cK21LH8oJE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http:; manifest-src 'self'; worker-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-y4PFeNLCPfgjWBaN8/foQOOsIN3geKFvW/MLJ5dDoKo='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http:; manifest-src 'self'; worker-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="耐良">
@@ -4915,6 +4915,26 @@ html.fx-ready .rsec.fx-reveal.fx-in{ opacity:1; transform:none; }
   .chess-pick__mark{ width:38px; height:38px; font-size:16px; }
   .chess-final__title{ font-size:20px; }
 }
+
+/* ===== 18-result-toggle.css ===== */
+/* ===== 18-result-toggle.css · 结论卡底部「只看结论」开关 ===== */
+
+/* 结果页有 8 节正文（手机上十几屏）。先给只想看结论的人一个开关：
+   收起后只剩结论卡与底部操作栏，再点一次展开。 */
+.verdict__only{
+  width:100%;
+  margin-top:var(--sp-3);
+  justify-content:center;
+}
+
+.result-content.only-verdict .rsec,
+.result-content.only-verdict .kernel-divider,
+.result-content.only-verdict .chess-cta,
+.result-content.only-verdict .followup{ display:none !important; }
+
+/* 收起正文时，右下角的章节导航胶囊也一起隐藏 */
+body.only-verdict-mode .fab-nav,
+body.only-verdict-mode .fab-catcher{ display:none !important; }
 </style>
 </head>
 <body>
@@ -7974,6 +7994,8 @@ function Viz(){
       h += '<div class="verdict__note">第一条略领先 ' + gap + ' 个百分点，差距不大。这几个数字是排序参考，不是精确测算。</div>';
     }
     h += '<div class="verdict__honest">这些百分比是结合你描述的排序估计，换个说法或补一条信息就会变。看相对高低，别看小数点。</div>';
+    /* 长报告收纳：8 节正文十几屏，先给只想看结论的人一个开关 */
+    h += '<button type="button" class="btn btn--ghost btn--sm verdict__only" data-action="onlyVerdict" aria-pressed="false">收起长报告 · 只看结论</button>';
     h += '</div>';
     return h;
   };
@@ -8442,7 +8464,7 @@ function Viz(){
     if (dictState === 'loading') return;
     dictState = 'loading';
     var s = document.createElement('script');
-    s.src = './dict.js?v=86d9358892';
+    s.src = './dict.js?v=39081f4257';
     s.async = true;
     s.onload = function(){
       dictState = dictReady() ? 'ready' : 'error';
@@ -9252,6 +9274,7 @@ function Viz(){
     paneReport.innerHTML = '';
     setReportShell(null, null);
     resultContent.scrollTop = 0;
+    setOnlyVerdict(false);
 
     showView('transition');
     setStatus('冷静推演中…');
@@ -9303,6 +9326,23 @@ function Viz(){
     if (!lastResult) return;
     verdictCard.innerHTML = viz.verdict(lastResult);
     verdictCard.hidden = false;
+  }
+
+  /* 只看结论：把 8 节正文收起，只留结论卡；再点一次展开。
+     收起时章节导航胶囊也一起藏掉，免得跳到一个已经不在的小节。 */
+  function setOnlyVerdict(on){
+    on = !!on;
+    resultContent.classList.toggle('only-verdict', on);
+    document.body.classList.toggle('only-verdict-mode', on);
+    var btns = resultContent.querySelectorAll('[data-action="onlyVerdict"]');
+    for (var i = 0; i < btns.length; i++){
+      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      btns[i].textContent = on ? '展开完整推演' : '收起长报告 · 只看结论';
+    }
+    if (on) resultContent.scrollTop = 0;
+  }
+  function toggleOnlyVerdict(){
+    setOnlyVerdict(!resultContent.classList.contains('only-verdict'));
   }
 
   /* ---------- 报告外壳：视角名只在选中的 chip 上出现一次 ---------- */
@@ -10131,6 +10171,7 @@ function Viz(){
         paneReport.innerHTML = '';
         verdictCard.hidden = true;
         verdictCard.innerHTML = '';
+        setOnlyVerdict(false);
         setAiZones(false);
         promptInput.value = '';
         topProgress.classList.add('u-hidden');
@@ -10148,6 +10189,7 @@ function Viz(){
 
       case 'copy': copyResult(); break;
       case 'export': exportResult(); break;
+      case 'onlyVerdict': toggleOnlyVerdict(); break;
 
       /* ---------- 对弈模式 ---------- */
       case 'openChess': openChess(); break;
@@ -11305,7 +11347,7 @@ function Viz(){
     deepState = 'loading';
     elStatus.textContent = '正在载入深度内核…';
     var s = doc.createElement('script');
-    s.src = './deep-kernels.js?v=86d9358892';
+    s.src = './deep-kernels.js?v=39081f4257';
     s.async = true;
     s.onload = function(){
       deepState = deepReady() ? 'ready' : 'error';
