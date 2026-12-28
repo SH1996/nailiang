@@ -1,0 +1,88 @@
+/* ===== 07-a11y-print.css ===== */
+/* ============================================================
+   耐良 · 无障碍与打印
+   ============================================================ */
+
+/* ---- 减少动态效果 ---- */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+    scroll-behavior:auto !important;
+  }
+  .orb,.brand__mark{animation:none !important;}
+}
+
+/* ---- 高对比模式 ---- */
+@media (prefers-contrast:more){
+  :root{
+    --border-1:rgba(255,255,255,.28);
+    --border-2:rgba(255,255,255,.48);
+    --text-3:#bccada;
+    --text-4:#93a4b8;
+  }
+  .btn,.chip,.input,.textarea,.card{border-width:2px;}
+  .md blockquote{border-left-width:5px;}
+}
+
+/* ---- 深色偏好（默认即深色，这里显式声明色彩方案） ---- */
+:root{color-scheme:dark;}
+[data-theme="paper"]{color-scheme:light;}
+
+/* ---- 强制颜色模式（Windows 高对比） ---- */
+@media (forced-colors:active){
+  .btn,.card,.sheet,.input,.textarea{border:1px solid CanvasText;}
+  .status-dot,.orb{forced-color-adjust:none;}
+}
+
+/* ---- 键盘焦点清晰可见 ---- */
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,
+[tabindex]:focus-visible{
+  outline:2px solid var(--gold-300);
+  outline-offset:3px;
+  border-radius:var(--r-xs);
+}
+
+/* ---- 触摸目标兜底：任何可点击元素至少 44px ---- */
+@media (pointer:coarse){
+  a,button,[role="button"]{min-height:var(--touch-min);}
+  .chip,.segmented__item{min-height:var(--touch-min);}
+}
+
+/* ---- 字体放大兼容（用户系统字号放大） ---- */
+@media (prefers-reduced-transparency:reduce){
+  .result-header,.result-footer,.overlay{
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+    background:var(--ink-900);
+  }
+}
+
+/* ---- 打印：把推演结果变成干净文档 ---- */
+@media print{
+  @page{margin:18mm 14mm;}
+  :root{color-scheme:light;}
+  html,body{height:auto;overflow:visible;background:#fff;color:#111;}
+  .app{height:auto;background:none;}
+  .app::before{display:none;}
+  .topbar,.result-header,.result-footer,.overlay,.sheet,
+  .core-insight__toggle,.btn,.chip,.prob-panel,.top-progress{display:none !important;}
+  .view{display:none !important;}
+  .view.active{display:block !important;}
+  .result-content{
+    display:block !important;overflow:visible;padding:0;max-width:none;margin:0;
+  }
+  .md{font-size:11pt;line-height:1.55;color:#111;}
+  .md h1,.md h2,.md h3{color:#7a5410;border-color:#c9a24a;}
+  .md strong{color:#7a5410;}
+  .md code{background:#f4f0e6;color:#5a3d0a;border-color:#ddd0ae;}
+  .md pre{background:#f7f5f0;border:1px solid #ddd;}
+  .md blockquote{background:#faf7ef;border-left-color:#c9a24a;color:#333;}
+  .table-wrap{border:1px solid #ccc;overflow:visible;}
+  .md table{min-width:0;width:100%;}
+  .md th{background:#f4f0e6;color:#5a3d0a;}
+  .md th,.md td{border-color:#ddd;padding:6px 8px;}
+  .core-insight__body{display:block !important;border:none;}
+  .md h2{break-after:avoid;}
+  .md table,.md blockquote{break-inside:avoid;}
+}

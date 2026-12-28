@@ -1,0 +1,2582 @@
+/* ===== scripts/ui.js ===== */
+/* ============================================================
+   耐良 · 交互层
+   document 级事件委托 / class 切换 / 双模式 / 流式渲染
+   多视图 / AI 镜头 / 追问 / 可视化 / 敏感性重算
+   ============================================================ */
+
+(function(){
+  'use strict';
+
+  var STORE_KEY = 'nailiang_settings_v1';
+  var SIG_KEY = 'nailiang_signals_v1';
+  var HISTORY_KEY = 'nailiang_recent_v1';
+  var DEFAULT_BASE = 'https://api.deepseek.com/v1';
+  var DEFAULT_MODEL = 'deepseek-flash';
+
+  /* 首页示例按四个分类组织，每类三条具体问题；越具体越能推演出有用的结果 */
+  var EXAMPLE_GROUPS = [
+    [ /* 职业与事业 */
+      '我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。',
+      '外地有个高薪 offer，比现在多 40%，但要搬离生活的城市、离开家人，该不该接？',
+      '在现在的岗位干了五年，没晋升也不开心，想转行又怕一切归零，该不该换赛道？'
+    ],
+    [ /* 关系与情感 */
+      '这段关系要不要继续？我们总是为同一件事吵架，我已经很累了，但我又怕后悔。',
+      '我怀疑伴侣隐瞒了一件对我很重要的事，要不要摊牌问清楚？怕问了反而把关系推到尽头。',
+      '异地恋一年，见面很少，对方也没给出明确的未来计划，要不要继续等下去？'
+    ],
+    [ /* 钱与大事 */
+      '现在是不是买房的好时机？首付差 20 万，担心房价继续跌，家里人也催。',
+      '手上有 20 万闲钱，是投进股票基金，还是留着当现金缓冲？我风险承受力一般。',
+      '房贷还有 20 年，手里攒了一笔钱，要不要提前还贷？还是拿去做别的更划算？'
+    ],
+    [ /* 人生选择 */
+      '是继续读研还是直接工作？家里条件一般，读研要两年，我很纠结哪个对长远更好。',
+      '有个朋友拉我一起创业，我有点心动但也没把握，要不要入伙？我现在的工作还算稳定。',
+      '在大城市打拼还是回老家发展？大城市机会多但压力大，回去安稳但圈子小。'
+    ]
+  ];
+
+  /* ---------- 热点话题（联网生成 + 横向滚动） ---------- */
+  var HOT_KEY = 'nailiang_hot_topics_v1';
+  var HOT_TTL = 30 * 60 * 1000;   // 30 分钟自动刷新一次
+  var hotTimer = 0;
+  var hotLoading = false;
+  /* 兜底话题：无 Key / 联网失败时用，保证滚动条永远有内容 */
+  var HOT_FALLBACK = [
+    { tag:'职业', q:'我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。' },
+    { tag:'择业', q:'外地有个高薪 offer，比现在多 40%，但要搬离生活的城市、离开家人，该不该接？' },
+    { tag:'转行', q:'在现在的岗位干了五年，没晋升也不开心，想转行又怕一切归零，该不该换赛道？' },
+    { tag:'关系', q:'这段关系要不要继续？我们总是为同一件事吵架，我已经很累了，但我又怕后悔。' },
+    { tag:'摊牌', q:'我怀疑伴侣隐瞒了一件对我很重要的事，要不要摊牌问清楚？怕问了反而把关系推到尽头。' },
+    { tag:'异地', q:'异地恋一年，见面很少，对方也没给出明确的未来计划，要不要继续等下去？' },
+    { tag:'买房', q:'现在是不是买房的好时机？首付差 20 万，担心房价继续跌，家里人也催。' },
+    { tag:'投资', q:'手上有 20 万闲钱，是投进股票基金，还是留着当现金缓冲？我风险承受力一般。' },
+    { tag:'还贷', q:'房贷还有 20 年，手里攒了一笔钱，要不要提前还贷？还是拿去做别的更划算？' },
+    { tag:'读研', q:'是继续读研还是直接工作？家里条件一般，读研要两年，我很纠结哪个对长远更好。' },
+    { tag:'创业', q:'有个朋友拉我一起创业，我有点心动但也没把握，要不要入伙？我现在的工作还算稳定。' },
+    { tag:'去留', q:'在大城市打拼还是回老家发展？大城市机会多但压力大，回去安稳但圈子小。' }
+  ];
+
+  /* ---------- 实例与 DOM ---------- */
+  var core = new NLCore();
+  var md = new Markdown();
+
+  /* ---------- 词典：单独文件，空闲时预取 ----------
+     6 万条真实词库约 1MB（gzip 后近 400KB），比整个主程序还大，不适合随首屏内联。
+     页面加载完空闲时开始预取；点「开始推演」时若还没到，就在过渡页等它一下。 */
+  var dictState = 'idle';          // idle | loading | ready | error
+  var dictWaiters = [];
+  function dictReady(){ return !!(window.NLData && NLData.DICT_RAW); }
+  function ensureDict(cb){
+    if (dictReady()){ dictState = 'ready'; cb(true); return; }
+    dictWaiters.push(cb);
+    if (dictState === 'loading') return;
+    dictState = 'loading';
+    var s = document.createElement('script');
+    s.src = './dict.js?v=__BUILD__';
+    s.async = true;
+    s.onload = function(){
+      dictState = dictReady() ? 'ready' : 'error';
+      var ok = dictState === 'ready';
+      if (ok && $('dictSizeLabel')) $('dictSizeLabel').textContent = (core.dictSize() / 10000).toFixed(1) + ' 万+';
+      var ws = dictWaiters; dictWaiters = [];
+      for (var i = 0; i < ws.length; i++) ws[i](ok);
+    };
+    s.onerror = function(){
+      dictState = 'error';
+      var ws = dictWaiters; dictWaiters = [];
+      for (var i = 0; i < ws.length; i++) ws[i](false);
+    };
+    document.body.appendChild(s);
+  }
+  function prefetchDict(){
+    if (dictState !== 'idle') return;
+    var run = function(){ ensureDict(function(){}); };
+    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 2500 });
+    else setTimeout(run, 1200);
+  }
+  var viz = new Viz();
+  var lenses = new LensManager();
+
+  function $(id){ return document.getElementById(id); }
+  var views = { home:$('view-home'), transition:$('view-transition'), result:$('view-result'), chess:$('view-chess') };
+  var resultContent = $('resultContent'), placeholder = $('placeholder');
+  var verdictCard = $('verdictCard');
+  var reportTitle = $('reportTitle'), reportSub = $('reportSub');
+  var statusDot = $('statusDot'), statusText = $('statusText');
+  var stopBtn = $('stopBtn'), copyBtn = $('copyBtn'), topProgress = $('topProgress');
+  var exportBtn = $('exportBtn');
+  var fabNav = $('fabNav'), fabPill = $('fabPill'), fabNum = $('fabNum');
+  var fabName = $('fabName'), fabMenu = $('fabMenu'), fabList = $('fabList'), fabCatcher = $('fabCatcher');
+  var overlay = $('overlay'), sheet = $('settingsSheet');
+  var cfgBase = $('cfgBaseUrl'), cfgKey = $('cfgApiKey'), cfgModel = $('cfgModel');
+  var cfgPrefetch = $('cfgPrefetch');
+  var hotTrack = $('hotTrack'), hotViewport = $('hotViewport'), hotStatus = $('hotStatus'), hotRefresh = $('hotRefresh');
+  var zhToken = $('cfgGithubToken'), zhRepo = $('cfgGithubRepo');
+  var transText = $('transText'), modeBadge = $('modeBadge');
+  var modeHint = $('modeHint');  // 首页提示已移除，可能为 null
+  var cfgModeSwitch = $('cfgModeSwitch');
+  var settingsMode = 'local';   // 设置里持久化的默认方式（默认本地内核，开箱即用）；结果页的临时切换不改它
+  var lensBar = $('lensBar'), lensGrid = $('lensGrid'), lensHint = $('lensHint'), lensPrefetch = $('lensPrefetch');
+  var lensStatus = $('lensStatus'), kernelDivider = $('kernelDivider');
+  var followupZone = $('followupZone');
+  var followupInput = $('followupInput'), followupThread = $('followupThread');
+  var paneReport = $('pane-report');
+
+  /* ---------- 状态 ---------- */
+  var mode = 'local';
+  var lens = 'full';
+  var fullText = '';
+  var running = false;
+  var follow = true;
+  var renderScheduled = false;
+  var pendingStart = false;
+  var lastResult = null;
+  var lastScenario = null;
+  var lastSens = null;
+  var currentQuestion = '';
+  var transitionTimers = [];
+  var radarFocus = 0;
+  var chainFocus = 0;
+  var sensLevels = { info:0, urgency:0, buffer:0, aversion:0 };
+  var sensLive = null;
+  var signalChecked = {};
+  var chatHistory = [];       // [{role, content}] 追问上下文（跟随当前视角）
+  var signalKeyForQuestion = '';
+
+  /* 四个视角的独立状态：text 是流式累积的正文，chat 是各自独立的追问上下文 */
+  var lensStore = {};
+  var lensQueue = [];
+  var lensWorkers = 0;
+  var LENS_WORKERS = 2;
+  var primaryBridge = null;   // 当前主请求，供「停止」中断
+
+  /* ---------- 配置 ---------- */
+  function loadConfig(){
+    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, theme:'ink', prefetch:false, mode:'local', ghToken:'', ghRepo:'SH1996/nailiang-history' };
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (raw){
+        var o = JSON.parse(raw);
+        if (o && typeof o === 'object'){
+          if (typeof o.baseUrl === 'string' && o.baseUrl.trim()) cfg.baseUrl = o.baseUrl.trim();
+          if (typeof o.apiKey === 'string') cfg.apiKey = o.apiKey.trim();
+          if (typeof o.model === 'string' && o.model.trim()) cfg.model = o.model.trim();
+          if (typeof o.theme === 'string') cfg.theme = o.theme;
+          if (typeof o.prefetch === 'boolean') cfg.prefetch = o.prefetch;
+          if (o.mode === 'local' || o.mode === 'ai') cfg.mode = o.mode;
+          if (typeof o.ghToken === 'string') cfg.ghToken = o.ghToken.trim();
+          if (typeof o.ghRepo === 'string' && o.ghRepo.trim()) cfg.ghRepo = o.ghRepo.trim();
+        }
+      }
+    } catch (e) {}
+    return cfg;
+  }
+
+  function persistConfig(){
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        baseUrl: cfgBase.value.trim() || DEFAULT_BASE,
+        apiKey: cfgKey.value.trim(),
+        model: cfgModel.value.trim() || DEFAULT_MODEL,
+        theme: loadConfig().theme,
+        prefetch: !!(cfgPrefetch && cfgPrefetch.checked),
+        mode: settingsMode,
+        ghToken: zhToken ? zhToken.value.trim() : '',
+        ghRepo: (zhRepo && zhRepo.value.trim()) ? zhRepo.value.trim() : 'SH1996/nailiang-history'
+      }));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function fillConfigForm(){
+    var c = loadConfig();
+    settingsMode = (c.mode === 'local' || c.mode === 'ai') ? c.mode : 'local';
+    cfgBase.value = c.baseUrl;
+    cfgKey.value = c.apiKey;
+    cfgModel.value = c.model;
+    if (zhToken) zhToken.value = c.ghToken;
+    if (zhRepo) zhRepo.value = c.ghRepo;
+    if (cfgPrefetch) cfgPrefetch.checked = c.prefetch === true;
+    syncModeButtons(settingsMode);
+    applyTheme(c.theme, false);
+  }
+
+  /* 同步所有模式按钮的选中态；modeSwitch 已在首页删除，只剩设置面板与结果页两处 */
+  function syncModeButtons(m){
+    document.querySelectorAll('[data-action="mode"]').forEach(function(btn){
+      btn.setAttribute('aria-selected', btn.getAttribute('data-mode') === m ? 'true' : 'false');
+    });
+  }
+
+  function applyTheme(theme, save){
+    var valid = ['ink','jade','ember','paper'];
+    if (valid.indexOf(theme) === -1) theme = 'ink';
+    if (theme === 'ink') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.setAttribute('data-theme', theme);
+    var dots = document.querySelectorAll('[data-action="theme"]');
+    for (var i = 0; i < dots.length; i++){
+      dots[i].setAttribute('aria-checked', dots[i].getAttribute('data-theme-value') === theme ? 'true' : 'false');
+    }
+    if (save){
+      var c = loadConfig(); c.theme = theme;
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(c)); } catch (e) {}
+    }
+  }
+
+  /* ---------- 热点话题 ---------- */
+  function loadHot(){
+    try {
+      var raw = localStorage.getItem(HOT_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (o && Array.isArray(o.items) && o.items.length && typeof o.ts === 'number') return o;
+    } catch (e) {}
+    return null;
+  }
+  function saveHot(items){
+    try { localStorage.setItem(HOT_KEY, JSON.stringify({ ts:Date.now(), items:items })); } catch (e) {}
+  }
+  function renderHot(items){
+    if (!hotTrack) return;
+    if (!items || !items.length) items = HOT_FALLBACK;
+    var one = items.map(function(it){
+      var tag = String(it.tag || '热点').slice(0, 12);
+      var q = String(it.q || '').slice(0, 160);
+      return '<button type="button" class="hot-chip" data-action="hotPick" title="' + esc(q) + '">' +
+             '<span class="hot-chip__tag">' + esc(tag) + '</span>' +
+             '<span class="hot-chip__q">' + esc(q) + '</span></button>';
+    }).join('');
+    /* 两份相同内容，配合 translateY(-50%) 实现竖向无缝循环；按条数放慢速度看得清 */
+    var group = '<div class="hot-group">' + one + '</div>';
+    hotTrack.innerHTML = group + group;
+    hotTrack.style.setProperty('--hot-dur', Math.max(56, items.length * 3.5 * 2) + 's');
+    hotTrack.style.animation = 'none';
+    void hotTrack.offsetWidth;
+    hotTrack.style.animation = '';
+  }
+  function setHotStatus(text, live){
+    if (!hotStatus) return;
+    hotStatus.textContent = text;
+    hotStatus.classList.toggle('is-live', !!live);
+  }
+  /* 联网生成当下热点争议话题；失败返回 null，由调用方降级到兜底 */
+  function fetchHotTopics(cfg){
+    return new Promise(function(resolve){
+      var url = String(cfg.baseUrl || DEFAULT_BASE).replace(/\/+$/, '') + '/chat/completions';
+      var sys = [
+        '你是新闻热点选题编辑。请列出当下（最近几天）8 到 12 个真实的社会热点争议话题，每个都要有新闻看点和两难之处，适合拿来做个人决策推演。',
+        '话题要涉及普通人的真实选择（工作、关系、钱、健康、家庭、生活方式等），聚焦争议点，不要编造不存在的新闻。',
+        '只输出一个 JSON 数组，不要任何解释文字，格式：',
+        '[{"tag":"四到六字分类标签","q":"一句完整的具体问题，20到55字，带背景和两难，能直接拿去推演"}]'
+      ].join('\n');
+      var payload = {
+        model: cfg.model || DEFAULT_MODEL,
+        messages: [{ role:'system', content:sys }, { role:'user', content:'请给出今天的 10 个热点争议话题，严格按 JSON 数组输出。' }],
+        tools: [{ type:'deepseek_web_search', name:'deepseek_web_search' }],
+        stream: false
+      };
+      var timer = setTimeout(function(){ resolve(null); }, 25000);
+      fetch(url, {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + cfg.apiKey },
+        body: JSON.stringify(payload)
+      }).then(function(res){
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(function(data){
+        clearTimeout(timer);
+        var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        if (typeof content !== 'string') return resolve(null);
+        var m = content.match(/\[[\s\S]*\]/);
+        if (!m) return resolve(null);
+        var arr = JSON.parse(m[0]);
+        if (!Array.isArray(arr)) return resolve(null);
+        var out = [];
+        arr.forEach(function(x){
+          if (x && typeof x.q === 'string' && x.q.trim()){
+            out.push({ tag: String(x.tag || '热点').trim(), q: x.q.trim() });
+          }
+        });
+        resolve(out.length >= 3 ? out.slice(0, 14) : null);
+      }).catch(function(){ clearTimeout(timer); resolve(null); });
+    });
+  }
+  function refreshHot(force){
+    if (hotLoading) return;
+    var cached = loadHot();
+    var fresh = cached && (Date.now() - cached.ts < HOT_TTL);
+    if (fresh && !force){
+      renderHot(cached.items);
+      setHotStatus('热点话题 · 每 30 分钟自动更新', false);
+      return;
+    }
+    var cfg = loadConfig();
+    if (!cfg.apiKey){
+      renderHot(cached ? cached.items : HOT_FALLBACK);
+      setHotStatus('填入 API Key 可联网更新为今日热点；当前为精选话题', false);
+      return;
+    }
+    hotLoading = true;
+    if (hotRefresh) hotRefresh.classList.add('is-busy');
+    setHotStatus('正在联网获取今日热点…', true);
+    fetchHotTopics(cfg).then(function(items){
+      hotLoading = false;
+      if (hotRefresh) hotRefresh.classList.remove('is-busy');
+      if (items && items.length){
+        saveHot(items);
+        renderHot(items);
+        setHotStatus('今日热点 · 已联网更新 · 每 30 分钟刷新', true);
+      } else {
+        renderHot(cached ? cached.items : HOT_FALLBACK);
+        setHotStatus('联网更新失败，显示已缓存话题；点「换一批」重试', false);
+      }
+    });
+  }
+  function scheduleHot(){
+    clearInterval(hotTimer);
+    hotTimer = setInterval(function(){ refreshHot(true); }, HOT_TTL);
+  }
+
+  /* ---------- 云端历史（GitHub Contents API） ---------- */
+  var CLOUD_FILE = 'history.json';
+  var cloudRecords = [];        // 当前面板展示的记录
+  var cloudOpened = false;
+
+  function b64encode(str){
+    var bytes = new TextEncoder().encode(str);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function b64decode(b64){
+    var bin = atob(String(b64).replace(/\s/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function cloudApi(cfg, path){
+    return 'https://api.github.com/repos/' + cfg.ghRepo + '/contents/' + path;
+  }
+  /* 读取头：公开仓库匿名可读，绝不能带「Bearer 」空令牌（会带来 401）；
+     只有在确实配置了 Token 时才带上，用于兼容私有仓库与更高频率限额。 */
+  function cloudReadHeaders(cfg){
+    var h = {
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+    if (cfg && cfg.ghToken) h['Authorization'] = 'Bearer ' + cfg.ghToken;
+    return h;
+  }
+  /* 写入头：写操作必须带 Token（GitHub 硬要求） */
+  function cloudHeaders(cfg){
+    return {
+      'Authorization': 'Bearer ' + cfg.ghToken,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+  }
+  /* 读取 history.json：返回 {records, sha}；不存在返回空数组。
+     公开仓库无需 Token 即可读取——这是「换设备也能看存档」的基础。 */
+  function cloudRead(cfg){
+    return fetch(cloudApi(cfg, CLOUD_FILE) + '?ref=main&t=' + Date.now(), {
+      headers: cloudReadHeaders(cfg)
+    }).then(function(res){
+      if (res.status === 404) return { records:[], sha:null };
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json().then(function(d){
+        var arr = [];
+        try { arr = JSON.parse(b64decode(d.content || '')); } catch (e) { arr = []; }
+        return { records: Array.isArray(arr) ? arr : [], sha: d.sha };
+      });
+    });
+  }
+  /* 写入 history.json：有 sha 则更新，无 sha 则创建 */
+  function cloudWrite(cfg, records, sha){
+    var body = {
+      message: '耐良：更新云端推演历史',
+      content: b64encode(JSON.stringify(records)),
+      branch: 'main'
+    };
+    if (sha) body.sha = sha;
+    return fetch(cloudApi(cfg, CLOUD_FILE), {
+      method:'PUT', headers:cloudHeaders(cfg), body:JSON.stringify(body)
+    }).then(function(res){
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return true;
+    });
+  }
+  /* 推演完成后追加一条记录（自动、静默，失败不影响主流程） */
+  function cloudAppend(q, verdictText, m){
+    var cfg = loadConfig();
+    if (!cfg.ghToken) return;
+    var rec = {
+      id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 7),
+      q: String(q || '').slice(0, 300),
+      mode: m === 'ai' ? 'AI 深度分析' : '本地内核',
+      verdict: String(verdictText || '').slice(0, 1200),
+      ts: Date.now()
+    };
+    cloudRead(cfg).then(function(r){
+      var arr = r.records || [];
+      arr.unshift(rec);
+      if (arr.length > 100) arr = arr.slice(0, 100);
+      return cloudWrite(cfg, arr, r.sha);
+    }).catch(function(){ /* 静默失败：云端是增量功能 */ });
+  }
+  function cloudTime(ts){
+    try {
+      var d = new Date(ts);
+      return d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2) +
+             ' ' + ('0'+d.getHours()).slice(-2) + ':' + ('0'+d.getMinutes()).slice(-2);
+    } catch (e) { return ''; }
+  }
+  /* 本机存档（最近推演）：不管有没有配 Token，档案里都该有东西可看 */
+  function localArchiveHTML(){
+    var recent = loadRecent();
+    if (!recent.length) return '';
+    return recent.map(function(r){
+      return '<div class="cloud-item">' +
+        '<div class="cloud-item__top"><span class="cloud-item__meta">本机 · ' + esc(r.mode === 'ai' ? 'AI' : '本地') + ' · ' + esc(cloudTime(r.ts)) + '</span></div>' +
+        '<div class="cloud-item__q">' + esc(r.q || '') + '</div>' +
+        '<div class="cloud-item__v">' + esc(r.verdict || '（无摘要）') + '</div>' +
+      '</div>';
+    }).join('');
+  }
+  function renderCloud(){
+    var list = $('cloudList');
+    if (!list) return;
+    var cfg = loadConfig();
+    var canWrite = !!(cfg && cfg.ghToken);
+    var local = localArchiveHTML();
+    /* 顶部状态条：明确告诉用户云端是否已连通、能否自动写入 */
+    var head = '<div class="cloud-empty">☁ 云端存档' +
+      (canWrite ? ' · 自动同步已开启（换设备可见）' : ' · 可读取（自动存档需在设置填 Token）') + '</div>';
+    if (!cloudRecords.length){
+      list.innerHTML = head + (local
+        ? '<div class="cloud-empty">云端暂无记录，下面是你本机的存档：</div>' + local
+        : '<div class="cloud-empty">完成一次推演后，存档会出现在这里。</div>');
+      return;
+    }
+    list.innerHTML = head + cloudRecords.map(function(r, i){
+      return '<div class="cloud-item" data-i="' + i + '">' +
+        '<div class="cloud-item__top"><span class="cloud-item__meta">' + esc(r.mode || '') + ' · ' + esc(cloudTime(r.ts)) + '</span></div>' +
+        '<div class="cloud-item__q">' + esc(r.q || '') + '</div>' +
+        '<div class="cloud-item__v" id="cloudv' + i + '">' + esc(r.verdict || '（无摘要）') + '</div>' +
+        '<div class="cloud-item__acts">' +
+          '<button type="button" class="btn btn--ghost btn--sm" data-action="cloudFull" data-i="' + i + '">完整查看</button>' +
+          '<button type="button" class="btn btn--ghost btn--sm" data-action="cloudDel" data-i="' + i + '">删除</button>' +
+        '</div></div>';
+    }).join('') + (local ? '<div class="cloud-empty">— 以下为本机存档 —</div>' + local : '');
+  }
+  function cloudLoad(){
+    var list = $('cloudList');
+    if (!list) return;
+    var cfg = loadConfig();
+    /* 档案是公开仓库：无需 Token 就能读，换设备也能看。
+       先尝试读云端；无论成功失败都把本机存档一并兜底展示，档案永不空白。 */
+    list.innerHTML = '<div class="cloud-loading">正在读取云端存档…</div>';
+    cloudRead(cfg).then(function(r){
+      cloudRecords = r.records || [];
+      renderCloud();
+    }).catch(function(err){
+      cloudRecords = [];
+      renderCloud();
+    });
+  }
+  function openCloud(){
+    $('cloudOverlay').classList.add('is-open');
+    $('cloudSheet').classList.add('is-open');
+    cloudOpened = true;
+    cloudLoad();
+  }
+  function closeCloud(){
+    $('cloudOverlay').classList.remove('is-open');
+    $('cloudSheet').classList.remove('is-open');
+    cloudOpened = false;
+  }
+
+  /* ---------- 信号勾选持久化（按问题隔离） ---------- */
+  function loadSignals(){
+    try {
+      var raw = localStorage.getItem(SIG_KEY);
+      if (raw) return JSON.parse(raw) || {};
+    } catch (e) {}
+    return {};
+  }
+  function saveSignals(){
+    // signalChecked 只保存当前问题的勾选状态；整体按问题 key 存回
+    var all = loadSignals();
+    all[signalKeyForQuestion] = signalChecked;
+    try { localStorage.setItem(SIG_KEY, JSON.stringify(all)); } catch (e) {}
+  }
+
+  /* ---------- 最近推演的问题（跨会话保留，最多 5 条） ---------- */
+  /* 历史快照：每条 { q, t, mode, verdict, ts }。
+     旧版本存的是纯字符串数组，loadRecent 负责升级成对象，保证向后兼容。
+     verdict 是结论摘要的纯文本，轻得很——绝不把 3MB 内核塞进 localStorage。 */
+
+  /* 墓碑：删除过的问题 q 永久记一笔，任何写入路径都不许把它加回来。
+     手机上曾出现「删掉后重新打开又复活」——根因是有写回路径把记录塞回，
+     这里在「写入口」和「渲染口」双重拦截，彻底根治。 */
+  var TOMB_KEY = 'nailiang_tombstone_v1';
+  var TOMB_MAX = 300;
+  function loadTomb(){
+    try {
+      var raw = localStorage.getItem(TOMB_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function addTomb(q){
+    q = String(q || '').trim();
+    if (!q) return;
+    var arr = loadTomb();
+    if (arr.indexOf(q) >= 0) return;
+    arr.unshift(q);
+    if (arr.length > TOMB_MAX) arr = arr.slice(0, TOMB_MAX);
+    try { localStorage.setItem(TOMB_KEY, JSON.stringify(arr)); } catch (e) {}
+  }
+  function isTombed(q, tomb){
+    q = String(q || '').trim();
+    if (!q) return false;
+    var arr = tomb || loadTomb();
+    return arr.indexOf(q) >= 0;
+  }
+  function loadRecent(){
+    var tomb = loadTomb();
+    try {
+      var raw = localStorage.getItem(HISTORY_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(arr)) return [];
+      return arr.slice(0, 5).map(function(x){
+        if (typeof x === 'string') return { q:x, t:0, mode:'local', verdict:'', ts:0 };
+        if (!x || typeof x !== 'object') return null;
+        return { q:String(x.q || ''), t:Number(x.t || 0) || 0, mode:(x.mode === 'ai' ? 'ai' : 'local'), verdict:String(x.verdict || ''), ts:Number(x.ts || 0) || 0 };
+      }).filter(function(x){ return x && x.q && !isTombed(x.q, tomb); });
+    } catch (e) { return []; }
+  }
+  function writeRecent(arr){
+    var tomb = loadTomb();
+    var safe = (arr || []).filter(function(x){ return x && x.q && !isTombed(x.q, tomb); });
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(safe.slice(0, 5))); } catch (e) {}
+  }
+  function rememberQuestion(q, m){
+    q = String(q || '').trim();
+    if (!q || isTombed(q)) return;
+    var arr = loadRecent().filter(function(x){ return x.q !== q; });
+    arr.unshift({ q:q, t:0, mode:(m === 'ai' ? 'ai' : 'local'), verdict:'', ts:Date.now() });
+    writeRecent(arr);
+  }
+  /* 结果就绪后回填这条快照的结论文本与模式 */
+  function updateRecentVerdict(q, verdictText, m){
+    q = String(q || '').trim();
+    if (!q || !verdictText || isTombed(q)) return;
+    var arr = loadRecent();
+    for (var i = 0; i < arr.length; i++){
+      if (arr[i].q === q){ arr[i].verdict = verdictText; arr[i].mode = (m === 'ai' ? 'ai' : 'local'); arr[i].ts = Date.now(); break; }
+    }
+    writeRecent(arr);
+  }
+  /* 从结果对象构造一段可回看的结论摘要纯文本（不依赖 DOM） */
+  function snapshotVerdictText(result){
+    if (!result || result.error || !result.prob || !result.paths) return '';
+    var p = result.prob, paths = result.paths;
+    var best = paths[p.bestIdx] || paths[0];
+    if (!best) return '';
+    var lines = [];
+    lines.push('最可能：' + best.id + ' · ' + (best.t || '') + '（' + best.p + '%）');
+    var ranked = paths.map(function(x, i){ return { id:x.id, p:x.p, i:i }; })
+      .sort(function(a, b){ return b.p - a.p; });
+    lines.push('四条路：' + ranked.map(function(r){ return r.id + ' ' + r.p + '%'; }).join(' · '));
+    var gap = ranked[1] ? Math.round((ranked[0].p - ranked[1].p) * 10) / 10 : 0;
+    lines.push('领先幅度：' + (gap <= 5 ? '前两名接近并列' : ('第一名领先 ' + gap + ' 点')));
+    var risk = result.risks && result.risks[p.bestIdx];
+    if (risk && risk.level) lines.push('主要代价：' + risk.level);
+    lines.push('（这些百分比是排序估计，看相对高低，别看小数点。）');
+    return lines.join('\n');
+  }
+  function renderRecent(){
+    var box = $('recentZone');
+    if (!box) return;
+    var arr = loadRecent();
+    if (!arr.length){ box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    var h = '<div class="section-label">最近推演</div><div class="recent-list">';
+    arr.forEach(function(s, i){
+      var short = s.q.length > 24 ? s.q.slice(0, 24) + '…' : s.q;
+      h += '<div class="recent-row" data-index="' + i + '">' +
+           '<button type="button" class="recent-row__main" data-action="recent" data-index="' + i +
+           '" title="' + esc(s.q) + '">' + esc(short) + '</button>' +
+           '<button type="button" class="recent-row__del" data-action="recentDel" data-index="' + i +
+           '" aria-label="删除这条记录">删除</button>' +
+           '</div>';
+    });
+    h += '</div>';
+    box.innerHTML = h;
+  }
+  /* 最近推演左滑删除（Pointer Events，触屏与桌面鼠标通用） */
+  var recentSwipeSuppress = 0;
+  function closeOtherRecentRows(box, keep){
+    var rows = box.querySelectorAll('.recent-row.is-open');
+    for (var i = 0; i < rows.length; i++){ if (rows[i] !== keep) rows[i].classList.remove('is-open'); }
+  }
+  function initRecentSwipe(){
+    var box = $('recentZone');
+    if (!box) return;
+    var DEL_W = 78, drag = null;
+    box.addEventListener('pointerdown', function(e){
+      var row = e.target.closest ? e.target.closest('.recent-row') : null;
+      if (!row) return;
+      if (e.target.closest('.recent-row__del')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      var main = row.querySelector('.recent-row__main');
+      if (!main) return;
+      drag = {
+        row: row, main: main, id: e.pointerId,
+        sx: e.clientX, sy: e.clientY,
+        base: row.classList.contains('is-open') ? -DEL_W : 0,
+        active: false, decided: false
+      };
+    });
+    box.addEventListener('pointermove', function(e){
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+      if (!drag.decided){
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        if (Math.abs(dy) >= Math.abs(dx)){ drag = null; return; } /* 纵向滚动交给页面 */
+        drag.decided = true; drag.active = true;
+        try { drag.row.setPointerCapture(e.pointerId); } catch (err) {}
+        closeOtherRecentRows(box, drag.row);
+      }
+      var x = Math.max(-DEL_W, Math.min(0, drag.base + dx));
+      drag.main.style.transition = 'none';
+      drag.main.style.transform = 'translateX(' + x + 'px)';
+      if (e.cancelable) e.preventDefault();
+    });
+    function finish(e){
+      if (!drag || e.pointerId !== drag.id) return;
+      var d = drag; drag = null;
+      if (!d.active) return;
+      var finalX = d.base + (e.clientX - d.sx);
+      d.main.style.transition = '';
+      d.main.style.transform = '';
+      d.row.classList.toggle('is-open', finalX < -DEL_W / 2);
+      recentSwipeSuppress = Date.now();
+    }
+    box.addEventListener('pointerup', finish);
+    box.addEventListener('pointercancel', finish);
+  }
+  /* 首页就地展示上次结论快照：点开即看，不重新推演、不烧 token */
+  function showSnapshot(s){
+    var zone = $('snapshotZone');
+    if (!zone) return;
+    if (!s || !s.verdict){ zone.hidden = true; zone.innerHTML = ''; return; }
+    var when = s.ts ? new Date(s.ts).toLocaleString('zh-CN', { month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit' }) : '上次';
+    var h = '<div class="snapshot-card">';
+    h += '<div class="snapshot-card__head"><span class="snapshot-card__label">上次的结论 · ' + esc(s.mode === 'ai' ? 'AI 深度分析' : '本地内核') + '</span>' +
+         '<span class="snapshot-card__meta">' + esc(when) + '</span></div>';
+    h += '<div class="snapshot-card__q">' + esc(s.q) + '</div>';
+    h += '<div class="snapshot-card__body">' + esc(s.verdict) + '</div>';
+    h += '<div class="snapshot-card__act"><button type="button" class="btn btn--sm" data-action="dismissSnapshot">收起</button>' +
+         '<button type="button" class="btn btn--primary btn--sm" data-action="replayLocal">用本地内核重推</button></div>';
+    h += '</div>';
+    zone.innerHTML = h;
+    zone.hidden = false;
+  }
+  function hideSnapshot(){
+    var zone = $('snapshotZone');
+    if (zone){ zone.hidden = true; zone.innerHTML = ''; }
+  }
+
+  /* ---------- 视图 ---------- */
+  function showView(name){
+    if (typeof closeNav === 'function') closeNav();
+    Object.keys(views).forEach(function(k){ views[k].classList.remove('active'); });
+    views[name].classList.add('active');
+    if (name === 'home') renderRecent();
+  }
+
+  /* ---------- 设置面板 ---------- */
+  function openSettings(){
+    fillConfigForm();
+    overlay.classList.add('is-open');
+    sheet.classList.add('is-open');
+  }
+  function closeSettings(){
+    overlay.classList.remove('is-open');
+    sheet.classList.remove('is-open');
+    if (pendingStart){
+      pendingStart = false;
+      var q = promptInput.value.trim();
+      if (q && loadConfig().apiKey) startAnalysis(q);
+    }
+    if (views.chess && views.chess.classList.contains('active')) renderChess();
+  }
+
+  /* ---------- 清除本机数据：二次确认，避免误触 ---------- */
+  var clearArmed = false, clearTimer = 0;
+  function clearAllData(){
+    var btn = $('clearDataBtn');
+    if (!clearArmed){
+      clearArmed = true;
+      if (btn){
+        btn.classList.add('is-armed');
+        var t = btn.querySelector('.settings-extra__tx strong');
+        if (t) t.textContent = '再点一次，确认清除';
+      }
+      clearTimeout(clearTimer);
+      clearTimer = setTimeout(disarmClear, 3500);
+      return;
+    }
+    disarmClear();
+    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY].forEach(function(k){
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
+    /* 配置恢复默认并同步表单（fillConfigForm 内部会重新 loadConfig） */
+    fillConfigForm();
+    setMode(settingsMode, false);   // 模式也恢复到默认值（本地内核）
+    signalChecked = {};
+    hideSnapshot();
+    renderRecent();
+    if (btn){
+      var t2 = btn.querySelector('.settings-extra__tx strong');
+      if (t2) t2.textContent = '清除本机数据';
+      var small = btn.querySelector('.settings-extra__tx small');
+      if (small) small.textContent = '已清除 · 历史、勾选与设置已重置';
+    }
+  }
+  function disarmClear(){
+    clearArmed = false;
+    var btn = $('clearDataBtn');
+    if (btn){
+      btn.classList.remove('is-armed');
+      var t = btn.querySelector('.settings-extra__tx strong');
+      if (t) t.textContent = '清除本机数据';
+    }
+  }
+
+  /* ---------- 状态栏 ---------- */
+  function setStatus(text, kind){
+    statusText.textContent = text;
+    statusDot.className = 'status-dot' + (kind ? ' status-dot--' + kind : '');
+  }
+
+  /* ---------- 自动滚动与节流渲染 ---------- */
+  var navScrollTick = false;
+  function syncNavOnScroll(){
+    navScrollTick = false;
+    if (!fabNav || fabNav.hidden || (fabNav && fabNav.classList.contains('is-open'))) return;
+    var list = jumpList();
+    var top = resultContent.getBoundingClientRect().top + 24;
+    var cur = list[0] ? list[0].id : '';
+    for (var i = 0; i < list.length; i++){
+      var el = $(list[i].id);
+      if (el && el.getBoundingClientRect().top <= top) cur = list[i].id;
+    }
+    if (cur && cur !== navActiveId) markJumpActive(cur);
+  }
+  resultContent.addEventListener('scroll', function(){
+    var dist = resultContent.scrollHeight - resultContent.scrollTop - resultContent.clientHeight;
+    follow = dist < 72;
+    if (!navScrollTick){ navScrollTick = true; requestAnimationFrame(syncNavOnScroll); }
+  }, { passive:true });
+
+  function scheduleRender(){
+    if (renderScheduled) return;
+    renderScheduled = true;
+    requestAnimationFrame(function(){
+      renderScheduled = false;
+      var st = lensStore[lens];
+      if (mode === 'ai' && st) paneReport.innerHTML = md.render(st.text || '');
+      else paneReport.innerHTML = md.render(fullText);
+    });
+  }
+
+  /* ---------- 错误展示 ---------- */
+  function showError(info){
+    var h = '<div class="err-card"><div class="err-card__title">' + esc(info.title) + '</div>';
+    if (info.lines && info.lines.length){
+      h += '<ul>' + info.lines.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
+    }
+    h += '<div class="err-card__actions">' +
+         '<button type="button" class="btn btn--sm btn--outline" data-action="settings">去设置</button>' +
+         '<button type="button" class="btn btn--sm" data-action="back">返回首页</button>' +
+         '</div></div>';
+    paneReport.innerHTML = h;
+    placeholder.style.display = 'none';
+    copyBtn.hidden = true;
+    if (exportBtn) exportBtn.hidden = copyBtn.hidden;
+    scrollToSection('secReport');
+  }
+
+  function esc(s){
+    return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ---------- 冷静过渡动画 ---------- */
+  function playTransition(done){
+    var words = ['先别急。','把情绪放一放。','看清棋盘上的每一条路。','然后，落子。'];
+    var idx = 0;
+    transitionTimers.forEach(clearTimeout);
+    transitionTimers = [];
+    transText.classList.remove('is-visible');
+    function step(){
+      transText.classList.remove('is-visible');
+      transitionTimers.push(setTimeout(function(){
+        transText.textContent = words[idx];
+        transText.classList.add('is-visible');
+        idx++;
+        if (idx < words.length) transitionTimers.push(setTimeout(step, 700));
+        else transitionTimers.push(setTimeout(done, 600));
+      }, 170));
+    }
+    step();
+  }
+  function clearTransition(){ transitionTimers.forEach(clearTimeout); transitionTimers = []; }
+
+  /* ---------- 开始推演 ---------- */
+  function startAnalysis(question){
+    /* 空输入曾经静默失败：按钮像坏了一样。先明确提示，再聚焦输入框。 */
+    if (!question || !String(question).trim()){
+      var pe = $('promptError');
+      if (pe){ pe.hidden = false; pe.classList.remove('is-shake'); void pe.offsetWidth; pe.classList.add('is-shake'); }
+      if ($('promptInput')) $('promptInput').focus();
+      return;
+    }
+    var peOk = $('promptError'); if (peOk) peOk.hidden = true;
+
+    currentQuestion = question;
+    resetChess();
+    var ctaReset = $('chessCta'); if (ctaReset) ctaReset.hidden = true;
+    rememberQuestion(question, mode);
+    hideSnapshot();
+    var cfg = loadConfig();
+
+    if (mode === 'ai' && !cfg.apiKey){
+      pendingStart = true;
+      openSettings();
+      return;
+    }
+
+    fullText = '';
+    lastResult = null;
+    lastScenario = null;
+    lastSens = null;
+    sensLive = null;
+    chatHistory = [];
+    radarFocus = 0;
+    chainFocus = 0;
+    sensLevels = { info:0, urgency:0, buffer:0, aversion:0 };
+    resetLensStore();
+    placeholder.style.display = 'block';
+    placeholder.textContent = '正在摆盘…';
+    verdictCard.hidden = true;
+    verdictCard.innerHTML = '';
+    copyBtn.hidden = true;
+    if (exportBtn) exportBtn.hidden = copyBtn.hidden;
+    follow = true;
+    topProgress.classList.remove('u-hidden');
+    setAiZones(false);
+    followupThread.innerHTML = '';
+    paneReport.innerHTML = '';
+    setReportShell(null, null);
+    resultContent.scrollTop = 0;
+
+    showView('transition');
+    setStatus('冷静推演中…');
+
+    /* 词典可能还在路上：等它就绪后再播过渡动画（通常空闲预取已经完成，零等待） */
+    ensureDict(function(ok){
+      if (!ok){
+        topProgress.classList.add('u-hidden');
+        setStatus('词典未就绪', 'error');
+        showView('result');
+        showError({ title:'词典没有加载成功', lines:['本地推演需要 dict.js，请检查网络后重试。'] });
+        return;
+      }
+      playTransition(function(){
+        showView('result');
+        placeholder.style.display = 'none';
+        if (mode === 'local') runLocal(question);
+        else runAI(question, cfg);
+      });
+    });
+  }
+
+  function resetLensStore(){
+    Object.keys(lensStore).forEach(function(k){
+      var st = lensStore[k];
+      if (st && st.bridge){ try { st.bridge.abort(); } catch (e) {} }
+    });
+    lensStore = {};
+    lensQueue = [];
+    lensWorkers = 0;
+    primaryBridge = null;
+  }
+
+  /* ---------- 一次结果可渲染 ---------- */
+  function afterResultReady(){
+    renderAllViz();
+    renderVerdict();
+    /* 回填最近推演的快照结论；本地与 AI 两条路径都会走到这里 */
+    var sv = snapshotVerdictText(lastResult);
+    if (sv && currentQuestion) updateRecentVerdict(currentQuestion, sv, mode);
+    renderJumpBar();
+    /* 自动写入云端历史（仅当用户在设置里配了 Token） */
+    var full = buildShareText();
+    cloudAppend(currentQuestion, full || sv, mode);
+    updateChessCta();
+  }
+
+  function renderVerdict(){
+    if (!lastResult) return;
+    verdictCard.innerHTML = viz.verdict(lastResult);
+    verdictCard.hidden = false;
+  }
+
+  /* ---------- 报告外壳：视角名只在选中的 chip 上出现一次 ---------- */
+  function setReportShell(meta, st){
+    if (!reportTitle) return;
+    if (mode === 'ai'){
+      /* 标题固定叫「报告」，不再把视角名重复成小节标题；
+         视角说明与生成进度分别由 lensHint / lensStatus 承担。 */
+      reportTitle.textContent = '报告';
+      reportSub.textContent = '';
+    } else {
+      reportTitle.textContent = '完整推演';
+      reportSub.textContent = '四条路都摊开，重点看最可能的那条怎么走。';
+    }
+  }
+
+  function renderReportForLens(){
+    var st = lensStore[lens];
+    var meta = lenses.get(lens);
+    if (mode !== 'ai'){ setReportShell(null, null); return; }
+    if (!st){ setReportShell(meta, null); return; }
+    setReportShell(meta, st);
+    if (st.state === 'streaming' && !st.text){
+      paneReport.innerHTML = '<div class="skel"><span></span><span></span><span></span><span></span></div>';
+      copyBtn.hidden = true;
+      if (exportBtn) exportBtn.hidden = copyBtn.hidden;
+      return;
+    }
+    paneReport.innerHTML = md.render(st.text || '');
+    copyBtn.hidden = !(st.text || '').trim();
+    if (exportBtn) exportBtn.hidden = copyBtn.hidden;
+  }
+
+  /* ---------- 视角状态机：每个视角各自缓存、各自上下文 ---------- */
+  function lensState(id){
+    if (!lensStore[id]){
+      lensStore[id] = { state:'idle', text:'', chat:null, bridge:null, err:null, fuHTML:'' };
+    }
+    return lensStore[id];
+  }
+
+  function startLens(id, isPrimary, onFinish){
+    var st = lensState(id);
+    if (st.state === 'streaming' || st.state === 'done'){ if (onFinish) onFinish(); return; }
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ if (onFinish) onFinish(); return; }
+
+    var meta = lenses.get(id) || lenses.get('full');
+    var ctx = (lastResult && !lastResult.error) ? core.aiContext(lastResult) : '';
+    var system = lenses.systemFor(id, ctx);
+    var bridge = new AIBridge();
+
+    st.state = 'streaming';
+    st.text = '';
+    st.err = null;
+    st.bridge = bridge;
+    st.chat = [{ role:'system', content:system }];
+    if (isPrimary) primaryBridge = bridge;
+
+    renderLensGrid();
+    if (id === lens){ renderReportForLens(); }
+
+    bridge.stream({
+      baseUrl: cfg.baseUrl,
+      apiKey: cfg.apiKey,
+      model: cfg.model,
+      question: currentQuestion,
+      systemPrompt: system,
+      onStatus: function(t){ if (isPrimary && running) setStatus(t); },
+      onDelta: function(t){
+        st.text += t;
+        if (id === lens) scheduleRender();
+      },
+      onDone: function(){
+        st.state = 'done';
+        st.bridge = null;
+        if (!st.chat) st.chat = [];
+        st.chat.push({ role:'assistant', content:st.text });
+        if (isPrimary){
+          running = false;
+          stopBtn.hidden = true;
+          topProgress.classList.add('u-hidden');
+          primaryBridge = null;
+          if (st.text.trim()) setStatus('推演完成 · ' + (meta ? meta.label : 'AI'), 'done');
+          else setStatus('已结束，但没有内容', 'stopped');
+        }
+        if (id === lens) renderReportForLens();
+        renderLensGrid();
+        if (isPrimary) prefetchRest();
+        if (onFinish) onFinish();
+      },
+      onError: function(info){
+        st.bridge = null;
+        if (info.type === 'abort'){
+          running = false;
+          stopBtn.hidden = true;
+          topProgress.classList.add('u-hidden');
+          primaryBridge = null;
+          st.state = st.text.trim() ? 'done' : 'idle';
+          if (st.text.trim() && !st.chat.some(function(m){ return m.role === 'assistant' && m.content === st.text; })){
+            st.chat.push({ role:'assistant', content:st.text });
+          }
+          if (id === lens) renderReportForLens();
+          renderLensGrid();
+          if (onFinish) onFinish();
+          return;
+        }
+        st.state = 'error';
+        st.err = info;
+        if (id === lens){
+          paneReport.innerHTML = '<div class="report-err">这个视角没生成成功：' + esc(info.title) +
+            '<br><span>点一下上面的「' + esc(meta ? meta.label : '') + '」可以重试；也可以先看别的视角。</span></div>';
+          copyBtn.hidden = true;
+          if (exportBtn) exportBtn.hidden = copyBtn.hidden;
+        }
+        if (isPrimary){
+          running = false;
+          stopBtn.hidden = true;
+          topProgress.classList.add('u-hidden');
+          primaryBridge = null;
+          setStatus('出错了', 'error');
+          showError(info);
+        }
+        renderLensGrid();
+        if (onFinish) onFinish();
+      }
+    });
+  }
+
+  /* 主视角好了之后，把其余三个排进后台队列（并发 2） */
+  function prefetchRest(){
+    var cfg = loadConfig();
+    if (cfg.prefetch === true){
+      lenses.list().forEach(function(l){
+        if (l.id === 'full') return;
+        var st = lensStore[l.id];
+        if (!st || st.state === 'idle' || st.state === 'error') enqueueLens(l.id);
+      });
+    }
+    pumpQueue();
+  }
+
+  function enqueueLens(id, front){
+    var st = lensStore[id];
+    if (st && (st.state === 'streaming' || st.state === 'done')) return;
+    var i = lensQueue.indexOf(id);
+    if (i !== -1) lensQueue.splice(i, 1);
+    if (front) lensQueue.unshift(id); else lensQueue.push(id);
+  }
+
+  function pumpQueue(){
+    while (lensWorkers < LENS_WORKERS && lensQueue.length){
+      var id = lensQueue.shift();
+      var st = lensStore[id];
+      if (st && (st.state === 'streaming' || st.state === 'done')) continue;
+      lensWorkers++;
+      startLens(id, false, function(){
+        lensWorkers--;
+        pumpQueue();
+      });
+    }
+    updatePrefetchBtn();
+  }
+
+  function updatePrefetchBtn(){
+    if (!lensPrefetch) return;
+    var pending = 0, live = 0, done = 0, total = 0;
+    lenses.list().forEach(function(l){
+      total++;
+      var st = lensStore[l.id];
+      if (st && st.state === 'done'){ done++; return; }
+      if (st && st.state === 'streaming'){ live++; return; }
+      if (l.id !== lens) pending++;
+    });
+    if (lensStatus){
+      lensStatus.hidden = mode !== 'ai';
+      lensStatus.textContent = '已生成 ' + done + ' / ' + total;
+    }
+    var show = mode === 'ai' && !!lastResult && (pending > 0 || live > 0);
+    lensPrefetch.hidden = !show;
+    if (live) lensPrefetch.textContent = '生成中 ' + live + ' 份';
+    else if (pending > 0) lensPrefetch.textContent = '补齐其余 ' + pending + ' 个';
+  }
+
+  /* ---------- 本地内核推演 ---------- */
+  function runLocal(question){
+    running = true;
+    stopBtn.hidden = false;
+    setStatus('本地内核推演中…');
+
+    requestAnimationFrame(function(){
+      var result = core.run(question);
+      if (!result || result.error){
+        running = false;
+        topProgress.classList.add('u-hidden');
+        setStatus('内核错误', 'error');
+        showError({ title:'本地内核未就绪', lines:[result ? result.error : '未知错误'] });
+        return;
+      }
+      lastResult = result;
+      fullText = result.markdown;
+      lastScenario = core.scenario(result);
+      lastSens = core.sensitivity(result);
+      paneReport.innerHTML = md.render(fullText);
+      copyBtn.hidden = false;
+      if (exportBtn) exportBtn.hidden = copyBtn.hidden;
+      running = false;
+      stopBtn.hidden = true;
+      topProgress.classList.add('u-hidden');
+      setStatus('推演完成 · 本地内核', 'done');
+      setAiZones(false);
+      afterResultReady();
+      /* 本地内核是一次性输出，不是流式。滚到文末会让人从半句话开始读
+         （「品、一次沟通、一次试单)」这种开头的观感极差）。
+         follow 一并置 false，避免后续任何一次 render 把位置又推回底部。 */
+      follow = false;
+      resultContent.scrollTop = 0;
+    });
+  }
+
+  /* ---------- AI 深度推演 ---------- */
+  function runAI(question, cfg){
+    running = true;
+    stopBtn.hidden = false;
+    setStatus('AI 正在接入…');
+
+    /* 本地内核先给整页骨架：摘要、概率、情景、清单立刻可读；
+       AI 只负责把「报告」这一节换成更贴合语境的叙述。 */
+    var local = core.run(question);
+    if (local && !local.error){
+      lastResult = local;
+      lastScenario = core.scenario(local);
+      lastSens = core.sensitivity(local);
+      afterResultReady();
+    }
+
+    lens = 'full';
+    setAiZones(true);
+    lensState('full');
+    renderLensGrid();
+    startLens('full', true);
+  }
+
+  /* ---------- 追问（跟着当前视角的上下文走） ---------- */
+  var fuBusy = false;
+  function sendFollowup(){
+    if (running || fuBusy) return;
+    var q = (followupInput.value || '').trim();
+    if (!q) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+
+    var st = lensState(lens);
+    if (!st.chat) st.chat = [];
+    chatHistory = st.chat;
+
+    var u = document.createElement('div');
+    u.className = 'fu-msg fu-msg--user';
+    u.textContent = q;
+    followupThread.appendChild(u);
+    followupInput.value = '';
+    followupInput.style.height = '';
+    followupThread.scrollTop = followupThread.scrollHeight;
+
+    var ctx = (lastResult && !lastResult.error) ? core.aiContext(lastResult) : '';
+    var system = lenses.followupSystem(ctx);
+    if (!chatHistory.length || chatHistory[0].role !== 'system'){
+      chatHistory.unshift({ role:'system', content:system });
+    } else {
+      chatHistory[0] = { role:'system', content:system };
+    }
+    chatHistory.push({ role:'user', content:q });
+
+    fuBusy = true;
+    followupSend.disabled = true;
+    setStatus('AI 正在回应…');
+    var acc = '';
+    var aiMsg = document.createElement('div');
+    aiMsg.className = 'fu-msg fu-msg--ai md';
+    followupThread.appendChild(aiMsg);
+    var scheduled = false;
+    var bridge = new AIBridge();
+
+    bridge.stream({
+      baseUrl: cfg.baseUrl,
+      apiKey: cfg.apiKey,
+      model: cfg.model,
+      messages: chatHistory.slice(),
+      systemPrompt: system,
+      onStatus: function(t){ setStatus(t); },
+      onDelta: function(text){
+        acc += text;
+        if (!scheduled){
+          scheduled = true;
+          requestAnimationFrame(function(){
+            scheduled = false;
+            aiMsg.innerHTML = md.render(acc);
+            followupThread.scrollTop = followupThread.scrollHeight;
+          });
+        }
+      },
+      onDone: function(){
+        fuBusy = false;
+        followupSend.disabled = false;
+        chatHistory.push({ role:'assistant', content:acc });
+        st.fuHTML = followupThread.innerHTML;
+        setStatus('追问完成', 'done');
+        aiMsg.innerHTML = md.render(acc);
+      },
+      onError: function(info){
+        fuBusy = false;
+        followupSend.disabled = false;
+        if (info.type === 'abort'){
+          setStatus('已停止', 'stopped');
+          if (acc) chatHistory.push({ role:'assistant', content:acc });
+        } else {
+          setStatus('出错了', 'error');
+          aiMsg.textContent = '回应失败：' + info.title;
+        }
+      }
+    });
+  }
+
+  /* ---------- 镜头切换：有缓存直接秒开，没有就插队生成 ---------- */
+  function setLens(next){
+    if (!next) return;
+    if (fuBusy){ setStatus('等这次追问回应完再换视角', 'stopped'); return; }
+    if (lens === next.id && lensState(lens).state !== 'error') return;
+
+    var prev = lensStore[lens];
+    if (prev) prev.fuHTML = followupThread.innerHTML;
+
+    lens = next.id;
+    var st = lensState(lens);
+    chatHistory = st.chat || [];
+    followupThread.innerHTML = st.fuHTML || '';
+    renderLensGrid();
+    renderReportForLens();
+    scrollToSection('secReport');
+
+    if (mode !== 'ai' || !lastResult) return;
+    if (st.state === 'done'){ setStatus('已切到 · ' + next.label, 'done'); return; }
+    if (st.state === 'streaming'){ setStatus('这个视角还在生成，先看已有部分', 'running'); return; }
+    st.state = 'idle';
+    enqueueLens(lens, true);
+    pumpQueue();
+    setStatus('正在生成 · ' + next.label);
+  }
+
+  function setAiZones(show){
+    lensBar.hidden = !show;
+    if (lensStatus) lensStatus.hidden = !show;
+    if (kernelDivider) kernelDivider.hidden = !show;
+    followupZone.hidden = !show;
+    var jf = $('jumpFollowup'); if (jf) jf.hidden = !show;
+  }
+
+  function renderLensGrid(){
+    var list = lenses.list();
+    var h = '';
+    list.forEach(function(l){
+      var on = l.id === lens;
+      var st = lensStore[l.id];
+      var dot = '';
+      if (mode === 'ai' && st){
+        if (st.state === 'streaming') dot = '<span class="lens-card__dot lens-card__dot--live" aria-label="生成中"></span>';
+        else if (st.state === 'error') dot = '<span class="lens-card__dot lens-card__dot--err" aria-label="失败"></span>';
+      }
+      h += '<button type="button" class="lens-card' + (on ? ' is-active' : '') +
+           '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '"' +
+           ' data-action="lens" data-lens="' + l.id + '">' +
+           '<span class="lens-card__icon" aria-hidden="true">' + l.icon + '</span>' +
+           '<span class="lens-card__name">' + l.label + '</span>' + dot + '</button>';
+    });
+    lensGrid.innerHTML = h;
+    var cur = lenses.get(lens);
+    if (lensHint) lensHint.textContent = cur ? cur.desc : '';
+    updatePrefetchBtn();
+  }
+
+  /* ---------- 章节定位 ---------- */
+  function scrollToSection(id){
+    var el = $(id);
+    if (!el) return;
+    var top = el.getBoundingClientRect().top - resultContent.getBoundingClientRect().top + resultContent.scrollTop - 10;
+    resultContent.scrollTop = Math.max(0, top);
+    follow = false;
+    markJumpActive(id);
+  }
+
+  /* ---------- 分节跳转栏 ---------- */
+  var JUMP_SECTIONS = [
+    { id:'verdictCard', label:'结论' },
+    { id:'secReport', label:'报告' },
+    { id:'secProb', label:'概率' },
+    { id:'secScenario', label:'情景' },
+    { id:'secChain', label:'推演' },
+    { id:'secRadar', label:'风险' },
+    { id:'secSignals', label:'清单' },
+    { id:'secSens', label:'敏感性' },
+    { id:'secInsight', label:'内核' }
+  ];
+  /* 当前可跳转章节（AI 模式末尾多一个「追问」） */
+  function jumpList(){
+    var list = JUMP_SECTIONS.slice();
+    if (mode === 'ai') list.push({ id:'followupZone', label:'追问' });
+    return list;
+  }
+  var navActiveId = 'verdictCard';
+  function renderJumpBar(){
+    if (!fabNav) return;
+    var list = jumpList();
+    var h = '';
+    list.forEach(function(s, i){
+      h += '<button type="button" class="fab-item" data-action="navPick" data-target="' + s.id + '">' +
+           '<span class="fab-item__n">' + ('0' + (i + 1)).slice(-2) + '</span>' +
+           '<span class="fab-item__t">' + s.label + '</span></button>';
+    });
+    if (fabList) fabList.innerHTML = h;
+    fabNav.hidden = false;
+    markJumpActive(navActiveId);
+  }
+  function markJumpActive(id){
+    navActiveId = id;
+    var list = jumpList();
+    var idx = 0;
+    for (var i = 0; i < list.length; i++){ if (list[i].id === id){ idx = i; break; } }
+    if (fabNum) fabNum.textContent = ('0' + (idx + 1)).slice(-2);
+    if (fabName) fabName.textContent = (list[idx] && list[idx].label) || '';
+    if (fabList){
+      var items = fabList.querySelectorAll('.fab-item');
+      for (var k = 0; k < items.length; k++) items[k].classList.toggle('is-active', items[k].getAttribute('data-target') === id);
+    }
+  }
+  function openNav(){
+    if (!fabNav) return;
+    renderJumpBar();
+    fabNav.classList.add('is-open');
+    fabMenu && fabMenu.classList.add('is-open');
+    fabCatcher && fabCatcher.classList.add('is-open');
+  }
+  function closeNav(){
+    fabNav && fabNav.classList.remove('is-open');
+    fabMenu && fabMenu.classList.remove('is-open');
+    fabCatcher && fabCatcher.classList.remove('is-open');
+  }
+  /* 在胶囊上上下滑动 → 上一章 / 下一章 */
+  (function bindFabSwipe(){
+    if (!fabPill) return;
+    var sy = null, moved = false;
+    fabPill.addEventListener('touchstart', function(e){
+      if (e.touches.length !== 1) return;
+      sy = e.touches[0].clientY; moved = false;
+    }, { passive:true });
+    fabPill.addEventListener('touchmove', function(e){
+      if (sy === null || !e.touches.length) return;
+      if (Math.abs(e.touches[0].clientY - sy) > 5) moved = true;
+    }, { passive:true });
+    fabPill.addEventListener('touchend', function(e){
+      if (sy === null) return;
+      var dy = (e.changedTouches && e.changedTouches.length) ? (e.changedTouches[0].clientY - sy) : 0;
+      sy = null;
+      if (!moved || Math.abs(dy) < 14) return;  /* 没滑动 = 点击，交给 navToggle */
+      var list = jumpList();
+      var idx = 0;
+      for (var i = 0; i < list.length; i++){ if (list[i].id === navActiveId){ idx = i; break; } }
+      var ni = idx + (dy < 0 ? 1 : -1);
+      if (ni >= 0 && ni < list.length) scrollToSection(list[ni].id);
+    }, { passive:true });
+  })();
+
+  function renderAllViz(){
+    if (!lastResult) return;
+    // 概率视图
+    $('pane-prob').innerHTML = viz.probChart(lastResult);
+    // 风险雷达
+    renderRadar();
+    // 推演时间线
+    $('pane-chain').innerHTML = viz.chainTimeline(lastResult, chainFocus);
+    // 情景
+    $('pane-scenario').innerHTML = lastScenario ? viz.scenarioBoard(lastScenario) : vizEmpty('情景分析未就绪');
+    // 信号看板
+    renderSignals();
+    // 敏感性
+    renderSens();
+    // 内核透视
+    $('pane-insight').innerHTML = viz.insightCards(lastResult);
+  }
+
+  function renderRadar(){
+    $('pane-radar').innerHTML = viz.riskRadar(lastResult, radarFocus);
+  }
+
+  function renderSignals(){
+    // 按问题隔离勾选状态
+    var key = String(currentQuestion).slice(0, 40);
+    if (signalKeyForQuestion !== key){
+      signalKeyForQuestion = key;
+      var all = loadSignals();
+      signalChecked = all[key] || {};
+    }
+    $('pane-signals').innerHTML = viz.signalBoard(lastResult, signalChecked);
+  }
+
+  function renderSens(){
+    if (sensLive === null){
+      // 现状：直接用基线结果
+      sensLive = { paths:lastResult.paths, posteriors:lastResult.prob.posteriors.slice(), bestIdx:lastResult.prob.bestIdx };
+    }
+    $('pane-sens').innerHTML = viz.sensitivityPanel(lastSens, sensLevels, sensLive);
+  }
+
+  function vizEmpty(msg){
+    return '<div class="viz-empty"><div class="viz-empty__icon">◌</div>' + esc(msg) + '</div>';
+  }
+
+  function recomputeSens(){
+    if (!lastResult) return;
+    var r = core.recomputeKnobs(sensLevels);
+    if (r && r.posteriors){
+      sensLive = { paths:r.paths, posteriors:r.posteriors, bestIdx:r.bestIdx };
+      // 只更新实时条，不整块重绘（避免滑块失焦）
+      var live = $('pane-sens').querySelector('.sens-live');
+      if (live){
+        var tmp = document.createElement('div');
+        tmp.innerHTML = viz.sensitivityPanel(lastSens, sensLevels, sensLive);
+        var newLive = tmp.querySelector('.sens-live');
+        if (newLive) live.replaceWith(newLive);
+      }
+    }
+  }
+
+  /* ---------- 模式切换 ----------
+     模式只在设置面板里选择（默认 AI），结果页不再放切换框。
+     persist=true 表示把当前方式写入默认偏好并保存。 */
+  function setMode(next, persist){
+    mode = next === 'ai' ? 'ai' : 'local';
+    syncModeButtons(mode);
+    modeBadge.textContent = mode === 'ai' ? 'AI 深度分析' : '本地内核';
+    if (persist){
+      settingsMode = mode;
+      persistConfig();
+    }
+  }
+
+  /* ---------- 复制 ---------- */
+  /* 以前只复制 fullText（AI 流式文本），本地内核模式下它是空的，
+     点了等于什么都没发生。现在按「AI 原文 → 渲染后正文」取，并给出反馈。 */
+  var copyTimer = 0;
+  function flashCopy(btn, msg){
+    if (!btn) return;
+    if (!btn.getAttribute('data-label')) btn.setAttribute('data-label', btn.textContent);
+    clearTimeout(copyTimer);
+    btn.textContent = msg;
+    btn.classList.add('is-copied');
+    copyTimer = setTimeout(function(){
+      btn.textContent = btn.getAttribute('data-label') || '复制';
+      btn.classList.remove('is-copied');
+    }, 1600);
+  }
+
+  /* 生成"完整结论"纯文本：固定 = 问题 + 结论摘要 + 完整报告。
+     和当前停在哪个视图无关，复制/导出都用这一份，行为可预期。 */
+  function buildShareText(){
+    var parts = [];
+    if (currentQuestion) parts.push('我的问题：' + currentQuestion);
+    var sv = snapshotVerdictText(lastResult);
+    if (sv) parts.push('结论摘要\n' + sv);
+    var body = (paneReport && paneReport.innerText ? paneReport.innerText : (fullText || '')) || '';
+    body = body.replace(/\u00a0/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (body) parts.push('完整推演\n' + body);
+    return parts.join('\n\n').replace(/^\s+|\s+$/g, '');
+  }
+
+  function copyResult(){
+    /* 复制完整结论（所见即所得的纯文本，不带 ## 和 | 这些符号）。 */
+    var text = buildShareText();
+    if (!text){ flashCopy(copyBtn, '没有内容'); return; }
+
+    /* 先走同步的 execCommand：微信内置浏览器、iOS Safari 都认这条，
+       而且不依赖手势链，比异步 clipboard API 稳。 */
+    function legacy(){
+      var ok = false;
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;outline:none;opacity:0;font-size:16px;';
+      document.body.appendChild(ta);
+      var sel = document.getSelection ? document.getSelection() : null;
+      var prev = (sel && sel.rangeCount) ? sel.getRangeAt(0) : null;
+      ta.select();
+      try { ta.setSelectionRange(0, 999999); } catch (e) {}
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (sel && prev){ try { sel.removeAllRanges(); sel.addRange(prev); } catch (e) {} }
+      return ok;
+    }
+
+    if (legacy()){ flashCopy(copyBtn, '已复制'); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){
+        flashCopy(copyBtn, '已复制');
+      }, function(){
+        flashCopy(copyBtn, '复制失败');
+      });
+    } else {
+      flashCopy(copyBtn, '复制失败');
+    }
+  }
+
+  /* 导出：把"完整结论"写成 .md 文件下载。用 Blob + a.download，
+     不联网、不引外部库，保持单文件零外链的约束。 */
+  function exportResult(){
+    var text = buildShareText();
+    if (!text){ flashCopy(exportBtn, '没有内容'); return; }
+    var md = '# 耐良 · 一次决策推演\n\n' + text + '\n\n---\n\n由耐良本地内核生成 · 百分比为排序估计，仅供参考\n';
+    var stamp = new Date().toISOString().slice(0, 10);
+    var fname = '耐良推演-' + stamp + '.md';
+    try {
+      var blob = new Blob([md], { type:'text/markdown;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function(){ try { URL.revokeObjectURL(url); } catch (e) {} }, 1500);
+      flashCopy(exportBtn, '已导出');
+    } catch (e) {
+      flashCopy(exportBtn, '导出失败');
+    }
+  }
+
+  var promptInput = $('promptInput');
+  var followupSend = $('followupSend');
+
+  /* ---------- 事件委托：document 级，绝不逐个绑按钮 ---------- */
+  document.addEventListener('click', function(e){
+    var el = e.target.closest('[data-action]');
+    if (!el) return;
+    var action = el.getAttribute('data-action');
+
+    switch (action){
+      case 'hotPick':
+        var picked = el.getAttribute('title');
+        if (picked){ promptInput.value = picked; promptInput.focus(); }
+        break;
+
+      case 'hotRefresh':
+        refreshHot(true);
+        break;
+
+      case 'recent':
+        if (Date.now() - recentSwipeSuppress < 350) break;
+        var rowEl = el.closest ? el.closest('.recent-row') : null;
+        if (rowEl && rowEl.classList.contains('is-open')){
+          rowEl.classList.remove('is-open');
+          break;
+        }
+        var ri = parseInt(el.getAttribute('data-index'), 10);
+        var recent = loadRecent();
+        if (recent[ri]){
+          promptInput.value = recent[ri].q;
+          showSnapshot(recent[ri]);
+          promptInput.focus();
+        }
+        break;
+
+      case 'recentDel':
+        var di = parseInt(el.getAttribute('data-index'), 10);
+        var dlist = loadRecent();
+        if (di >= 0 && di < dlist.length){
+          var removedQ = dlist[di].q;
+          addTomb(removedQ);                 /* 先立墓碑：任何写回路径都别想再加回来 */
+          dlist = dlist.filter(function(x){ return x.q !== removedQ; });  /* 按 q 删，防止索引错位删错 */
+          writeRecent(dlist);
+          var szEl = $('snapshotZone');
+          var sqEl = szEl && !szEl.hidden ? szEl.querySelector('.snapshot-card__q') : null;
+          if (sqEl && sqEl.textContent === removedQ) hideSnapshot();
+          renderRecent();
+        }
+        break;
+
+      case 'dismissSnapshot': hideSnapshot(); break;
+
+      case 'replayLocal':
+        var replayQ = promptInput.value.trim();
+        if (replayQ){ setMode('local'); startAnalysis(replayQ); }
+        break;
+
+      case 'navToggle':
+        if (fabNav && fabNav.classList.contains('is-open')) closeNav(); else openNav();
+        break;
+      case 'navClose':
+        closeNav();
+        break;
+      case 'navPick':
+        closeNav();
+        scrollToSection(el.getAttribute('data-target'));
+        break;
+
+      case 'mode':
+        /* 只有设置面板里有模式按钮，切换即写入默认偏好 */
+        setMode(el.getAttribute('data-mode'), true);
+        break;
+
+      case 'start':
+        startAnalysis(promptInput.value.trim());
+        break;
+
+      case 'settings': openSettings(); break;
+      case 'closeSettings': closeSettings(); break;
+
+      case 'openCloud':
+        /* 打开前先保存设置里当前的 Token/仓库，确保读到最新输入 */
+        persistConfig();
+        closeSettings();
+        openCloud();
+        break;
+      case 'closeCloud': closeCloud(); break;
+      case 'cloudReload': cloudLoad(); break;
+      case 'cloudFull':
+        var fi = parseInt(el.getAttribute('data-i'), 10);
+        if (cloudRecords[fi]){
+          var fv = $('cloudv' + fi);
+          if (fv){ fv.classList.toggle('is-full'); el.textContent = fv.classList.contains('is-full') ? '收起' : '完整查看'; }
+        }
+        break;
+      case 'cloudDel':
+        var di = parseInt(el.getAttribute('data-i'), 10);
+        if (el.classList.contains('is-armed')){
+          var cfgD = loadConfig();
+          var next = cloudRecords.filter(function(_, i){ return i !== di; });
+          el.textContent = '删除中…';
+          cloudRead(cfgD).then(function(r){
+            /* 以服务端最新内容为准重新过滤，避免覆盖并发记录 */
+            var fresh = (r.records && r.records.length) ? r.records : cloudRecords;
+            var target = cloudRecords[di];
+            var out = fresh.filter(function(x){ return !(target && x.id === target.id); });
+            return cloudWrite(cfgD, out, r.sha);
+          }).then(function(){
+            cloudRecords = next;
+            renderCloud();
+          }).catch(function(){ renderCloud(); });
+        } else {
+          document.querySelectorAll('[data-action="cloudDel"]').forEach(function(b){ b.classList.remove('is-armed'); b.textContent = '删除'; });
+          el.classList.add('is-armed');
+          el.textContent = '再点一次确认';
+        }
+        break;
+      case 'saveSettings': persistConfig(); closeSettings(); break;
+      case 'theme': applyTheme(el.getAttribute('data-theme-value'), true); break;
+
+      case 'lens':
+        var l = lenses.get(el.getAttribute('data-lens'));
+        setLens(l);
+        break;
+
+      case 'chainFocus':
+        chainFocus = parseInt(el.getAttribute('data-index'), 10) || 0;
+        if (lastResult) $('pane-chain').innerHTML = viz.chainTimeline(lastResult, chainFocus);
+        break;
+
+      case 'prefetchAll':
+        lenses.list().forEach(function(l){ if (l.id !== 'full') enqueueLens(l.id); });
+        pumpQueue();
+        setStatus('正在补齐其余视角');
+        break;
+
+      case 'radarFocus':
+        radarFocus = parseInt(el.getAttribute('data-index'), 10) || 0;
+        renderRadar();
+        break;
+
+      case 'signalCheck':
+        // 由 change 事件处理，这里不重复
+        break;
+
+      case 'sensSlide':
+        // range 点击也可能触发，读取当前值即可（真正的连续更新在 input 事件里）
+        var knob2 = el.getAttribute('data-knob');
+        sensLevels[knob2] = parseInt(el.value, 10) || 0;
+        recomputeSens();
+        break;
+
+      case 'sensReset':
+        sensLevels = { info:0, urgency:0, buffer:0, aversion:0 };
+        sensLive = { paths:lastResult.paths, posteriors:lastResult.prob.posteriors.slice(), bestIdx:lastResult.prob.bestIdx };
+        renderSens();
+        break;
+
+      case 'followupSend':
+        sendFollowup();
+        break;
+
+      case 'stop':
+        if (!running) return;
+        clearTransition();
+        if (primaryBridge){ try { primaryBridge.abort(); } catch (e) {} }
+        running = false;
+        topProgress.classList.add('u-hidden');
+        stopBtn.hidden = true;
+        setStatus('已停止', 'stopped');
+        var stStop = lensStore[lens];
+        if (stStop && stStop.text.trim()) copyBtn.hidden = false;
+        if (exportBtn) exportBtn.hidden = copyBtn.hidden;
+        break;
+
+      case 'back':
+        if (running){ clearTransition(); if (primaryBridge){ try { primaryBridge.abort(); } catch (e) {} } running = false; }
+        resetLensStore();
+        pendingStart = false;
+        topProgress.classList.add('u-hidden');
+        stopBtn.hidden = true;
+        showView('home');
+        break;
+
+      case 'newQuestion':
+        if (running){ clearTransition(); if (primaryBridge){ try { primaryBridge.abort(); } catch (e) {} } running = false; }
+        resetLensStore();
+        pendingStart = false;
+        fullText = '';
+        lastResult = null;
+        lastScenario = null;
+        lastSens = null;
+        paneReport.innerHTML = '';
+        verdictCard.hidden = true;
+        verdictCard.innerHTML = '';
+        setAiZones(false);
+        promptInput.value = '';
+        topProgress.classList.add('u-hidden');
+        stopBtn.hidden = true;
+        copyBtn.hidden = true;
+        if (exportBtn) exportBtn.hidden = copyBtn.hidden;
+        showView('home');
+        setTimeout(function(){ promptInput.focus(); }, 120);
+        break;
+
+      case 'jumpFollowup':
+        scrollToSection('followupZone');
+        if (followupInput) setTimeout(function(){ try { followupInput.focus({ preventScroll:true }); } catch (e) {} }, 120);
+        break;
+
+      case 'copy': copyResult(); break;
+      case 'export': exportResult(); break;
+
+      /* ---------- 对弈模式 ---------- */
+      case 'openChess': openChess(); break;
+      case 'chessBack': chessBack(); break;
+      case 'chessStart': chessStart(); break;
+      case 'chessRestart': chessRestart(); break;
+      case 'chessPick': chessPick(el.getAttribute('data-style')); break;
+      case 'chessSend': chessSend(); break;
+      case 'chessRetry': chessRetry(); break;
+      case 'chessReview': chessReview(); break;
+      case 'chessFinalBack': chessFinalBack(); break;
+      case 'chessVerdictRetry': chessVerdictRetry(); break;
+      case 'chessAnchorToggle':
+        var caEl = $('chessAnchor');
+        if (caEl){
+          var opened = caEl.classList.toggle('is-open');
+          var tg = $('chessAnchorToggle');
+          if (tg) tg.textContent = opened ? '收起' : '展开';
+        }
+        break;
+
+      case 'clearData': clearAllData(); break;
+    }
+  });
+
+  /* 信号勾选：change 事件委托 */
+  document.addEventListener('change', function(e){
+    var el = e.target;
+    if (el && el.classList && el.classList.contains('sig-item__cb')){
+      var key = el.getAttribute('data-key');
+      signalChecked[key] = el.checked;
+      saveSignals();
+      var label = el.closest('.sig-item');
+      if (label) label.classList.toggle('is-checked', el.checked);
+    }
+  });
+
+  document.addEventListener('input', function(e){
+    if (e.target === promptInput){
+      var pe = $('promptError'); if (pe && !pe.hidden) pe.hidden = true;
+    }
+    if (e.target === followupInput){
+      followupInput.style.height = 'auto';
+      followupInput.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+    }
+    if (e.target && e.target.id === 'chessInput'){
+      chessAutoGrow(e.target);
+    }
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-action') === 'sensSlide'){
+      sensLevels[e.target.getAttribute('data-knob')] = parseInt(e.target.value, 10) || 0;
+      recomputeSens();
+    }
+  });
+
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape'){
+      if (fabNav && fabNav.classList.contains('is-open')) closeNav();
+      else if (sheet.classList.contains('is-open')) closeSettings();
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === fabPill){
+      e.preventDefault();
+      openNav();
+    }
+    if (e.key === 'Enter' && e.target === followupInput && !e.shiftKey){
+      e.preventDefault();
+      sendFollowup();
+    }
+    if (e.key === 'Enter' && e.target && e.target.id === 'chessInput' && !e.shiftKey){
+      e.preventDefault();
+      chessSend();
+    }
+  });
+
+  /* ============================================================
+     对弈模式（象棋）：把同一个锚点问题当成一盘棋走一遍
+     黑方 AI 只发问；白方用户按真实情况回答；
+     每回合按 AI 判定给走通概率加/减，80% 破局、20% 将死、8 回合残局判定。
+     ============================================================ */
+  var CHESS_MAX = 8;
+  var CHESS_WIN = 80;
+  var CHESS_LOSE = 20;
+  var chessFlashTimer = 0;
+
+  function chessState(){
+    return {
+      question:'', picked:'', style:'', started:false, busy:false, over:false,
+      result:'', reason:'', prob:50, round:0,
+      moves:[], messages:[], history:[50], peak:50, low:50,
+      lastDelta:null, lastIsOpening:false, err:null,
+      bridge:null, reqId:0,
+      verdict:null, verdictBusy:false, verdictBridge:null, verdictReq:0, review:false
+    };
+  }
+  var chess = chessState();
+
+  /* 三种「陪练」：不是难度，而是三种贴近生活的问法 */
+  var CHESS_STYLES = [
+    { id:'friend', mark:'友', name:'老友夜聊', tag:'温和',
+      desc:'像认识你多年的老朋友，慢慢问你的生活、打算和难处。',
+      fit:'想被听懂、把话说清楚' },
+    { id:'ledger', mark:'账', name:'账房先生', tag:'务实',
+      desc:'不聊情绪，只问数字、时间和退路，一笔一笔帮你算清。',
+      fit:'想看清账、验证可行性' },
+    { id:'sharp', mark:'锋', name:'冷面考官', tag:'尖锐',
+      desc:'不听口号，专挑你回答里的空子，答虚一句就追问到底。',
+      fit:'想被狠狠挑刺、逼出真话' }
+  ];
+  function chessStyle(id){
+    for (var i = 0; i < CHESS_STYLES.length; i++){
+      if (CHESS_STYLES[i].id === id) return CHESS_STYLES[i];
+    }
+    return null;
+  }
+
+  function chessAbortStreams(){
+    if (chess && chess.bridge){ try { chess.bridge.abort(); } catch (e) {} }
+    if (chess && chess.verdictBridge){ try { chess.verdictBridge.abort(); } catch (e) {} }
+    clearTimeout(chessFlashTimer);
+  }
+
+  function chessResetAll(){
+    chessAbortStreams();
+    chess = chessState();
+    var inp = $('chessInput'); if (inp){ inp.value = ''; inp.style.height = ''; inp.disabled = false; }
+    var an = $('chessAnchor'); if (an) an.classList.remove('is-open');
+    var tg = $('chessAnchorToggle'); if (tg) tg.textContent = '展开';
+    var ev = $('chessEval'); if (ev) ev.classList.remove('is-up', 'is-down');
+  }
+  function resetChess(){ chessResetAll(); }
+
+  function chessSystemPrompt(q, styleId){
+    var style = chessStyle(styleId) || CHESS_STYLES[0];
+    var styleLine;
+    if (style.id === 'friend'){
+      styleLine = '【本盘角色 · 老友夜聊】你像用户认识多年的老朋友，语气放松、带点关心，问题从生活细节聊起：最近在忙什么、家里人怎么想、你自己到底在犹豫哪一点。可以顺着他的话接一句，但别附和、别安慰、别说教；该追问的照追问。';
+    } else if (style.id === 'ledger'){
+      styleLine = '【本盘角色 · 账房先生】你像替人算账的账房先生，不聊情绪、不讲道理，只问能算清的东西：多少钱、几个月、每周几小时、截止到哪天、退路要花多少。问题短、干、直指数字和期限，不客套。';
+    } else {
+      styleLine = '【本盘角色 · 冷面考官】你像冷面考官，不听口号，专挑回答里的空处、前后矛盾和没验证过的想当然。语气冷、短、直接，问题永远指向最要命的那个缺口；不嘲讽、不辱骂。';
+    }
+    return [
+      '你是「耐良」棋盘上的执黑棋手，陪用户把一个人生或决策问题当成一盘棋真正走一遍。你不出主意、不安慰、不替用户设想处境；你只负责发问，并看用户答得怎么样。',
+      '',
+      '【锚点问题】' + String(q || '').replace(/\s+/g, ' '),
+      '',
+      styleLine,
+      '角色只改变你的问法和口气，不改变真实的评判尺度：不放水、不虚构、不假设用户没说过的事实。',
+      '',
+      '【对弈方式】',
+      '1. 你是黑方，执黑发问；用户是白方，用自己真实生活里的情况来回答。每次只问一个问题，以一个问号结尾。',
+      '2. 只问关于用户真实情况的问题：他实际做了什么、手上有多少、时间怎么排、和谁谈过、退路是什么、哪些还没验证。严禁虚构场景、假设性难题或替用户编造处境——不要写「如果三个月后客户拖款怎么办」「假如房东涨租」这种假设题，也绝不假设用户没说过的事实。',
+      '3. 每个问题都要由锚点问题和用户已经给出的回答自然引出：先接住他刚说的，再问那个还没交代清楚、又直接决定这条路走不走得通的实事。已经问过、已经答过的不要重复问，可以往深一层，或换一块还没交代的地方问。',
+      '4. 严格评判用户上一答，并据此给概率：具体、可验证、显示已经准备好或有退路的，判正分；空话、口号、回避、答非所问的，判负分；如实但暴露出明显缺口（没存款、没谈过、没试过）的，按缺口大小判负或小幅变化，不指责也不给安慰分。不要因为回答简短就扣分，要看他讲的是不是实情、具体到什么程度。',
+      '5. delta 是这一答让「走通概率」变化的百分点，整数，范围 -16 到 +16：漂亮拆解 +10~+16；具体扎实、有准备 +4~+9；勉强及格 +1~+3；如实但露出缺口 -1~-8；空泛喊口号 -1~-5；回避或答非所问 -6~-10；明显不切实际或会把事情搞砸 -11~-16。不要每手都给极端分。',
+      '6. 走通概率由系统记分，初始 50%：到 80% 破局成功，跌到 20% 将死失败，最多 8 个回合。你的评分要让概率变化与理由相称，不放水也不无理由碾压。',
+      '7. 语气遵循【本盘角色】，但都克制、简短，不嘲讽、不鸡汤、不说教。',
+      '',
+      '【输出格式】只输出一个 JSON 对象，不要 Markdown 代码块，不要任何解释或前后缀。所有字段用简体中文：',
+      '{"move":"这一问的招式名，2~6 个汉字，如 问底牌/探退路/问现金流/验真伪","read":"对用户上一答的点评，1~2 句：答得实不实、缺了什么；开局时为空字符串","label":"对用户上一答的定性，4 个字以内，如 扎实/空话/答到点上/回避；开局时为 开局","delta":0,"question":"你这一步要向用户提的一个问题，1~2 句、只问一件事、以问号结尾；只能问他的真实情况，不得虚构场景","why":"为什么现在必须问清这一个问题，1 句"}',
+      '（字段名必须是 question；delta 填整数，开局时 delta 必须为 0。）'
+    ].join('\n');
+  }
+
+  function chessParseJSON(raw){
+    if (!raw) return null;
+    var s = String(raw).trim();
+    s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+    try {
+      var o = JSON.parse(s);
+      if (o && typeof o === 'object' && !Array.isArray(o)) return o;
+    } catch (e) {}
+    var a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a !== -1 && b > a){
+      try {
+        var o2 = JSON.parse(s.slice(a, b + 1));
+        if (o2 && typeof o2 === 'object' && !Array.isArray(o2)) return o2;
+      } catch (e2) {}
+    }
+    return null;
+  }
+
+  function chessText(v, max){
+    if (v === undefined || v === null) return '';
+    if (typeof v === 'object'){ try { v = JSON.stringify(v); } catch (e) { v = ''; } }
+    var t = String(v).replace(/\r/g, '').trim();
+    if (max && t.length > max) t = t.slice(0, max - 1) + '…';
+    return t;
+  }
+
+  function chessFallbackMove(raw, isOpening){
+    var txt = chessText(raw, 800);
+    return {
+      move:'未命名之招',
+      read: isOpening ? '' : '这一答没能读出明确评判，概率暂不变。',
+      label: isOpening ? '开局' : '未判定',
+      delta: 0,
+      challenge: txt || 'AI 这一手没有留下可读的问题，可以点「重试这一问」。',
+      why:'',
+      parsed:false
+    };
+  }
+
+  function chessNormalize(obj, raw, isOpening){
+    if (!obj) return chessFallbackMove(raw, isOpening);
+    var delta = parseInt(obj.delta, 10);
+    if (isNaN(delta)) delta = 0;
+    if (isOpening) delta = 0;
+    delta = Math.max(-16, Math.min(16, delta));
+    var m = {
+      move: chessText(obj.move, 14) || (isOpening ? '第一手' : '落子'),
+      read: isOpening ? '' : chessText(obj.read, 420),
+      label: isOpening ? '开局' : (chessText(obj.label, 12) || '已应'),
+      delta: delta,
+      challenge: chessText(obj.question || obj.challenge || obj.threat, 600),
+      why: chessText(obj.why, 320),
+      parsed:true
+    };
+    if (!m.challenge) return chessFallbackMove(raw, isOpening);
+    return m;
+  }
+
+  function chessCheckEnd(){
+    if (chess.prob >= CHESS_WIN){
+      chess.over = true; chess.result = 'win'; chess.reason = '破局'; return;
+    }
+    if (chess.prob <= CHESS_LOSE){
+      chess.over = true; chess.result = 'lose'; chess.reason = '将死'; return;
+    }
+    if (chess.round >= CHESS_MAX){
+      chess.over = true;
+      chess.reason = '残局判定';
+      chess.result = chess.prob >= 60 ? 'win' : (chess.prob >= 40 ? 'draw' : 'lose');
+    }
+  }
+
+  function chessAsk(isOpening){
+    var cfg = loadConfig();
+    chess.lastIsOpening = !!isOpening;
+    if (!cfg.apiKey){
+      chess.busy = false;
+      chess.err = { title:'还没配置 AI，落不了子', lines:['到「设置」里填上 API Key 和模型，再回来接着下。'] };
+      renderChess();
+      return;
+    }
+    chess.busy = true;
+    chess.err = null;
+    var myReq = ++chess.reqId;
+    renderChess();
+
+    var acc = '';
+    var bridge = new AIBridge();
+    chess.bridge = bridge;
+    bridge.stream({
+      baseUrl: cfg.baseUrl,
+      apiKey: cfg.apiKey,
+      model: cfg.model,
+      messages: chess.messages.slice(),
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        if (myReq !== chess.reqId) return;
+        chess.bridge = null;
+        chess.busy = false;
+        chessOnReply(acc, isOpening);
+      },
+      onError: function(info){
+        if (myReq !== chess.reqId) return;
+        chess.bridge = null;
+        chess.busy = false;
+        if (info && info.type === 'abort') return;
+        chess.err = info || { title:'AI 没有回应', lines:['稍等片刻，再重试这一问。'] };
+        renderChess();
+      }
+    });
+  }
+
+  function chessAskVerdict(){
+    if (!chess.over || chess.verdictBusy) return;
+    if (chess.verdict && chess.verdict.state === 'loading') return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){
+      chess.verdict = { state:'error', msg:'没有可用的 AI 配置，无法生成终局说明。' };
+      renderChess();
+      return;
+    }
+    chess.verdictBusy = true;
+    chess.verdict = { state:'loading' };
+    var myReq = ++chess.verdictReq;
+    var msgs = chess.messages.slice();
+    msgs.push({ role:'user', content: chessVerdictPrompt() });
+    var acc = '';
+    renderChess();
+
+    var bridge = new AIBridge();
+    chess.verdictBridge = bridge;
+    bridge.stream({
+      baseUrl: cfg.baseUrl,
+      apiKey: cfg.apiKey,
+      model: cfg.model,
+      messages: msgs,
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        if (myReq !== chess.verdictReq) return;
+        chess.verdictBusy = false;
+        chess.verdictBridge = null;
+        var obj = chessParseJSON(String(acc || '').trim());
+        if (obj && (obj.summary || obj.title || obj.advice)){
+          chess.verdict = {
+            state:'done',
+            title: chessText(obj.title, 48),
+            summary: chessText(obj.summary, 460),
+            advice: chessText(obj.advice, 180)
+          };
+        } else {
+          chess.verdict = { state:'error', msg:'终局说明没有生成出来，但棋局结果已定。' };
+        }
+        renderChess();
+      },
+      onError: function(info){
+        if (myReq !== chess.verdictReq) return;
+        chess.verdictBusy = false;
+        chess.verdictBridge = null;
+        if (info && info.type === 'abort') return;
+        chess.verdict = { state:'error', msg:'终局说明没连上，但棋局结果已定。' };
+        renderChess();
+      }
+    });
+  }
+
+  function chessVerdictPrompt(){
+    var style = chessStyle(chess.style);
+    var resWord = chess.result === 'win' ? '破局（用户赢）' : (chess.result === 'lose' ? '未走通（用户输）' : '悬而未决（平）');
+    return [
+      '这盘棋已经终局。系统判定：' + resWord + '；最终走通概率 ' + chess.prob + '%，共走了 ' + chess.round + ' 回合，最高 ' + chess.peak + '%，最低 ' + chess.low + '%。',
+      '请你以本盘角色「' + (style ? style.name : '棋手') + '」的口吻，做最后的终局说明：这盘棋为什么是这个结果，关键在哪几答，用户哪几处答得实、哪几处答得虚。只基于用户在这盘棋里真实说过的内容，不编造、不假设。',
+      '再给一条离开棋盘后最该马上去做或核实的动作，必须具体可执行。',
+      '只输出一个 JSON 对象，不要 Markdown 代码块，不要前后缀：',
+      '{"title":"一句话结论，8~18 字，点明这盘为什么走通或没走通","summary":"2~4 句整盘复盘，说清关键转折和答得虚实","advice":"离开棋盘后最该去做或核实的一件事，1 句"}'
+    ].join('\n');
+  }
+
+  function chessOnReply(raw, isOpening){
+    var rawTrim = String(raw || '').trim();
+    var obj = chessParseJSON(rawTrim);
+    var m = chessNormalize(obj, rawTrim, isOpening);
+
+    chess.messages.push({ role:'assistant', content: rawTrim || '{}' });
+    m.who = 'ai';
+    m.n = chess.moves.length + 1;
+    if (isOpening){ m.delta = 0; m.label = '开局'; m.read = ''; }
+
+    if (!isOpening){
+      var old = chess.prob;
+      var np = Math.max(3, Math.min(97, old + m.delta));
+      m.delta = np - old;
+      chess.prob = np;
+      chess.round += 1;
+      chess.history.push(np);
+      chess.peak = Math.max(chess.peak, np);
+      chess.low = Math.min(chess.low, np);
+      chess.lastDelta = m.delta;
+    }
+
+    chess.moves.push(m);
+    chessCheckEnd();
+    renderChess();
+    if (!isOpening) chessFlashDelta(m.delta);
+    if (chess.over && !chess.verdict && !chess.verdictBusy) chessAskVerdict();
+    else requestAnimationFrame(chessScrollBottom);
+  }
+
+  function chessFlashDelta(delta){
+    var ev = $('chessEval');
+    if (!ev) return;
+    ev.classList.remove('is-up', 'is-down');
+    if (delta > 0) ev.classList.add('is-up');
+    else if (delta < 0) ev.classList.add('is-down');
+    clearTimeout(chessFlashTimer);
+    chessFlashTimer = setTimeout(function(){
+      var cur = $('chessEval'); if (cur) cur.classList.remove('is-up', 'is-down');
+    }, 1700);
+  }
+
+  function chessAutoGrow(el){
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 112) + 'px';
+  }
+
+  function chessScrollBottom(){
+    var feed = $('chessFeed');
+    if (feed) feed.scrollTop = feed.scrollHeight;
+  }
+
+  function openChess(){
+    if (!currentQuestion) return;
+    if (chess.question && chess.question !== currentQuestion){
+      chessResetAll();
+    }
+    if (!chess.question) chess.question = currentQuestion;
+    showView('chess');
+    if (typeof closeNav === 'function') closeNav();
+    if (fabNav) fabNav.hidden = true;
+    renderChess();
+  }
+
+  function chessBack(){
+    showView('result');
+    if (fabNav) fabNav.hidden = false;
+    updateChessCta();
+  }
+
+  function chessPick(id){
+    if (chess.started) return;
+    if (!chessStyle(id)) return;
+    chess.picked = id;
+    renderChess();
+  }
+
+  function chessStart(){
+    if (chess.busy) return;
+    if (chess.started && !chess.over) return;
+    var style = chessStyle(chess.picked || chess.style);
+    if (!style){ renderChess(); return; }
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+
+    chessAbortStreams();
+    var q = chess.question || currentQuestion || '';
+    chess = chessState();
+    chess.question = q;
+    chess.style = style.id;
+    chess.picked = style.id;
+    chess.started = true;
+    chess.prob = 50;
+    chess.round = 0;
+    chess.peak = 50;
+    chess.low = 50;
+    chess.history = [50];
+    chess.moves = [];
+    chess.messages = [
+      { role:'system', content: chessSystemPrompt(chess.question, style.id) },
+      { role:'user', content:'我执白，已经把这个问题摆上棋盘。请先问我第一个问题：为了判断这条路能不能走通，我现在最该先交代清楚的一件事是什么？只问这一个问题，只输出 JSON。' }
+    ];
+    chess.err = null;
+    chessAsk(true);
+  }
+
+  /* 「重开」：回到选对手的那一页，可以换一种问法再来 */
+  function chessRestart(){
+    var q = chess.question || currentQuestion || '';
+    var keepPick = chess.style || chess.picked || '';
+    chessAbortStreams();
+    chess = chessState();
+    chess.question = q;
+    chess.picked = keepPick;
+    var inp = $('chessInput'); if (inp){ inp.value = ''; inp.style.height = ''; inp.disabled = false; }
+    var an = $('chessAnchor'); if (an) an.classList.remove('is-open');
+    var tg = $('chessAnchorToggle'); if (tg) tg.textContent = '展开';
+    var ev = $('chessEval'); if (ev) ev.classList.remove('is-up', 'is-down');
+    renderChess();
+  }
+
+  function chessReview(){
+    if (!chess.over) return;
+    chess.review = true;
+    renderChess();
+  }
+  function chessFinalBack(){
+    chess.review = false;
+    renderChess();
+  }
+  function chessVerdictRetry(){
+    if (!chess.over || chess.verdictBusy) return;
+    chess.verdict = null;
+    chessAskVerdict();
+  }
+
+  function chessRetry(){
+    if (chess.busy) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    if (!chess.messages.length){ chessStart(); return; }
+    chessAsk(chess.lastIsOpening);
+  }
+
+  function chessSend(){
+    if (chess.busy || chess.over || !chess.started) return;
+    if (!chess.moves.length) return;
+    var inp = $('chessInput');
+    if (!inp) return;
+    var text = inp.value.trim();
+    if (!text){
+      inp.classList.remove('is-shake');
+      void inp.offsetWidth;
+      inp.classList.add('is-shake');
+      try { inp.focus(); } catch (e) {}
+      return;
+    }
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+
+    var ply = chess.moves.length + 1;
+    chess.moves.push({ who:'me', n:ply, text:text });
+    chess.messages.push({
+      role:'user',
+      content:'[第 ' + (chess.round + 1) + ' 回合 · 当前走通概率 ' + chess.prob + '%]\n我的回答：' + text
+    });
+    inp.value = '';
+    inp.style.height = '';
+    chess.err = null;
+    chessAsk(false);
+  }
+
+  function chessChooseHTML(){
+    var hasKey = !!loadConfig().apiKey;
+    var picked = chessStyle(chess.picked);
+    var h = '<div class="chess-choose">';
+    h += '<div class="chess-choose__eyebrow">开局之前 · 选一个对手</div>';
+    h += '<h2 class="chess-choose__title">这盘棋，想让谁来问你？</h2>';
+    h += '<p class="chess-choose__desc">同一个问题，三种问法。选一个你听得进去的，点确定再开局。</p>';
+    h += '<div class="chess-pick-list" role="radiogroup" aria-label="选择对弈风格">';
+    CHESS_STYLES.forEach(function(st){
+      var on = !!(picked && picked.id === st.id);
+      h += '<button type="button" class="chess-pick' + (on ? ' is-on' : '') + '" data-action="chessPick" data-style="' + st.id + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '">';
+      h += '<span class="chess-pick__mark" aria-hidden="true">' + st.mark + '</span>';
+      h += '<span class="chess-pick__body">';
+      h += '<span class="chess-pick__top"><b>' + esc(st.name) + '</b><em>' + esc(st.tag) + '</em></span>';
+      h += '<span class="chess-pick__desc">' + esc(st.desc) + '</span>';
+      h += '<span class="chess-pick__fit">适合：' + esc(st.fit) + '</span>';
+      h += '</span>';
+      h += '<span class="chess-pick__radio" aria-hidden="true"></span>';
+      h += '</button>';
+    });
+    h += '</div>';
+    h += '<div class="chess-choose__foot">';
+    if (picked){
+      var goTxt = hasKey ? '确定，开始对弈' : '确定，去填 API Key';
+      h += '<button type="button" class="btn btn--primary chess-choose__go" data-action="chessStart">' + goTxt + '</button>';
+    } else {
+      h += '<button type="button" class="btn btn--primary chess-choose__go" disabled>先选一种对手</button>';
+    }
+    h += '</div>';
+    h += '<p class="chess-choose__note">规则：AI 一次只问一个关于你真实情况的问题，你据实回答；每答一题走通概率涨或跌，到 80% 破局，跌到 20% 将死，8 回合走完按残局判定。</p>';
+    h += '</div>';
+    return h;
+  }
+
+  function chessReviewBarHTML(){
+    return '<div class="chess-review-bar"><span>正在回看这盘棋谱 · 终局说明已收起</span><button type="button" data-action="chessFinalBack">回到终局页</button></div>';
+  }
+
+  function chessErrHTML(err){
+    var h = '<div class="chess-err">';
+    h += '<div class="chess-err__tag">落子失败</div>';
+    h += '<h3 class="chess-err__title">' + esc((err && err.title) || 'AI 没有回应') + '</h3>';
+    var lines = (err && err.lines) || [];
+    if (lines.length){
+      h += '<ul class="chess-err__lines">';
+      lines.forEach(function(x){ h += '<li>' + esc(x) + '</li>'; });
+      h += '</ul>';
+    }
+    h += '<div class="chess-err__acts">';
+    h += '<button type="button" class="btn btn--primary btn--sm" data-action="chessRetry">重试这一问</button>';
+    h += '<button type="button" class="btn btn--ghost btn--sm" data-action="settings">去设置</button>';
+    h += '</div></div>';
+    return h;
+  }
+
+  function chessMoveHTML(m){
+    if (m.who === 'me'){
+      return '<div class="cmove cmove--me">' +
+        '<div class="cmove__meta"><span class="cmove__who">白 · 你</span>' +
+        '<span class="cmove__no">第 ' + m.n + ' 手</span></div>' +
+        '<p class="cmove__say">' + esc(m.text) + '</p></div>';
+    }
+    var h = '<div class="cmove cmove--ai">';
+    h += '<div class="cmove__meta"><span class="cmove__who">黑 · AI</span>' +
+         '<span class="cmove__move">' + esc(m.move) + '</span>' +
+         '<span class="cmove__no">第 ' + m.n + ' 手</span></div>';
+    if (m.n > 1 && (m.read || m.label)){
+      var cls = m.delta > 0 ? 'is-up' : (m.delta < 0 ? 'is-down' : 'is-zero');
+      h += '<div class="cmove__review"><div class="cmove__review-head">' +
+           '<span>你的回答 · <b>' + esc(m.label || '已答') + '</b></span>' +
+           '<span class="cmove__delta ' + cls + '">' + (m.delta > 0 ? '+' : '') + m.delta + '</span></div>';
+      if (m.read) h += '<p>' + esc(m.read) + '</p>';
+      h += '</div>';
+    }
+    h += '<p class="cmove__threat">' + esc(m.challenge) + '</p>';
+    if (m.why) h += '<p class="cmove__why"><span class="cmove__why-tag">为什么问这个</span>' + esc(m.why) + '</p>';
+    h += '</div>';
+    return h;
+  }
+
+  function chessTypingHTML(){
+    var txt = chess.moves.length ? 'AI 正在看你的回答…' : 'AI 正在想第一个问题…';
+    return '<div class="cmove cmove--typing"><span class="chess-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>' + txt + '</span></div>';
+  }
+
+  function chessFinalMeta(){
+    var res = chess.result || 'draw';
+    var tag, seal, title, desc;
+    if (res === 'win'){
+      seal = '胜';
+      if (chess.reason === '残局判定'){
+        tag = '终局 · 残局判定 · 胜';
+        title = '八回合走完，局面归你';
+        desc = '走通概率停在 ' + chess.prob + '%，八回合走完，局面仍在你这边。';
+      } else {
+        tag = '终局 · 破局 · 胜';
+        title = '这条路，你走通了';
+        desc = '走通概率到了 ' + chess.prob + '%。不是被说服的，是你自己一答一答走通的。';
+      }
+    } else if (res === 'lose'){
+      seal = '负';
+      if (chess.reason === '将死'){
+        tag = '终局 · 将死 · 负';
+        title = '这一路，被将住了';
+        desc = '走通概率跌到 ' + chess.prob + '%。这不代表问题无解，只代表现在这些回答还撑不住这条路。';
+      } else {
+        tag = '终局 · 残局判定 · 负';
+        title = '八回合走完，还没走通';
+        desc = '走通概率停在 ' + chess.prob + '%。哪些地方还悬着，这盘已经替你看出来了。';
+      }
+    } else {
+      seal = '和';
+      tag = '终局 · 悬而未决';
+      title = '棋走到这里，还没分出胜负';
+      desc = '走通概率停在 ' + chess.prob + '%。有些问题一盘棋下不完——回现实里，去验证那几个还没答案的信号。';
+    }
+    return { res:res, tag:tag, seal:seal, title:title, desc:desc };
+  }
+
+  function chessFinalHTML(){
+    var meta = chessFinalMeta();
+    var style = chessStyle(chess.style);
+    var v = chess.verdict || { state:'loading' };
+    var title = (v.state === 'done' && v.title) ? v.title : meta.title;
+    var h = '<div class="chess-final chess-final--' + meta.res + '">';
+    h += '<div class="chess-final__card">';
+    h += '<div class="chess-final__hero">';
+    h += '<div class="chess-final__seal" aria-hidden="true">' + meta.seal + '</div>';
+    h += '<div class="chess-final__tag">' + esc(meta.tag) + '</div>';
+    h += '<h2 class="chess-final__title">' + esc(title) + '</h2>';
+    h += '<p class="chess-final__sub">AI 执黑 · 你执白' + (style ? (' · 对手：' + esc(style.name)) : '') + '</p>';
+    if (v.state === 'loading'){
+      h += '<div class="chess-final__loading"><span class="chess-dots" aria-hidden="true"><i></i><i></i><i></i></span> AI 正在复盘整盘棋…</div>';
+    } else if (v.state === 'error'){
+      h += '<p class="chess-final__summary is-fallback">' + esc(meta.desc) + '</p>';
+      h += '<button type="button" class="chess-final__retry" data-action="chessVerdictRetry">重试生成终局说明</button>';
+    } else {
+      if (v.summary) h += '<p class="chess-final__summary">' + esc(v.summary) + '</p>';
+      else h += '<p class="chess-final__summary is-fallback">' + esc(meta.desc) + '</p>';
+      if (v.advice){
+        h += '<div class="chess-final__advice"><span>离开棋盘，先做这一件</span><p>' + esc(v.advice) + '</p></div>';
+      }
+    }
+    h += '</div>';
+    h += '<div class="chess-final__stats">';
+    h += '<div class="chess-final__stat"><b>' + chess.prob + '%</b><span>最终概率</span></div>';
+    h += '<div class="chess-final__stat"><b>' + chess.round + '</b><span>回合</span></div>';
+    h += '<div class="chess-final__stat"><b>' + chess.peak + '%</b><span>最高</span></div>';
+    h += '<div class="chess-final__stat"><b>' + chess.low + '%</b><span>最低</span></div>';
+    h += '</div>';
+    h += '<div class="chess-final__acts">';
+    h += '<button type="button" class="btn btn--primary" data-action="chessRestart">换个对手，再来一盘</button>';
+    h += '<div class="chess-final__acts-row">';
+    h += '<button type="button" class="btn" data-action="chessReview">回看棋谱</button>';
+    h += '<button type="button" class="btn" data-action="chessBack">回到报告</button>';
+    h += '</div></div>';
+    h += '</div>';
+    h += '<p class="chess-final__note">输赢由 AI 逐答判定，走通概率是对弈推演值，不构成现实决策依据。</p>';
+    h += '</div>';
+    return h;
+  }
+
+  function renderChessEval(){
+    var probEl = $('chessProb'), fill = $('chessProbFill'), roundEl = $('chessRound');
+    var deltaEl = $('chessDelta');
+    if (probEl) probEl.innerHTML = String(chess.prob) + '<small>%</small>';
+    if (fill) fill.style.width = Math.max(2, chess.prob) + '%';
+    if (deltaEl){
+      if (chess.lastDelta === null || chess.lastDelta === undefined){
+        deltaEl.hidden = true;
+        deltaEl.textContent = '';
+        deltaEl.className = 'chess-eval__delta';
+      } else {
+        var d = chess.lastDelta;
+        deltaEl.hidden = false;
+        deltaEl.textContent = (d > 0 ? '+' : '') + d;
+        deltaEl.className = 'chess-eval__delta ' + (d > 0 ? 'is-up' : (d < 0 ? 'is-down' : 'is-zero'));
+      }
+    }
+    if (roundEl){
+      var label;
+      if (!chess.started) label = '未开局';
+      else if (chess.over) label = chess.round ? ('终局 · 共 ' + chess.round + ' 回合') : '终局';
+      else if (chess.busy) label = chess.moves.length ? ('第 ' + (chess.round + 1) + ' 回合') : '开局';
+      else if (chess.round === 0) label = '开局';
+      else label = '第 ' + chess.round + ' / ' + CHESS_MAX + ' 回合';
+      roundEl.textContent = label;
+    }
+  }
+
+  function renderChessFeed(){
+    var feed = $('chessFeed');
+    if (!feed) return;
+    var h = '';
+    if (!chess.started && !chess.err && !chess.busy){
+      h += chessChooseHTML();
+    } else {
+      if (chess.over && chess.review) h += chessReviewBarHTML();
+      if (chess.err) h += chessErrHTML(chess.err);
+      chess.moves.forEach(function(m){ h += chessMoveHTML(m); });
+      if (chess.busy) h += chessTypingHTML();
+    }
+    feed.innerHTML = h;
+  }
+
+  function renderChessDock(){
+    var dock = $('chessDock');
+    if (!dock) return;
+    var show = chess.started && chess.moves.length > 0 && !chess.over && !chess.err;
+    if (chess.busy && chess.moves.length > 0) show = true;
+    dock.hidden = !show;
+    if (!show) return;
+    var inp = $('chessInput'), btn = $('chessSend'), hint = $('chessHint');
+    if (hint) hint.textContent = chess.busy ? 'AI 正在看你的回答…' : '按真实情况答，越具体越认账：数字、时间点、已经做过的事、退路。';
+    if (inp){
+      inp.disabled = !!chess.busy;
+      inp.placeholder = chess.busy ? 'AI 正在读你的回答…' : '按你的真实情况回答这个问题…';
+    }
+    if (btn){
+      btn.disabled = !!chess.busy;
+      btn.textContent = chess.busy ? '判分中' : '回答';
+    }
+  }
+
+  function renderChess(){
+    var qEl = $('chessAnchorQ');
+    if (qEl) qEl.textContent = chess.question || currentQuestion || '（还没有问题）';
+    var tg = $('chessAnchorToggle');
+    var qLen = (chess.question || currentQuestion || '').length;
+    if (tg) tg.hidden = qLen <= 46;
+    var tagEl = document.querySelector('.chess-anchor__tag');
+    if (tagEl){
+      var tagStyle = chessStyle(chess.style || chess.picked);
+      tagEl.textContent = tagStyle ? ('对弈 · ' + tagStyle.name) : '对弈 · 锚点问题';
+    }
+    renderChessEval();
+    var finalEl = $('chessFinal');
+    var showFinal = !!(chess.started && chess.over && !chess.review);
+    if (finalEl){
+      finalEl.hidden = !showFinal;
+      if (showFinal) finalEl.innerHTML = chessFinalHTML();
+    }
+    var restartBtn = $('chessRestartBtn');
+    if (restartBtn) restartBtn.hidden = !chess.started;
+    var feedEl = $('chessFeed');
+    if (feedEl) feedEl.hidden = showFinal;
+    renderChessFeed();
+    renderChessDock();
+    if (chess.started && !showFinal && !chess.review){
+      requestAnimationFrame(chessScrollBottom);
+    } else {
+      if (feedEl) feedEl.scrollTop = 0;
+      if (finalEl && showFinal) finalEl.scrollTop = 0;
+    }
+  }
+
+  function updateChessCta(){
+    var cta = $('chessCta');
+    if (!cta) return;
+    if (!lastResult){ cta.hidden = true; return; }
+    cta.hidden = false;
+    var st = cta.querySelector('.chess-cta__tx strong');
+    var sm = cta.querySelector('.chess-cta__tx small');
+    var playing = chess && chess.question === currentQuestion && chess.started;
+    if (st && sm){
+      if (playing){
+        st.textContent = chess.over ? '再看这盘棋 · 已终局' : '继续这盘棋';
+        sm.textContent = '已走 ' + chess.round + ' 回合 · 走通概率 ' + chess.prob + '%';
+      } else {
+        st.textContent = '把这盘推演，下一遍';
+        sm.textContent = 'AI 执黑发问，你执白据实作答，看走通概率涨跌';
+      }
+    }
+  }
+
+  /* ---------- 初始化 ---------- */
+  fillConfigForm();
+  setMode(settingsMode, false);   // 默认方式来自设置，出厂默认本地内核
+  setReportShell(null, null);
+  renderRecent();
+  initRecentSwipe();
+  refreshHot(false);   // 加载缓存或联网获取热点话题
+  scheduleHot();       // 每 30 分钟自动刷新
+  $('dictSizeLabel').textContent = ((core.dictSize() || NLData.DICT_COUNT || 0) / 10000).toFixed(1) + ' 万+';
+  prefetchDict();      // 空闲时把词典拉下来，首次推演不用等
+})();

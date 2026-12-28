@@ -1,0 +1,75 @@
+/* ===== 05-animations.css ===== */
+/* ============================================================
+   耐良 · 动画系统
+   克制、有节奏；所有动画可在无障碍设置中关闭。
+   ============================================================ */
+
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+@keyframes fadeOut{from{opacity:1;}to{opacity:0;}}
+@keyframes riseIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:none;}}
+@keyframes dropIn{from{opacity:0;transform:translateY(-10px);}to{opacity:1;transform:none;}}
+@keyframes slideInRight{from{opacity:0;transform:translateX(18px);}to{opacity:1;transform:none;}}
+@keyframes scaleIn{from{opacity:0;transform:scale(.94);}to{opacity:1;transform:scale(1);}}
+@keyframes softPulse{0%,100%{opacity:.5;}50%{opacity:1;}}
+@keyframes caretBlink{0%,49%{opacity:1;}50%,100%{opacity:0;}}
+@keyframes spin{to{transform:rotate(360deg);}}
+@keyframes lineGrow{from{transform:scaleX(0);}to{transform:scaleX(1);}}
+@keyframes floatY{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+
+.anim-fade{animation:fadeIn var(--dur-3) var(--ease-out) both;}
+.anim-rise{animation:riseIn var(--dur-3) var(--ease-out) both;}
+.anim-drop{animation:dropIn var(--dur-2) var(--ease-out) both;}
+.anim-scale{animation:scaleIn var(--dur-2) var(--ease-spring) both;}
+.anim-slide{animation:slideInRight var(--dur-3) var(--ease-out) both;}
+
+/* 流式输出期间的光标 */
+.stream-caret::after{
+  content:"▍";
+  color:var(--gold-300);
+  animation:caretBlink 1s steps(1) infinite;
+  margin-left:2px;
+}
+
+/* 思考中的三点 */
+.thinking-dots{display:inline-flex;align-items:center;gap:4px;}
+.thinking-dots i{
+  width:5px;height:5px;border-radius:50%;background:var(--gold-400);
+  animation:softPulse 1.2s var(--ease-in-out) infinite;
+}
+.thinking-dots i:nth-child(2){animation-delay:.18s;}
+.thinking-dots i:nth-child(3){animation-delay:.36s;}
+
+/* 加载旋转 */
+.spinner{
+  width:16px;height:16px;border-radius:50%;
+  border:2px solid var(--border-2);border-top-color:var(--gold-400);
+  animation:spin .8s linear infinite;
+  display:inline-block;vertical-align:-3px;
+}
+
+/* 内容块依次浮现（用于概率面板入场） */
+.stagger>*{animation:riseIn var(--dur-3) var(--ease-out) both;}
+.stagger>*:nth-child(1){animation-delay:0ms;}
+.stagger>*:nth-child(2){animation-delay:60ms;}
+.stagger>*:nth-child(3){animation-delay:120ms;}
+.stagger>*:nth-child(4){animation-delay:180ms;}
+.stagger>*:nth-child(5){animation-delay:240ms;}
+.stagger>*:nth-child(6){animation-delay:300ms;}
+
+/* 概率条入场时从 0 展开：由 JS 设置 --p 后触发 */
+.prob-bar--animate .prob-bar__fill{animation:lineGrow var(--dur-4) var(--ease-out) both;transform-origin:left;}
+
+/* 顶部细进度线（推演中） */
+.top-progress{
+  position:absolute;top:0;left:0;right:0;height:2px;overflow:hidden;z-index:3;
+  background:transparent;pointer-events:none;
+}
+.top-progress::before{
+  content:"";display:block;width:38%;height:100%;
+  background:linear-gradient(90deg,transparent,var(--gold-400),transparent);
+  animation:progressSlide 1.8s var(--ease-in-out) infinite;
+}
+@keyframes progressSlide{0%{transform:translateX(-100%);}100%{transform:translateX(360%);}}
+
+/* 轻微悬浮（用于关键结论） */
+.float-soft{animation:floatY 4s var(--ease-in-out) infinite;}

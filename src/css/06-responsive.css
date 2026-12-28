@@ -1,0 +1,81 @@
+/* ===== 06-responsive.css ===== */
+/* ============================================================
+   耐良 · 响应式：移动端优先，逐级增强
+   ============================================================ */
+
+/* ---- 超窄屏（iPhone SE 等） ---- */
+@media (max-width:360px){
+  :root{
+    --fs-3xl:27px;--fs-2xl:23px;--fs-xl:19px;
+    --sp-5:16px;--sp-6:20px;--sp-7:24px;
+  }
+  .hero__title{font-size:var(--fs-2xl);}
+  .chip{padding:var(--sp-2) var(--sp-3);font-size:var(--fs-xs);}
+  .risk-grid{grid-template-columns:repeat(3,1fr);}
+  .stat-row{gap:var(--sp-2);}
+  .stat{min-width:76px;padding:var(--sp-2);}
+  .result-content{padding-left:var(--sp-4);padding-right:var(--sp-4);}
+  .md table{min-width:400px;font-size:var(--fs-xs);}
+}
+
+/* ---- 常规手机 ---- */
+@media (min-width:361px) and (max-width:479px){
+  .risk-grid{grid-template-columns:repeat(6,1fr);}
+}
+
+/* ---- 大屏手机 / 小平板 ---- */
+@media (min-width:480px){
+  :root{--fs-3xl:34px;}
+  .home-body,.result-content{padding-left:var(--sp-8);padding-right:var(--sp-8);}
+  .topbar{padding-left:var(--sp-8);padding-right:var(--sp-8);}
+  .hero__sub{max-width:36em;}
+  .sheet{border-radius:var(--r-2xl) var(--r-2xl) 0 0;}
+}
+
+/* ---- 平板及以上：居中阅读列 + 更宽松的留白 ---- */
+@media (min-width:768px){
+  :root{
+    --content-max:680px;
+    --header-h:64px;
+    --fs-base:16px;
+  }
+  .app{background:
+    radial-gradient(60% 50% at 50% -8%,rgba(230,188,107,.12),transparent 60%),
+    radial-gradient(50% 40% at 10% 100%,rgba(52,88,119,.3),transparent 62%),
+    linear-gradient(178deg,var(--ink-875),var(--ink-950) 60%,var(--ink-1000));}
+  .result-header,.result-footer{padding-left:max(var(--sp-5),calc((100vw - var(--content-max))/2 - var(--sp-5)));padding-right:max(var(--sp-5),calc((100vw - var(--content-max))/2 - var(--sp-5)));}
+  .sheet{left:50%;right:auto;width:min(520px,100%);transform:translate(-50%,105%);}
+  .sheet.is-open{transform:translate(-50%,0);}
+  .overlay{background:rgba(2,6,12,.55);}
+}
+
+/* ---- 横屏矮屏：压缩纵向间距 ---- */
+@media (max-height:520px) and (orientation:landscape){
+  :root{--sp-6:16px;--sp-8:20px;--sp-10:24px;--sp-12:28px;}
+  .orb{width:88px;height:88px;}
+  .orb-stage{gap:var(--sp-5);}
+  .hero{margin-bottom:var(--sp-5);}
+  .hero__title{font-size:var(--fs-2xl);}
+  .textarea{height:78px;min-height:78px;max-height:78px;}
+  .sheet{max-height:96dvh;}
+}
+
+/* ---- 桌面宽屏：结果页双栏暗示（概率面板固定宽度） ---- */
+@media (min-width:1024px){
+  :root{--content-max:760px;}
+  .prob-panel{padding:var(--sp-5);}
+  .md{font-size:var(--fs-md);}
+}
+
+/* ---- 安全区：横屏时左右留白 ---- */
+@supports (padding:max(0px)){
+  .topbar,.result-header,.result-footer{
+    padding-left:max(var(--sp-4),var(--safe-left));
+    padding-right:max(var(--sp-4),var(--safe-right));
+  }
+}
+
+/* ---- 高 DPI 细线优化 ---- */
+@media (-webkit-min-device-pixel-ratio:2),(min-resolution:192dpi){
+  .card,.btn,.input,.textarea,.sheet{border-width:.5px;}
+}

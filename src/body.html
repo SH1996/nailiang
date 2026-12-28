@@ -1,0 +1,445 @@
+<body>
+<div class="app" id="app">
+
+  <!-- v21 视觉特效层：背景 / 追光 / 阅读进度 -->
+  <div class="fx-bg" aria-hidden="true">
+    <div class="fx-orb fx-orb--a"></div>
+    <div class="fx-orb fx-orb--b"></div>
+    <div class="fx-orb fx-orb--c"></div>
+    <div class="fx-grid"><i></i></div>
+    <div class="fx-noise"></div>
+    <div class="fx-vignette"></div>
+  </div>
+  <div class="fx-cursor" id="fxCursor" aria-hidden="true"></div>
+  <div class="fx-progress" id="fxProgress" aria-hidden="true"><i></i></div>
+
+  <!-- 推演中的顶部进度线 -->
+  <div class="top-progress u-hidden" id="topProgress" aria-hidden="true"></div>
+
+  <!-- ============ 首页 ============ -->
+  <section class="view active" id="view-home">
+    <div class="topbar">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true"></span>
+        <span class="brand__name">耐良</span>
+        <span class="brand__tag">冷静下棋</span>
+      </div>
+      <div class="topbar__actions">
+        <button type="button" class="btn btn--ghost btn--sm" data-action="openCloud">档案</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-action="settings">设置</button>
+      </div>
+    </div>
+
+    <div class="home-body scroll-y">
+      <header class="hero">
+        <span class="hero__eyebrow">决策推演 · 本地内核版</span>
+        <h1 class="hero__title">把问题摆上棋盘</h1>
+        <p class="hero__sub">不急着下结论。先看清每一条路，和它各自的概率。<br>本地内核无需联网，也能给你一份可核查的推演。</p>
+      </header>
+
+      <div class="home-section">
+        <label class="field__label" for="promptInput">
+          你的问题
+          <span class="field__hint">越具体越好</span>
+        </label>
+        <textarea id="promptInput" class="textarea" maxlength="600" placeholder="比如：我该不该现在辞职，去做那个自由职业的机会？"></textarea>
+        <p class="input-error" id="promptError" hidden>先写下你的问题，或点上面的示例，再开始推演。</p>
+      </div>
+
+      <div class="home-section" id="recentZone" hidden></div>
+      <div class="home-section" id="snapshotZone" hidden></div>
+
+      <div class="home-section">
+        <div class="hot-head">
+          <div class="section-label">今日热点 · 点一个直接摆局</div>
+          <button type="button" class="hot-refresh" id="hotRefresh" data-action="hotRefresh" aria-label="换一批热点话题" title="换一批">↻ 换一批</button>
+        </div>
+        <div class="hot-viewport" id="hotViewport">
+          <div class="hot-track" id="hotTrack"></div>
+        </div>
+        <div class="hot-status" id="hotStatus">正在准备话题…</div>
+      </div>
+
+      <p class="foot-note">
+        内核含 <strong id="dictSizeLabel">3 万+</strong> 条真实词条 · 八大决策领域 · 六维风险模型<br>
+        <span class="foot-note__audit" id="kernelMeta">正在统计…</span><br>
+        AI 模式需先在「设置」填写 API Key。Key 只存在本机浏览器。
+      </p>
+    </div>
+
+    <div class="home-footer">
+      <button type="button" class="btn btn--primary btn--lg btn--block" data-action="start">开始推演</button>
+    </div>
+  </section>
+
+  <!-- ============ 过渡动画 ============ -->
+  <section class="view" id="view-transition">
+    <div class="orb-stage">
+      <div class="orb" aria-hidden="true"></div>
+      <div class="trans-text" id="transText" aria-live="polite"></div>
+      <div class="trans-sub">深呼吸，让情绪慢下来</div>
+    </div>
+  </section>
+
+  <!-- ============ 结果页 ============ -->
+  <section class="view" id="view-result">
+    <div class="result-header">
+      <div class="result-row">
+        <button type="button" class="btn btn--ghost btn--sm" data-action="back">← 返回</button>
+        <div class="result-row__actions">
+          <span class="badge badge--gold" id="modeBadge">本地内核</span>
+          <button type="button" class="btn btn--ghost btn--sm" id="stopBtn" data-action="stop" hidden>停止</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-action="openChess" title="把这个问题下一盘">对弈</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-action="settings">设置</button>
+        </div>
+      </div>
+
+      <!-- 状态状态栏整行移除（含"去追问"与左侧文字），省出顶部空间。
+           保留隐藏节点供 setStatus / jumpFollowup 逻辑引用，不影响功能。 -->
+      <div class="result-status" hidden aria-hidden="true">
+        <div class="result-status__text">
+          <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+          <span id="statusText">准备中…</span>
+        </div>
+        <div class="result-status__actions">
+          <button type="button" class="btn btn--ghost btn--sm" id="jumpFollowup" data-action="jumpFollowup" hidden>去追问 ↓</button>
+        </div>
+      </div>
+
+      <!-- 推演方式已收进设置面板；此处只保留当前模式徽标（modeBadge） -->
+
+    </div>
+
+    <div class="result-content scroll-y" id="resultContent">
+      <div class="result-placeholder" id="placeholder">正在摆盘…</div>
+
+      <!-- 00 结论摘要 -->
+      <div id="verdictCard" hidden></div>
+
+      <!-- 00.5 对弈入口：把同一个问题像下棋一样走一遍（与报告同级的另一页） -->
+      <button type="button" class="chess-cta" id="chessCta" data-action="openChess" hidden>
+        <span class="chess-cta__ic" aria-hidden="true">&#9822;</span>
+        <span class="chess-cta__tx">
+          <strong>把这盘推演，下一遍</strong>
+          <small>AI 执黑发问，你执白据实作答，看走通概率涨跌</small>
+        </span>
+        <span class="chess-cta__go" aria-hidden="true">&#8250;</span>
+      </button>
+
+      <!-- 01 报告：四个 AI 视角收在本节内切换，视角名只在选中的 chip 上出现一次 -->
+      <section class="rsec rsec--report" id="secReport">
+        <div class="rsec__head">
+          <div class="rsec__titlerow">
+            <h2 class="rsec__title" id="reportTitle">报告</h2>
+            <span class="rsec__status" id="lensStatus" hidden></span>
+          </div>
+          <p class="rsec__sub" id="reportSub"></p>
+        </div>
+        <div class="lens-bar" id="lensBar" hidden>
+          <div class="lens-grid" id="lensGrid" role="tablist" aria-label="分析视角"></div>
+          <div class="lens-row">
+            <div class="lens-hint" id="lensHint" aria-live="polite"></div>
+            <button type="button" class="lens-prefetch" id="lensPrefetch" data-action="prefetchAll">补齐其余 3 个</button>
+          </div>
+        </div>
+        <div class="md md--report" id="pane-report"></div>
+      </section>
+
+      <!-- 本地内核与 AI 报告的分界：以下模块不随视角变化 -->
+      <div class="kernel-divider" id="kernelDivider" hidden><span>本地内核 · 不随视角变化</span></div>
+
+      <!-- 02 概率 -->
+      <section class="rsec" id="secProb">
+        <div class="rsec__head">
+          <h2 class="rsec__title">四条路，各自多少概率</h2>
+          <p class="rsec__sub">灰条是这类事的一般经验，亮条是结合你描述后的估计——差值就是你的信息带来的修正。</p>
+        </div>
+        <div id="pane-prob"></div>
+      </section>
+
+      <!-- 03 情景 -->
+      <section class="rsec" id="secScenario">
+        <div class="rsec__head">
+          <h2 class="rsec__title">如果走最可能的那条，会落进哪种局面</h2>
+          <p class="rsec__sub">乐观、中性、悲观三份剧本，外加判断自己走到哪一步的信号。</p>
+        </div>
+        <div id="pane-scenario"></div>
+      </section>
+
+      <!-- 04 推演 -->
+      <section class="rsec" id="secChain">
+        <div class="rsec__head">
+          <h2 class="rsec__title">先落哪一子，之后局面怎么变</h2>
+          <p class="rsec__sub">四步往后推：你出手 → 环境回应 → 局面显形 → 那时再决定。换一条路，推演也跟着换。</p>
+        </div>
+        <div id="pane-chain"></div>
+      </section>
+
+      <!-- 05 风险 -->
+      <section class="rsec" id="secRadar">
+        <div class="rsec__head">
+          <h2 class="rsec__title">代价主要压在哪一维</h2>
+          <p class="rsec__sub">钱、情绪、时间、机会、可逆性、关系——六项里越靠外的越吃紧。</p>
+        </div>
+        <div id="pane-radar"></div>
+      </section>
+
+      <!-- 06 清单 -->
+      <section class="rsec" id="secSignals">
+        <div class="rsec__head">
+          <h2 class="rsec__title">今天做什么，接下来盯什么</h2>
+          <p class="rsec__sub">能立刻做的三件事，加几条能否决判断的信号。勾选会记在这台设备上。</p>
+        </div>
+        <div id="pane-signals"></div>
+      </section>
+
+      <!-- 07 敏感性 -->
+      <section class="rsec" id="secSens">
+        <div class="rsec__head">
+          <h2 class="rsec__title">哪个假设一变，结论就变</h2>
+          <p class="rsec__sub">一次只动一个假设，其余的保持现状。拖滑块，概率会当场重算。</p>
+        </div>
+        <div id="pane-sens"></div>
+      </section>
+
+      <!-- 08 内核 -->
+      <section class="rsec" id="secInsight">
+        <div class="rsec__head">
+          <h2 class="rsec__title">这个结论是怎么算出来的</h2>
+          <p class="rsec__sub">四步摊开：读懂了什么、参照了什么、怎么算的、有多确定。</p>
+        </div>
+        <div id="pane-insight"></div>
+      </section>
+
+      <!-- AI 追问（AI 模式显示，留在文末） -->
+      <div class="followup" id="followupZone" hidden>
+        <div class="followup__label">针对刚才的分析追问</div>
+        <div class="followup__thread" id="followupThread"></div>
+        <div class="followup__row">
+          <textarea class="followup__input" id="followupInput" rows="1" placeholder="比如：暂时拿不到这个数" enterkeyhint="send"></textarea>
+          <button type="button" class="btn btn--primary followup__send" id="followupSend" data-action="followupSend">追问</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="result-footer">
+      <button type="button" class="btn" id="copyBtn" data-action="copy" hidden>复制</button>
+      <button type="button" class="btn" id="exportBtn" data-action="export" hidden>导出</button>
+      <button type="button" class="btn btn--primary" data-action="newQuestion">换一个问题</button>
+    </div>
+  </section>
+
+  <!-- ============ 对弈页（与报告同级的另一页）：把同一个问题当棋局走一遍 ============ -->
+  <section class="view" id="view-chess">
+    <div class="result-header chess-head">
+      <div class="result-row">
+        <button type="button" class="btn btn--ghost btn--sm" data-action="chessBack">&#8592; 报告</button>
+        <div class="result-row__actions">
+          <button type="button" class="btn btn--ghost btn--sm" id="chessRestartBtn" data-action="chessRestart" hidden>换对手</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-action="settings">设置</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="chess-anchor" id="chessAnchor">
+      <div class="chess-anchor__row">
+        <span class="chess-anchor__tag">对弈 · 锚点问题</span>
+        <button type="button" class="chess-anchor__toggle" id="chessAnchorToggle" data-action="chessAnchorToggle">展开</button>
+      </div>
+      <p class="chess-anchor__q" id="chessAnchorQ"></p>
+    </div>
+
+    <div class="chess-eval" id="chessEval">
+      <div class="chess-eval__top">
+        <div class="chess-side chess-side--ai"><i aria-hidden="true"></i>黑 · AI 发问</div>
+        <div class="chess-eval__mid">
+          <span class="chess-eval__num" id="chessProb">50<small>%</small></span>
+          <span class="chess-eval__cap">走通概率 <b class="chess-eval__delta" id="chessDelta" hidden></b></span>
+        </div>
+        <div class="chess-side chess-side--me"><i aria-hidden="true"></i>白 · 你来答</div>
+      </div>
+      <div class="chess-eval__bar" role="img" aria-label="走通概率刻度">
+        <i class="chess-eval__fill" id="chessProbFill" style="width:50%"></i>
+        <span class="chess-eval__tick chess-eval__tick--low" aria-hidden="true"></span>
+        <span class="chess-eval__tick chess-eval__tick--high" aria-hidden="true"></span>
+      </div>
+      <div class="chess-eval__scale">
+        <span>将死 &#8804;20%</span>
+        <span class="chess-eval__round" id="chessRound">未开局</span>
+        <span>破局 &#8805;80%</span>
+      </div>
+    </div>
+
+    <div class="chess-feed scroll-y" id="chessFeed"></div>
+    <div class="chess-final" id="chessFinal" hidden></div>
+
+    <div class="chess-dock" id="chessDock" hidden>
+      <div class="chess-dock__row">
+        <textarea class="chess-input" id="chessInput" rows="1" maxlength="600" placeholder="按你的真实情况回答这个问题…" enterkeyhint="send"></textarea>
+        <button type="button" class="btn btn--primary chess-send" id="chessSend" data-action="chessSend">回答</button>
+      </div>
+      <div class="chess-dock__hint" id="chessHint">按真实情况答，越具体越认账：数字、时间点、已经做过的事、退路。</div>
+    </div>
+  </section>
+
+</div>
+
+<!-- ============ 设置面板 ============ -->
+<div class="overlay" id="overlay" data-action="closeSettings"></div>
+<div class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-label="设置">
+  <div class="sheet__handle" aria-hidden="true"></div>
+  <div class="sheet__head">
+    <h2 class="sheet__title">设置</h2>
+    <p class="sheet__desc">本地内核开箱即用；AI 模式需要兼容 OpenAI 的接口。</p>
+  </div>
+
+  <div class="field" data-mode-source="settings">
+    <span class="field__label">默认推演方式</span>
+    <div class="segmented" id="cfgModeSwitch" role="tablist" aria-label="默认推演方式">
+      <button type="button" class="segmented__item" data-action="mode" data-mode="local" aria-selected="true" role="tab">本地内核</button>
+      <button type="button" class="segmented__item" data-action="mode" data-mode="ai" aria-selected="false" role="tab">AI 深度分析</button>
+    </div>
+    <p class="field__hint" style="margin-top:var(--sp-3);line-height:var(--lh-snug)">
+      默认用哪种方式推演。本地内核离线即可用；AI 深度分析更贴合你的描述，需先填写 API Key。
+    </p>
+  </div>
+
+  <label class="field" for="cfgBaseUrl">
+    <span class="field__label">API 地址</span>
+    <input class="input input--mono" type="text" id="cfgBaseUrl" placeholder="https://api.deepseek.com/v1" autocomplete="off" spellcheck="false">
+  </label>
+
+  <label class="field" for="cfgApiKey">
+    <span class="field__label">API Key</span>
+    <input class="input input--mono" type="password" id="cfgApiKey" placeholder="sk-..." autocomplete="off" spellcheck="false">
+  </label>
+
+  <label class="field" for="cfgModel">
+    <span class="field__label">模型</span>
+    <input class="input input--mono" type="text" id="cfgModel" placeholder="deepseek-flash" autocomplete="off" spellcheck="false">
+  </label>
+
+  <div class="zh-block">
+    <div class="zh-block__title">云端历史（存到 GitHub）</div>
+    <p class="zh-block__desc">把每次推演的问题与结论存到你的 GitHub 仓库，换设备也能看。Token 只存在本机浏览器，不会写进页面；建议用 fine-grained Token，只授权这个仓库的 Contents 读写。</p>
+    <label class="field" for="cfgGithubToken">
+      <span class="field__label">GitHub Token</span>
+      <input class="input input--mono" type="password" id="cfgGithubToken" placeholder="github_pat_..." autocomplete="off" spellcheck="false">
+    </label>
+    <label class="field" for="cfgGithubRepo">
+      <span class="field__label">历史仓库</span>
+      <input class="input input--mono" type="text" id="cfgGithubRepo" placeholder="SH1996/nailiang-history" autocomplete="off" spellcheck="false">
+    </label>
+    <button type="button" class="btn btn--ghost btn--sm" data-action="openCloud">查看云端历史</button>
+  </div>
+
+  <div class="field">
+    <span class="field__label">外观主题</span>
+    <div class="theme-row" id="themeRow">
+      <button type="button" class="theme-dot" data-action="theme" data-theme-value="ink" aria-checked="true" role="radio" aria-label="深墨蓝" title="深墨蓝"></button>
+      <button type="button" class="theme-dot" data-action="theme" data-theme-value="jade" aria-checked="false" role="radio" aria-label="青玉" title="青玉"></button>
+      <button type="button" class="theme-dot" data-action="theme" data-theme-value="ember" aria-checked="false" role="radio" aria-label="暖檀" title="暖檀"></button>
+      <button type="button" class="theme-dot" data-action="theme" data-theme-value="paper" aria-checked="false" role="radio" aria-label="素纸" title="素纸"></button>
+    </div>
+  </div>
+
+  <label class="switch" for="cfgPrefetch">
+    <span class="switch__text">
+      <span class="switch__title">后台补齐其余视角</span>
+      <span class="switch__desc">默认关闭。开启后一次推演会发 4 个请求、多花约 3 倍 token，换来回切换时秒开。按需开启。</span>
+    </span>
+    <input type="checkbox" id="cfgPrefetch" class="switch__input">
+    <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+  </label>
+
+  <div class="settings-extras">
+    <button type="button" class="settings-extra" data-action="audit">
+      <span class="settings-extra__ic" aria-hidden="true">◈</span>
+      <span class="settings-extra__tx"><strong>内核体检</strong><small>逐项跑真实数学断言，看内核是否健康</small></span>
+      <span class="settings-extra__arrow" aria-hidden="true">›</span>
+    </button>
+    <button type="button" class="settings-extra settings-extra--danger" id="clearDataBtn" data-action="clearData">
+      <span class="settings-extra__ic" aria-hidden="true">⌫</span>
+      <span class="settings-extra__tx"><strong>清除本机数据</strong><small>删除历史推演、清单勾选与设置</small></span>
+      <span class="settings-extra__arrow" aria-hidden="true">›</span>
+    </button>
+  </div>
+
+  <p class="privacy-tip">Key 与 Token 只存在本机浏览器（localStorage），不会上传到别处；同域名页面共享，建议 GitHub 用只授权单个仓库的 fine-grained Token。清除浏览器数据会一并删除。</p>
+
+  <div class="sheet__actions">
+    <button type="button" class="btn btn--ghost" data-action="closeSettings">取消</button>
+    <button type="button" class="btn btn--primary" data-action="saveSettings">完成</button>
+  </div>
+</div>
+
+<!-- ============ 云端历史面板 ============ -->
+<div class="cloud-overlay" id="cloudOverlay" data-action="closeCloud"></div>
+<div class="cloud-sheet" id="cloudSheet" role="dialog" aria-modal="true" aria-label="云端历史">
+  <div class="cloud-head">
+    <div style="min-width:0;flex:1 1 auto">
+      <h2 class="cloud-title">档案 · 云端存档</h2>
+      <p class="cloud-sub">存档都在云端（你的 GitHub 仓库）· 换设备也能找到</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex:0 0 auto;white-space:nowrap">
+      <button type="button" class="btn btn--ghost btn--sm" data-action="cloudReload">刷新</button>
+      <button type="button" class="btn btn--ghost btn--sm" data-action="closeCloud">关闭</button>
+    </div>
+  </div>
+  <div class="cloud-body" id="cloudBody">
+    <div class="cloud-list" id="cloudList"></div>
+  </div>
+</div>
+
+<!-- ============ 内核体检面板 ============ -->
+<div class="audit-overlay" id="auditOverlay" data-action="auditClose"></div>
+<div class="audit-sheet" id="auditSheet" role="dialog" aria-modal="true" aria-label="内核体检">
+  <div class="audit-head">
+    <div>
+      <h2 class="audit-title">内核体检</h2>
+      <p class="audit-sub">逐个跑真实数学断言，不是结构检查</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button type="button" class="audit-btn" data-action="auditRun">重新检测</button>
+      <button type="button" class="btn btn--ghost btn--sm" data-action="auditClose">关闭</button>
+    </div>
+  </div>
+  <div class="audit-body" id="auditBody">
+    <div class="audit-grid">
+      <div class="audit-stat">
+        <div class="audit-stat__num" id="auditEngines">—</div>
+        <div class="audit-stat__label">引擎</div>
+      </div>
+      <div class="audit-stat">
+        <div class="audit-stat__num" id="auditChecks">—</div>
+        <div class="audit-stat__label">断言</div>
+      </div>
+      <div class="audit-stat">
+        <div class="audit-stat__num" id="auditPassed">—</div>
+        <div class="audit-stat__label">通过率</div>
+      </div>
+    </div>
+    <div class="audit-bar"><div class="audit-bar__fill" id="auditBar"></div></div>
+    <div class="audit-list" id="auditList"></div>
+  </div>
+  <div class="audit-foot">
+    <span id="auditStatus">准备就绪</span>
+    <span id="auditElapsed">—</span>
+  </div>
+</div>
+
+<!-- 章节导航：右下角毛玻璃悬浮胶囊，上下滑切章，点开选章 -->
+<div class="fab-catcher" id="fabCatcher" data-action="navClose"></div>
+<div class="fab-nav" id="fabNav" hidden>
+  <div class="fab-menu" id="fabMenu" role="dialog" aria-label="选择章节">
+    <div class="fab-menu__title">跳到章节</div>
+    <div id="fabList"></div>
+  </div>
+  <button type="button" class="fab-pill" id="fabPill" data-action="navToggle" role="button" aria-haspopup="dialog" aria-label="章节切换：上下滑动切章，点开选章">
+    <span class="fab-pill__n" id="fabNum">01</span>
+    <span class="fab-pill__sep"></span>
+    <span class="fab-pill__name" id="fabName">结论</span>
+    <span class="fab-pill__hint">上下滑<br>切章</span>
+    <span class="fab-pill__arrow" aria-hidden="true">▴</span>
+  </button>
+</div>

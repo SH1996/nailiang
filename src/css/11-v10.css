@@ -1,0 +1,242 @@
+/* ===== 11-v10.css · 导出 / 分节跳转 / 设置入口 ===== */
+/* 分节跳转：横向可滚的一行 chip，固定不吸顶，点一下滚到对应章节 */
+.jump-bar{
+  display:flex; gap:var(--sp-2); overflow-x:auto; -webkit-overflow-scrolling:touch;
+  scrollbar-width:none; padding-top:2px; padding-bottom:2px;
+}
+.jump-bar::-webkit-scrollbar{ display:none; }
+.jump-chip{
+  flex:0 0 auto; min-height:34px; padding:0 13px; border-radius:999px;
+  border:1px solid var(--border-2); background:var(--surface-1);
+  color:var(--text-2); font-size:var(--fs-xs); font-weight:600;
+  white-space:nowrap; cursor:pointer;
+}
+.jump-chip.is-active{ color:var(--gold-300); border-color:var(--border-gold); background:rgba(230,188,107,.1); }
+[data-theme="paper"] .jump-chip.is-active{ color:var(--gold-600); }
+.jump-chip:active{ transform:scale(.96); }
+
+/* ---- 章节导航：右下角毛玻璃悬浮切换器 -------------------------
+   一个虚化胶囊浮在结果页右侧，手指上下滑动切章，点开弹出虚化菜单。
+   不占顶部、不铺满屏幕，直接叠在原来的界面上。 ------------------- */
+.fab-nav{
+  position:fixed; z-index:60; right:calc(12px + var(--safe-right,0px));
+  bottom:calc(78px + var(--safe-bottom,0px));
+  display:flex; flex-direction:column; align-items:flex-end; gap:10px;
+  -webkit-tap-highlight-color:transparent;
+  /* 关键：容器本身绝不拦截事件。收起态里隐藏的 .fab-menu 仍占布局空间，
+     会把这个 fixed 容器向上撑高一大片；若不设 none，胶囊上方整片区域
+     命中的都是容器本身，导致正文无法点击/滑动。事件穿透交给下表层。 */
+  pointer-events:none;
+}
+.fab-nav[hidden]{ display:none !important; }
+/* 胶囊：虚化玻璃质感 */
+.fab-pill{
+  display:flex; align-items:center; gap:8px; min-height:48px;
+  padding:0 15px 0 13px; border-radius:999px; cursor:pointer;
+  border:1px solid rgba(230,188,107,.38);
+  background:rgba(24,24,28,.52);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  backdrop-filter:blur(18px) saturate(1.4);
+  box-shadow:0 8px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08);
+  color:var(--gold-300); user-select:none; touch-action:none;
+  pointer-events:auto; /* 容器为 none，这里单独放行，保证胶囊仍可点、可上下滑切章 */
+  transition:transform .16s ease, background .16s ease;
+}
+.fab-pill:active{ transform:scale(.96); }
+.fab-pill__n{
+  font-family:var(--font-mono); font-size:13px; font-weight:700;
+  letter-spacing:.02em; min-width:20px;
+}
+.fab-pill__sep{ width:1px; height:16px; background:rgba(230,188,107,.3); }
+.fab-pill__name{ font-size:13px; font-weight:700; white-space:nowrap; }
+.fab-pill__hint{
+  font-size:9px; line-height:1.1; text-align:center; color:var(--text-3);
+  letter-spacing:.02em; opacity:.85;
+}
+.fab-pill__arrow{ font-size:11px; color:var(--gold-400); transition:transform .2s ease; }
+.fab-nav.is-open .fab-pill__arrow{ transform:rotate(180deg); }
+[data-theme="paper"] .fab-pill{
+  background:rgba(251,249,244,.72); color:var(--gold-600);
+  border-color:rgba(154,109,34,.4);
+}
+[data-theme="paper"] .fab-pill__sep{ background:rgba(154,109,34,.3); }
+
+/* 章节菜单：同样是虚化玻璃，从胶囊上方浮出 */
+.fab-menu{
+  /* 绝对定位脱离文档流：收起态不再把 .fab-nav 撑高，
+     彻底消除胶囊上方那整块透明长方形占位区（这也是 iOS 上拦触摸的根源）。 */
+  position:absolute; right:0; bottom:calc(100% + 10px);
+  width:132px; max-height:56vh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  padding:6px; border-radius:16px;
+  border:1px solid rgba(230,188,107,.3);
+  background:rgba(18,18,22,.66);
+  -webkit-backdrop-filter:blur(22px) saturate(1.35);
+  backdrop-filter:blur(22px) saturate(1.35);
+  box-shadow:0 14px 44px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+  display:none; /* 收起态直接不渲染：无占位、无合成层，不可能再拦触摸 */
+  transform-origin:bottom right;
+}
+.fab-menu.is-open{
+  display:block; pointer-events:auto;
+  animation:fabMenuIn .22s cubic-bezier(.22,.9,.3,1) both;
+}
+@keyframes fabMenuIn{
+  from{ opacity:0; transform:translateY(10px) scale(.97); }
+  to{ opacity:1; transform:none; }
+}
+[data-theme="paper"] .fab-menu{
+  background:rgba(251,249,244,.8); border-color:rgba(154,109,34,.32);
+}
+.fab-menu__title{
+  font-size:10px; color:var(--text-3); letter-spacing:.04em;
+  font-weight:600; padding:3px 7px 5px; white-space:nowrap;
+}
+.fab-item{
+  display:flex; align-items:center; gap:8px; width:100%; min-height:42px;
+  padding:5px 8px; border:0; border-radius:10px; background:transparent;
+  color:var(--text-2); font-size:13px; font-weight:600; text-align:left;
+  cursor:pointer; -webkit-tap-highlight-color:transparent;
+}
+.fab-item__n{
+  font-family:var(--font-mono); font-size:10px; font-weight:700;
+  color:var(--text-4); width:18px; flex:0 0 auto;
+}
+.fab-item__t{ flex:1 1 auto; }
+.fab-item.is-active{ background:rgba(230,188,107,.16); color:var(--gold-300); }
+[data-theme="paper"] .fab-item.is-active{ color:var(--gold-600); }
+.fab-item.is-active .fab-item__n{ color:var(--gold-400); }
+[data-theme="paper"] .fab-item.is-active .fab-item__n{ color:var(--gold-600); }
+.fab-item:active{ opacity:.7; }
+/* 点击胶囊外区域关闭的透明层。
+   关键：默认必须 pointer-events:none，否则收起后 visibility 过渡的 0.2s 内
+   这层全屏透明 div 会盖住整页，导致「某片区域连同上方无法点击/滑动」。 */
+.fab-catcher{
+  position:fixed; inset:0; z-index:59; background:transparent;
+  opacity:0; visibility:hidden; pointer-events:none;
+  transition:visibility .2s ease;
+}
+.fab-catcher.is-open{ visibility:visible; pointer-events:auto; }
+
+/* 设置面板里的次级入口：内核体检 / 清除数据 */
+.settings-extras{ display:flex; flex-direction:column; gap:var(--sp-2); margin-top:var(--sp-4); }
+.settings-extra{
+  display:flex; align-items:center; gap:var(--sp-3); width:100%;
+  min-height:52px; padding:var(--sp-3); text-align:left; cursor:pointer;
+  border:1px solid var(--border-2); border-radius:var(--r-md); background:var(--surface-1);
+  color:var(--text-1);
+}
+.settings-extra__ic{ font-size:18px; width:22px; text-align:center; color:var(--gold-400); flex:0 0 auto; }
+.settings-extra__tx{ display:flex; flex-direction:column; gap:2px; flex:1; min-width:0; }
+.settings-extra__tx strong{ font-size:var(--fs-sm); font-weight:700; }
+.settings-extra__tx small{ font-size:var(--fs-2xs); color:var(--text-4); line-height:var(--lh-snug); }
+.settings-extra__arrow{ color:var(--text-4); font-size:20px; flex:0 0 auto; }
+.settings-extra--danger .settings-extra__ic{ color:var(--danger-400); }
+.settings-extra--danger.is-armed{ border-color:var(--danger-600); background:rgba(217,83,79,.12); }
+.settings-extra--danger.is-armed .settings-extra__tx strong{ color:var(--danger-400); }
+
+/* 历史快照卡：在结果页顶部展示上次结论 */
+.snapshot-card{
+  border:1px solid var(--border-gold); border-radius:var(--r-lg);
+  background:linear-gradient(150deg,rgba(230,188,107,.08),transparent 70%),var(--surface-1);
+  padding:var(--sp-4); margin-bottom:var(--sp-4);
+}
+.snapshot-card__head{ display:flex; align-items:center; justify-content:space-between; gap:var(--sp-3); margin-bottom:var(--sp-2); }
+.snapshot-card__label{ font-size:var(--fs-2xs); color:var(--gold-300); font-weight:700; letter-spacing:var(--tracking-wide); }
+[data-theme="paper"] .snapshot-card__label{ color:var(--gold-600); }
+.snapshot-card__meta{ font-size:var(--fs-2xs); color:var(--text-4); }
+.snapshot-card__q{ font-size:var(--fs-sm); color:var(--text-1); line-height:var(--lh-snug); margin-bottom:var(--sp-3); }
+.snapshot-card__body{ font-size:var(--fs-sm); color:var(--text-2); line-height:var(--lh-relaxed); white-space:pre-wrap; }
+.snapshot-card__act{ display:flex; gap:var(--sp-2); margin-top:var(--sp-3); }
+.snapshot-card__act .btn{ flex:1; }
+
+/* ---------- 首页热点话题：从上往下竖向滚动 ---------- */
+.hot-head{ display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); }
+.hot-refresh{
+  flex:none; border:1px solid var(--border-2); background:transparent;
+  color:var(--text-3); font-size:var(--fs-2xs); padding:5px 9px;
+  border-radius:var(--radius-pill, 999px); cursor:pointer; white-space:nowrap;
+}
+.hot-refresh:active{ transform:scale(.96); }
+.hot-refresh.is-busy{ opacity:.5; pointer-events:none; }
+.hot-viewport{
+  position:relative; overflow:hidden; margin-top:var(--sp-2);
+  height:252px;
+  -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 11%,#000 89%,transparent 100%);
+  mask-image:linear-gradient(180deg,transparent 0,#000 11%,#000 89%,transparent 100%);
+}
+.hot-track{
+  display:flex; flex-direction:column; width:100%;
+  animation:hotScroll var(--hot-dur,84s) linear infinite;
+  will-change:transform;
+}
+.hot-viewport.is-paused .hot-track,
+.hot-viewport:hover .hot-track,
+.hot-viewport:active .hot-track{ animation-play-state:paused; }
+@keyframes hotScroll{ from{transform:translateY(0)} to{transform:translateY(-50%)} }
+.hot-group{ display:flex; flex-direction:column; gap:var(--sp-2); padding-bottom:var(--sp-2); }
+.hot-chip{
+  flex:none; width:100%; text-align:left;
+  display:flex; flex-direction:column; gap:3px;
+  padding:10px 13px; border-radius:14px;
+  border:1px solid var(--border-2); background:var(--surface-2, rgba(255,255,255,.04));
+  color:var(--text-1); cursor:pointer;
+}
+.hot-chip:active{ transform:scale(.99); }
+.hot-chip__tag{
+  font-size:var(--fs-2xs); font-weight:700; color:var(--gold-300);
+  letter-spacing:.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+[data-theme="paper"] .hot-chip__tag{ color:var(--gold-600); }
+.hot-chip__q{
+  font-size:var(--fs-sm); color:var(--text-2); line-height:1.5;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+}
+.hot-status{
+  margin-top:var(--sp-2); font-size:var(--fs-2xs); color:var(--text-4);
+  line-height:1.5; min-height:1.5em;
+}
+.hot-status.is-live{ color:var(--gold-300); }
+[data-theme="paper"] .hot-status.is-live{ color:var(--gold-600); }
+@media (prefers-reduced-motion:reduce){ .hot-track{ animation:none; } }
+
+/* ---------- 设置：云端历史配置块 ---------- */
+.zh-block{ border-top:1px solid var(--border-2); padding-top:var(--sp-4); margin-top:var(--sp-2); }
+.zh-block__title{ font-size:var(--fs-sm); font-weight:700; color:var(--text-1); }
+.zh-block__desc{ font-size:var(--fs-2xs); color:var(--text-4); line-height:1.6; margin:6px 0 var(--sp-3); }
+
+/* ---------- 云端历史浮层 ---------- */
+.cloud-overlay{
+  position:fixed; inset:0; z-index:96; background:rgba(0,0,0,.55);
+  opacity:0; visibility:hidden; transition:opacity .2s, visibility .2s;
+}
+.cloud-overlay.is-open{ opacity:1; visibility:visible; }
+.cloud-sheet{
+  position:fixed; z-index:97; left:50%; bottom:0; transform:translate(-50%, 100%);
+  width:min(560px, 100%); max-height:82vh; display:flex; flex-direction:column;
+  background:var(--surface-1); border:1px solid var(--border-2);
+  border-bottom:none; border-radius:18px 18px 0 0;
+  box-shadow:0 -12px 40px rgba(0,0,0,.35);
+  transition:transform .26s var(--ease-out);
+}
+.cloud-sheet.is-open{ transform:translate(-50%, 0); }
+.cloud-head{
+  display:flex; align-items:flex-start; justify-content:space-between; gap:var(--sp-3);
+  padding:var(--sp-4) var(--sp-4) var(--sp-3); border-bottom:1px solid var(--border-2);
+}
+.cloud-title{ font-size:var(--fs-md); margin:0; color:var(--text-1); }
+.cloud-sub{ font-size:var(--fs-2xs); color:var(--text-4); margin:4px 0 0; }
+.cloud-body{ overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:var(--sp-3) var(--sp-4) var(--sp-5); }
+.cloud-list{ display:flex; flex-direction:column; gap:var(--sp-2); }
+.cloud-empty{ color:var(--text-4); font-size:var(--fs-sm); text-align:center; padding:var(--sp-6) 0; line-height:1.7; }
+.cloud-item{ border:1px solid var(--border-2); border-radius:14px; padding:var(--sp-3); background:var(--surface-2, rgba(255,255,255,.03)); }
+.cloud-item__top{ display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); }
+.cloud-item__meta{ font-size:var(--fs-2xs); color:var(--text-4); }
+.cloud-item__q{ font-size:var(--fs-sm); color:var(--text-1); line-height:1.5; margin:6px 0; word-break:break-word; }
+.cloud-item__v{ font-size:var(--fs-xs); color:var(--text-3); line-height:1.55; word-break:break-word;
+  display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.cloud-item__v.is-full{ display:block; }
+.cloud-item__acts{ display:flex; gap:var(--sp-2); margin-top:var(--sp-2); }
+.cloud-item__acts .btn{ flex:1; }
+.cloud-item__acts .btn.is-armed{ color:var(--danger-400); border-color:var(--danger-600); }
+.cloud-loading{ color:var(--gold-300); font-size:var(--fs-sm); text-align:center; padding:var(--sp-6) 0; }
+[data-theme="paper"] .cloud-loading{ color:var(--gold-600); }

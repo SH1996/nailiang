@@ -1,0 +1,488 @@
+/* ===== 09-app-shell.css ===== */
+/* ============================================================
+   09-app-shell.css · App 化外壳
+   目标：像原生 App，不像网页。
+   1) 视口锁定：整页不滑动、不缩放、不出现橡皮筋
+   2) 只有内容区滚动，滚动不出界
+   3) 视图切换有方向感，而非硬切
+   4) 按压、聚焦、安全区全部按移动端真机校准
+   ============================================================ */
+
+/* ---- 1. 页面级锁定 ---------------------------------------- */
+html{
+  height:100%;
+  overflow:hidden;
+  overscroll-behavior:none;
+  background:var(--ink-1000);
+  -webkit-tap-highlight-color:transparent;
+  /* manipulation：保留纵向拖拽与双指缩放（能放大阅读），
+     只干掉双击缩放带来的 300ms 点击延迟 */
+  touch-action:manipulation;
+}
+
+body{
+  /* fixed + inset:0 是 iOS 上唯一能真正锁死页面滚动的写法。
+     仅靠 overflow:hidden，Safari 仍会在地址栏收起时整页位移。 */
+  position:fixed;
+  inset:0;
+  height:100%;
+  overflow:hidden;
+  overscroll-behavior:none;
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+  touch-action:manipulation;
+  background:var(--ink-1000);
+}
+
+/* 可读内容的文字必须能选：报告、输入框、代码块。
+   App 感不等于让人无法复制结论。 */
+.md,.result-content,.textarea,input,.selectable,.followup-thread,.prob-panel{
+  -webkit-user-select:text;
+  user-select:text;
+  -webkit-touch-callout:default;
+}
+
+/* ---- 2. 应用容器：高度由 JS 写入的 --app-h 决定 ------------- */
+.app{
+  height:var(--app-h,100dvh);
+  max-height:var(--app-h,100dvh);
+  overflow:hidden;
+  /* 键盘弹出时由 JS 加 is-keyboard，收掉底部安全区，避免双倍留白 */
+  padding-bottom:0;
+}
+.app.is-keyboard{
+  --safe-bottom:0px;
+}
+
+/* ---- 3. 视图：方向感切换 ---------------------------------- */
+.view{
+  overflow:hidden;
+  /* 每个视图自带裁剪，避免切换时内容溢出到隔壁 */
+  contain:layout paint;
+}
+.view.active{animation:viewIn var(--dur-3) var(--ease-out) both;}
+
+/* 前进：从右侧推入（列表 → 详情的心智模型） */
+.view.active.enter-right{
+  animation:viewInRight var(--dur-4) cubic-bezier(.22,.8,.24,1) both;
+}
+/* 后退：从左侧推入 */
+.view.active.enter-left{
+  animation:viewInLeft var(--dur-4) cubic-bezier(.22,.8,.24,1) both;
+}
+/* 过渡页与结果页之间不做横向位移：那一段是「沉下去再浮上来」 */
+.view.active.enter-fade{
+  animation:viewInFade 520ms cubic-bezier(.4,0,.2,1) both;
+}
+
+@keyframes viewInRight{
+  from{opacity:0;transform:translate3d(26px,0,0) scale(.992);}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1);}
+}
+@keyframes viewInLeft{
+  from{opacity:0;transform:translate3d(-26px,0,0) scale(.992);}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1);}
+}
+@keyframes viewInFade{
+  from{opacity:0;transform:scale(.975);}
+  to{opacity:1;transform:scale(1);}
+}
+
+/* 首屏不播放入场：直接可交互，减少一次无意义的 300ms */
+.view.active.no-anim{animation:none;}
+
+/* ---- 4. 滚动容器：只滚内容，不滚页面 ---------------------- */
+.scroll-y{
+  overscroll-behavior-y:contain;
+  scrollbar-gutter:stable;
+  /* iOS 上滚动容器末尾必须留出 home 指示条的高度，
+     否则最后一行字永远被压在条下面 */
+  padding-bottom:calc(var(--sp-8) + var(--safe-bottom));
+  scroll-padding-bottom:calc(var(--sp-8) + var(--safe-bottom));
+  -webkit-overflow-scrolling:touch;
+}
+.home-body.scroll-y{
+  padding-bottom:calc(var(--sp-10) + var(--safe-bottom));
+}
+
+/* 滚动条在触屏上不占位，但桌面预览保留细线 */
+@media (hover:none){
+  .scroll-y::-webkit-scrollbar{width:0;height:0;}
+}
+
+/* ---- 5. 顶栏：毛玻璃固定条 -------------------------------- */
+.topbar{
+  flex:0 0 auto;
+  padding-top:max(var(--sp-3),var(--safe-top));
+  background:linear-gradient(180deg,rgba(10,20,32,.94),rgba(10,20,32,.72) 70%,rgba(10,20,32,0));
+  -webkit-backdrop-filter:blur(14px) saturate(1.15);
+  backdrop-filter:blur(14px) saturate(1.15);
+  border-bottom:1px solid rgba(255,255,255,.04);
+  z-index:20;
+}
+
+.result-header{
+  flex:0 0 auto;
+  padding-top:max(var(--sp-3),var(--safe-top));
+  background:linear-gradient(180deg,rgba(8,16,26,.96),rgba(8,16,26,.78) 76%,rgba(8,16,26,0));
+  -webkit-backdrop-filter:blur(16px) saturate(1.2);
+  backdrop-filter:blur(16px) saturate(1.2);
+  border-bottom:1px solid rgba(255,255,255,.045);
+  z-index:20;
+}
+
+/* ---- 6. 触屏反馈：按下即有形变，抬起即回弹 ---------------- */
+@media (hover:none){
+  .btn,.chip,.segmented__item,.tab,.lens-card,.prob-toggle{
+    transition:transform 120ms cubic-bezier(.2,.7,.3,1),background-color 160ms ease,border-color 160ms ease,box-shadow 160ms ease;
+  }
+  .btn:active,.chip:active,.segmented__item:active,.tab:active,.prob-toggle:active{
+    transform:scale(.965);
+  }
+  .lens-card:active{
+    transform:scale(.985);
+    border-color:var(--border-gold);
+  }
+  /* 触屏不需要 hover 态残留 */
+  .btn:hover,.chip:hover{box-shadow:none;}
+}
+
+/* 键盘可达性：焦点环用金色描边，不用浏览器默认蓝框 */
+:focus-visible{
+  outline:2px solid var(--gold-400);
+  outline-offset:2px;
+  border-radius:var(--r-sm);
+}
+
+/* ---- 7. 底部操作区：贴安全区，不被手势条盖住 --------------- */
+.result-footer{
+  flex:0 0 auto;
+  padding-bottom:max(var(--sp-3),var(--safe-bottom));
+  background:linear-gradient(0deg,rgba(8,16,26,.98),rgba(8,16,26,.82) 70%,rgba(8,16,26,0));
+  -webkit-backdrop-filter:blur(16px);
+  backdrop-filter:blur(16px);
+  border-top:1px solid rgba(255,255,255,.05);
+  z-index:20;
+}
+
+/* ---- 8. 选中的分段控件：滑块式 --------------- */
+.segmented{
+  position:relative;
+  padding:3px;
+  border-radius:var(--r-full);
+  background:rgba(255,255,255,.045);
+  border:1px solid var(--border-1);
+}
+.segmented__item{
+  position:relative;
+  z-index:1;
+  border-radius:var(--r-full);
+  transition:color 220ms ease,background-color 220ms ease,box-shadow 220ms ease;
+}
+.segmented__item[aria-selected="true"]{
+  background:linear-gradient(180deg,rgba(230,188,107,.22),rgba(230,188,107,.12));
+  color:var(--gold-100);
+  box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 2px 10px rgba(0,0,0,.28);
+}
+
+/* ---- 9. 卡片：层次更清楚，边线更沉 --------------- */
+.card,.lens-card{
+  transition:transform 180ms cubic-bezier(.2,.7,.3,1),border-color 200ms ease,background-color 200ms ease,box-shadow 200ms ease;
+}
+.card:active{transform:scale(.995);}
+
+/* ---- 10. 内容列：移动端两侧留白随屏宽自适应 --------------- */
+.home-body,.result-content{
+  width:100%;
+  margin:0 auto;
+  max-width:var(--content-max,720px);
+}
+
+/* 极窄屏再收一档，避免标题换行成单字 */
+@media (max-width:340px){
+  .hero__title{font-size:26px;letter-spacing:-.01em;}
+  .chip{padding:8px 12px;}
+  .examples{gap:8px;}
+}
+
+/* ---- 11. 横屏：不是放大，而是重排 --------------- */
+@media (orientation:landscape) and (max-height:480px){
+  .hero{margin-bottom:var(--sp-4);}
+  .hero__title{font-size:24px;}
+  .hero__sub{display:none;}
+  .home-body{padding-top:var(--sp-3);}
+  .orb{width:76px;height:76px;}
+}
+
+/* ---- 12. 桌面预览：加一层设备边框感 --------------- */
+@media (min-width:900px) and (pointer:fine){
+  body{
+    background:
+      radial-gradient(70% 60% at 50% 0%,rgba(52,88,119,.22),transparent 60%),
+      var(--ink-1000);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .app{
+    width:min(460px,100%);
+    height:min(920px,calc(100dvh - 48px));
+    max-height:min(920px,calc(100dvh - 48px));
+    border-radius:34px;
+    overflow:hidden;
+    box-shadow:
+      0 0 0 1px rgba(255,255,255,.07),
+      0 30px 80px -20px rgba(0,0,0,.85),
+      0 0 120px -40px rgba(230,188,107,.18);
+  }
+  /* 桌面下安全区归零，否则圆角内会出现多余的 34px 空白 */
+  .app{--safe-top:0px;--safe-bottom:0px;--safe-left:0px;--safe-right:0px;}
+  .topbar,.result-header{padding-top:var(--sp-4);}
+}
+
+/* ---- 13. 减弱动态：遵守系统偏好 --------------- */
+@media (prefers-reduced-motion:reduce){
+  .view.active,.view.active.enter-right,.view.active.enter-left,.view.active.enter-fade{
+    animation-duration:1ms !important;
+  }
+  *{transition-duration:1ms !important;}
+}
+
+/* ---- 14. 内核体检面板 ------------------------------------- */
+.audit-sheet{
+  position:fixed;
+  left:0;right:0;bottom:0;
+  z-index:120;
+  max-height:min(82dvh,760px);
+  display:flex;
+  flex-direction:column;
+  background:linear-gradient(180deg,var(--ink-850),var(--ink-900));
+  border-top:1px solid var(--border-gold);
+  border-radius:var(--r-2xl) var(--r-2xl) 0 0;
+  box-shadow:0 -24px 60px -20px rgba(0,0,0,.9);
+  transform:translateY(102%);
+  transition:transform 380ms cubic-bezier(.22,.9,.24,1);
+  padding-bottom:var(--safe-bottom);
+}
+.audit-sheet.is-open{transform:translateY(0);}
+.audit-head{
+  flex:0 0 auto;
+  display:flex;align-items:center;justify-content:space-between;
+  gap:var(--sp-3);
+  padding:var(--sp-4) var(--sp-4) var(--sp-3);
+  border-bottom:1px solid var(--border-1);
+}
+.audit-title{font-size:var(--fs-lg);font-weight:700;color:var(--text-1);}
+.audit-sub{font-size:var(--fs-xs);color:var(--text-4);margin-top:2px;}
+.audit-body{
+  flex:1;min-height:0;overflow-y:auto;
+  padding:var(--sp-4);
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+}
+.audit-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:var(--sp-2);
+  margin-bottom:var(--sp-4);
+}
+.audit-stat{
+  padding:var(--sp-3);
+  border-radius:var(--r-md);
+  background:rgba(255,255,255,.035);
+  border:1px solid var(--border-1);
+  text-align:center;
+}
+.audit-stat__num{
+  font-family:var(--font-mono);
+  font-size:var(--fs-xl);
+  font-weight:700;
+  color:var(--gold-300);
+  line-height:1.1;
+  font-variant-numeric:tabular-nums;
+}
+.audit-stat__num.is-bad{color:var(--danger-400);}
+.audit-stat__label{font-size:10px;color:var(--text-4);margin-top:4px;letter-spacing:.06em;}
+.audit-bar{
+  height:5px;border-radius:99px;background:rgba(255,255,255,.08);
+  overflow:hidden;margin-bottom:var(--sp-4);
+}
+.audit-bar__fill{
+  height:100%;width:0%;
+  background:linear-gradient(90deg,var(--gold-600),var(--gold-300));
+  border-radius:99px;
+  transition:width 180ms linear;
+}
+.audit-list{display:flex;flex-direction:column;gap:1px;}
+.audit-row{
+  display:flex;align-items:center;gap:var(--sp-2);
+  padding:7px 8px;
+  font-size:var(--fs-xs);
+  border-radius:6px;
+  font-variant-numeric:tabular-nums;
+}
+.audit-row:nth-child(odd){background:rgba(255,255,255,.018);}
+.audit-row__mark{width:14px;flex:0 0 14px;text-align:center;}
+.audit-row__mark.ok{color:var(--ok-400);}
+.audit-row__mark.bad{color:var(--danger-400);}
+.audit-row__name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2);}
+.audit-row__num{font-family:var(--font-mono);color:var(--text-3);flex:0 0 auto;}
+.audit-foot{
+  flex:0 0 auto;
+  padding:var(--sp-3) var(--sp-4);
+  border-top:1px solid var(--border-1);
+  font-size:var(--fs-xs);
+  color:var(--text-4);
+  display:flex;justify-content:space-between;gap:var(--sp-3);
+}
+.audit-btn{
+  font-size:var(--fs-xs);
+  padding:8px 14px;
+  border-radius:99px;
+  border:1px solid var(--border-gold);
+  background:rgba(230,188,107,.1);
+  color:var(--gold-200);
+}
+
+/* ---- 15. 首页的「内核体检」入口 ---------------------------- */
+.kernel-probe{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  margin:var(--sp-5) 0 var(--sp-3);
+  padding:12px 14px;
+  border-radius:var(--r-md);
+  border:1px solid var(--border-1);
+  background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));
+  color:var(--text-2);
+  font-size:var(--fs-sm);
+  text-align:left;
+  transition:border-color 200ms ease,background-color 200ms ease,transform 120ms ease;
+}
+.kernel-probe:active{transform:scale(.985);border-color:var(--border-gold);}
+.kernel-probe__dot{
+  width:7px;height:7px;flex:0 0 7px;border-radius:50%;
+  background:var(--ok-400);
+  box-shadow:0 0 0 3px rgba(123,214,160,.14);
+  animation:probePulse 2.6s ease-in-out infinite;
+}
+@keyframes probePulse{
+  0%,100%{box-shadow:0 0 0 3px rgba(123,214,160,.14);}
+  50%{box-shadow:0 0 0 6px rgba(123,214,160,.05);}
+}
+.kernel-probe__label{font-weight:600;color:var(--text-1);}
+.kernel-probe__meta{
+  flex:1;min-width:0;
+  font-size:var(--fs-xs);
+  color:var(--text-4);
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.kernel-probe__chev{color:var(--text-4);font-size:16px;line-height:1;}
+
+/* ---- 16. 体检面板遮罩 ---------------------------- */
+.audit-overlay{
+  position:fixed;inset:0;z-index:110;
+  background:rgba(2,6,12,.62);
+  -webkit-backdrop-filter:blur(3px);
+  backdrop-filter:blur(3px);
+  opacity:0;pointer-events:none;
+  transition:opacity 280ms ease;
+}
+.audit-overlay.is-open{opacity:1;pointer-events:auto;}
+
+/* 面板打开时锁住底层滚动 */
+body:has(.audit-sheet.is-open) .scroll-y{overflow:hidden;}
+
+/* ---- 17. 首页吸底 CTA ---------------------------- */
+.home-footer{
+  flex:0 0 auto;
+  padding:var(--sp-3) var(--sp-5) max(var(--sp-3),var(--safe-bottom));
+  background:linear-gradient(0deg,rgba(6,14,24,.98) 55%,rgba(6,14,24,.82) 100%);
+  -webkit-backdrop-filter:blur(16px) saturate(1.15);
+  backdrop-filter:blur(16px) saturate(1.15);
+  border-top:1px solid rgba(255,255,255,.05);
+  z-index:20;
+}
+.home-footer .btn--lg{
+  box-shadow:0 8px 26px -8px rgba(230,188,107,.42),0 0 0 1px rgba(255,255,255,.06) inset;
+}
+/* 键盘弹出时把 CTA 收起：它被顶到键盘上方只会挡住输入框 */
+.app.is-keyboard .home-footer{
+  display:none;
+}
+
+/* ---- 18. 结果页头部压缩：把省下的高度还给正文 ---------------- */
+.result-header{
+  padding-top:max(var(--sp-2),var(--safe-top));
+  padding-bottom:var(--sp-2);
+}
+.result-row .btn--sm{padding-top:6px;padding-bottom:6px;}
+.result-status{
+  margin-top:6px;
+  min-height:26px;
+}
+.result-status__text{font-size:var(--fs-xs);}
+.result-tabs{
+  padding-top:6px;
+  padding-bottom:6px;
+}
+
+/* 标签条：8 个视图排成 4×2 网格，全部可见、全部可点，不需要横向滑动。
+   之前是单行横向滚动 + scroll-snap，两个问题叠在一起：
+   ① snap 强制回吸，手指划一下立刻弹回原位，等于划不动；
+   ② 右侧两个标签被滚出视口，看起来「有按钮但点不到」。
+   4 列在 320px 窄屏上每列仍有 70px，放得下「敏感性」。 */
+.view-tabs{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:6px;
+  overflow:visible;
+  scroll-snap-type:none;
+  mask-image:none;
+  -webkit-mask-image:none;
+  padding-bottom:0;
+}
+.view-tabs::-webkit-scrollbar{display:none;}
+.view-tabs__item{
+  min-height:44px;              /* 触控区不小于 44px */
+  justify-content:center;
+  padding:0 2px;
+  gap:3px;
+  font-size:12px;
+  letter-spacing:.01em;
+  scroll-snap-align:none;
+  white-space:nowrap;
+}
+.view-tabs__item .ico{font-size:11px;opacity:.9;}
+/* 选中态：金底 + 深色字。之前只把文字改成浅金，叠在金底上几乎看不见，
+   于是「哪个是当前页」只能靠猜。 */
+.view-tabs__item.is-active{
+  position:relative;
+  color:#1a1206;
+  font-weight:800;
+  border-color:var(--gold-400);
+  background:var(--gold-400);
+  box-shadow:0 2px 10px -2px rgba(230,188,107,.45);
+}
+.view-tabs__item.is-active .ico{opacity:1;}
+
+/* 正文首行不要顶到标签条：留一口气 */
+.result-content{
+  padding-top:var(--sp-5);
+}
+
+/* ---- 19. hidden 必须真的隐藏 ---------------------------- */
+/* .btn{display:inline-flex} 会盖掉 UA 的 [hidden]{display:none}，
+   结果 el.hidden = true 完全不起作用——「停止」按钮在推演结束后还挂在标题栏上。 */
+[hidden]{display:none !important;}
+
+/* ---- 20. 去掉重复的模式标识 ---------------------------- */
+/* segmented 已经高亮了当前模式，右上角再来一个「本地内核」徽标是第三次说同一句话 */
+.result-row .badge{display:none;}
+
+/* ---- 21. 状态点呼吸：只在推演中活跃 -------------------- */
+.status-dot{flex:0 0 auto;}

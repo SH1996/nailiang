@@ -1,0 +1,299 @@
+/* ===== v23 · 对弈页（象棋模式）：报告的同级页面 ===== */
+/* 入口：结论卡下的细虚线 CTA */
+.chess-cta{
+  display:flex; align-items:center; gap:11px; width:100%; text-align:left; cursor:pointer;
+  margin-top:14px; padding:12px 13px; border-radius:16px;
+  border:1px dashed var(--v20-ac-line, var(--border-gold));
+  background:linear-gradient(120deg, var(--v20-ac-dim, rgba(217,255,69,.07)), transparent 72%) !important;
+  color:var(--text-1);
+  transition:border-color .16s ease, transform .16s ease;
+}
+.chess-cta[hidden]{ display:none !important; }
+.chess-cta:hover{ border-color:var(--v20-ac); }
+.chess-cta:active{ transform:scale(.99); }
+.chess-cta__ic{
+  flex:0 0 auto; width:40px; height:40px; border-radius:12px; display:grid; place-items:center;
+  font-size:22px; line-height:1; color:var(--v20-ac);
+  background:var(--surface-1, rgba(127,127,127,.08)); border:1px solid var(--v20-line, var(--border-1));
+}
+.chess-cta__tx{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.chess-cta__tx strong{ font-size:13px; font-weight:700; color:var(--text-1); }
+.chess-cta__tx small{ font-size:11px; color:var(--v20-mut, var(--text-4)); line-height:1.5; }
+.chess-cta__go{ flex:0 0 auto; color:var(--v20-ac); font-size:20px; line-height:1; }
+
+/* 顶部锚点条 */
+.chess-anchor{
+  flex:0 0 auto; padding:10px 20px 11px;
+  background:var(--v20-bg, var(--ink-900));
+  border-bottom:1px solid var(--v20-line, var(--border-1));
+}
+.chess-anchor__row{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.chess-anchor__tag{
+  font-family:var(--font-mono); font-size:9.5px; letter-spacing:.1em;
+  color:var(--v20-ac);
+}
+.chess-anchor__toggle{
+  border:0; background:none; padding:2px 0; font-size:10.5px; color:var(--text-4); cursor:pointer;
+}
+.chess-anchor__toggle[hidden]{ display:none !important; }
+.chess-anchor__q{
+  margin:4px 0 0; font-size:12.5px; line-height:1.6; color:var(--text-2);
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.chess-anchor.is-open .chess-anchor__q{ display:block; -webkit-line-clamp:unset; overflow:visible; }
+
+/* 评估条：像棋局里的胜率条 */
+.chess-eval{
+  position:relative; flex:0 0 auto; overflow:hidden;
+  padding:11px 20px 9px;
+  background:var(--v20-panel, var(--ink-850));
+  border-bottom:1px solid var(--v20-line, var(--border-1));
+}
+.chess-eval::before{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(120% 150% at 50% -30%, var(--v20-ac-dim, rgba(217,255,69,.07)), transparent 62%);
+}
+.chess-eval__top{ position:relative; display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.chess-side{
+  display:flex; align-items:center; gap:6px; padding-top:3px;
+  font-family:var(--font-mono); font-size:9.5px; letter-spacing:.03em;
+  color:var(--v20-mut, var(--text-3)); white-space:nowrap;
+}
+.chess-side i{ width:8px; height:8px; border-radius:2px; display:inline-block; flex:0 0 auto; }
+.chess-side--ai i{ background:#101010; border:1px solid var(--v20-line-2, rgba(255,255,255,.3)); }
+.chess-side--me i{ background:var(--v20-ac); }
+.chess-eval__mid{ display:flex; flex-direction:column; align-items:center; gap:1px; min-width:0; }
+.chess-eval__num{
+  font-size:31px; font-weight:800; line-height:.98; letter-spacing:-.03em;
+  color:var(--text-1); font-variant-numeric:tabular-nums;
+  transition:color .3s ease;
+}
+.chess-eval__num small{ font-size:13px; font-weight:700; color:var(--v20-mut, var(--text-3)); margin-left:1px; }
+.chess-eval__cap{
+  display:flex; align-items:center; gap:5px;
+  font-family:var(--font-mono); font-size:9px; letter-spacing:.04em;
+  color:var(--v20-mut, var(--text-4)); white-space:nowrap;
+}
+.chess-eval__delta{
+  font-family:var(--font-mono); font-size:9.5px; font-weight:700; letter-spacing:0;
+  padding:1px 5px; border-radius:999px; line-height:1.3;
+}
+.chess-eval__delta[hidden]{ display:none !important; }
+.chess-eval__delta.is-up{ color:var(--v20-ac); background:var(--v20-ac-dim, rgba(217,255,69,.1)); }
+.chess-eval__delta.is-down{ color:var(--danger-600); background:rgba(217,83,79,.14); }
+.chess-eval__delta.is-zero{ color:var(--v20-mut, var(--text-3)); background:var(--surface-2, rgba(127,127,127,.12)); }
+.chess-eval.is-up .chess-eval__num{ color:var(--v20-ac); }
+.chess-eval.is-down .chess-eval__num{ color:var(--danger-600); }
+
+.chess-eval__bar{
+  position:relative; height:8px; margin-top:10px; border-radius:999px;
+  background:rgba(127,127,127,.22);
+}
+.chess-eval__fill{
+  display:block; height:100%; border-radius:999px;
+  background:var(--v20-ac);
+  box-shadow:0 0 14px -3px var(--v20-ac);
+  transition:width .75s cubic-bezier(.2,.8,.2,1), background .3s ease;
+}
+.chess-eval.is-down .chess-eval__fill{ background:var(--danger-600); box-shadow:none; }
+.chess-eval__tick{
+  position:absolute; top:-2px; width:1px; height:12px;
+  background:var(--v20-line-2, rgba(127,127,127,.4)); pointer-events:none;
+}
+.chess-eval__tick--low{ left:20%; }
+.chess-eval__tick--high{ left:80%; }
+.chess-eval__scale{
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+  margin-top:6px; font-family:var(--font-mono); font-size:9px; letter-spacing:.02em;
+  color:var(--v20-mut, var(--text-4)); white-space:nowrap;
+}
+.chess-eval__round{ color:var(--text-2); }
+
+/* 棋谱区 */
+.chess-feed{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  padding:16px 20px calc(22px + var(--safe-bottom));
+  display:flex; flex-direction:column; gap:12px;
+  overscroll-behavior:contain;
+}
+/* 关键：卡片是长内容，不能被 flex 压缩，否则末尾的终局卡会被裁掉 */
+.chess-feed > *{ flex:0 0 auto; }
+
+/* 招式卡 */
+.cmove{
+  position:relative; border-radius:16px; padding:12px 14px 13px;
+  border:1px solid var(--v20-line, var(--border-1));
+  animation:cmoveIn .34s cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes cmoveIn{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:none; } }
+.cmove--ai{
+  align-self:stretch; margin-right:14px;
+  background:var(--v20-panel, var(--ink-850));
+}
+.cmove--ai::after{
+  content:""; position:absolute; left:-1px; top:16px; bottom:16px; width:2px; border-radius:2px;
+  background:var(--v20-ac); opacity:.55;
+}
+.cmove--me{
+  align-self:flex-end; margin-left:36px; max-width:calc(100% - 36px);
+  background:var(--v20-ac-dim, rgba(217,255,69,.07));
+  border-color:var(--v20-ac-line, var(--border-gold));
+}
+.cmove__meta{ display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+.cmove__who{
+  display:inline-flex; align-items:center; gap:5px;
+  font-family:var(--font-mono); font-size:9.5px; letter-spacing:.05em;
+  color:var(--v20-mut, var(--text-3)); white-space:nowrap;
+}
+.cmove__who::before{
+  content:""; flex:0 0 auto; width:8px; height:8px; border-radius:50%;
+}
+.cmove--ai .cmove__who::before{ background:#0d0d0d; box-shadow:inset 0 0 0 1px var(--v20-line-2, rgba(170,170,170,.45)); }
+.cmove--me .cmove__who::before{ background:var(--v20-ac); }
+.cmove__move{
+  font-size:12.5px; font-weight:800; color:var(--v20-ac); letter-spacing:.02em;
+  padding:1px 7px; border-radius:6px; border:1px solid var(--v20-ac-line, var(--border-gold));
+  background:var(--v20-ac-dim, rgba(217,255,69,.07));
+}
+.cmove__no{
+  margin-left:auto; font-family:var(--font-mono); font-size:9px;
+  color:var(--text-4); letter-spacing:.03em; white-space:nowrap;
+}
+.cmove__threat{
+  margin:7px 0 0; font-size:14.5px; line-height:1.78; color:var(--text-1);
+  white-space:pre-wrap; word-break:break-word;
+}
+.cmove__why{
+  margin:9px 0 0; padding-left:10px; border-left:2px solid var(--v20-line-2, var(--border-2));
+  font-size:11.5px; line-height:1.68; color:var(--v20-mut, var(--text-4));
+  white-space:pre-wrap;
+}
+.cmove__why-tag{
+  display:block; margin-bottom:2px;
+  font-family:var(--font-mono); font-size:8.5px; letter-spacing:.08em; color:var(--v20-ac); opacity:.85;
+}
+.cmove__say{
+  margin:6px 0 0; font-size:13.5px; line-height:1.76; color:var(--text-1);
+  white-space:pre-wrap; word-break:break-word;
+}
+.cmove__review{
+  margin-top:8px; padding:8px 10px 9px; border-radius:10px;
+  background:rgba(127,127,127,.08); border:1px solid var(--v20-line, var(--border-1));
+}
+.cmove__review-head{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  font-size:10.5px; color:var(--text-3);
+}
+.cmove__review-head b{ color:var(--text-1); font-weight:700; }
+.cmove__delta{
+  font-family:var(--font-mono); font-size:10.5px; font-weight:700;
+  padding:1px 6px; border-radius:999px; line-height:1.4;
+}
+.cmove__delta.is-up{ color:var(--v20-ac); background:var(--v20-ac-dim, rgba(217,255,69,.1)); }
+.cmove__delta.is-down{ color:var(--danger-600); background:rgba(217,83,79,.14); }
+.cmove__delta.is-zero{ color:var(--v20-mut, var(--text-3)); background:var(--surface-2, rgba(127,127,127,.12)); }
+.cmove__review p{
+  margin:5px 0 0; font-size:11.5px; line-height:1.68; color:var(--text-3);
+  white-space:pre-wrap; word-break:break-word;
+}
+
+/* AI 应手中的提示卡 */
+.cmove--typing{
+  align-self:stretch; margin-right:14px; display:flex; align-items:center; gap:9px;
+  background:var(--v20-panel, var(--ink-850)); padding:12px 14px;
+}
+.cmove--typing span{ font-family:var(--font-mono); font-size:10px; letter-spacing:.04em; color:var(--v20-mut, var(--text-3)); }
+.chess-dots{ display:inline-flex; gap:3px; align-items:center; }
+.chess-dots i{ width:5px; height:5px; border-radius:50%; background:var(--v20-ac); animation:chessDot 1s ease-in-out infinite; }
+.chess-dots i:nth-child(2){ animation-delay:.15s; }
+.chess-dots i:nth-child(3){ animation-delay:.3s; }
+@keyframes chessDot{ 0%,80%,100%{ opacity:.25; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }
+
+/* 开场 / 报错 / 终局卡 */
+.chess-intro, .chess-err, .chess-end{
+  position:relative; overflow:hidden; border-radius:20px; padding:18px 17px 16px;
+  border:1px solid var(--v20-line, var(--border-1));
+  background:var(--v20-panel, var(--ink-850));
+  animation:cmoveIn .34s cubic-bezier(.2,.8,.2,1) both;
+}
+.chess-intro::before, .chess-end::before{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(90% 80% at 100% 0%, var(--v20-ac-dim, rgba(217,255,69,.07)), transparent 62%);
+}
+.chess-intro > *, .chess-end > *{ position:relative; }
+.chess-intro__mark{
+  width:46px; height:46px; border-radius:13px; display:grid; place-items:center;
+  font-size:26px; line-height:1; color:var(--v20-ac);
+  background:var(--v20-ac-dim, rgba(217,255,69,.08));
+  border:1px solid var(--v20-ac-line, var(--border-gold));
+}
+.chess-intro__title{ margin:13px 0 0; font-size:20px; font-weight:800; letter-spacing:-.01em; color:var(--text-1); }
+.chess-intro__desc{ margin:7px 0 0; font-size:12.5px; line-height:1.75; color:var(--text-3); }
+.chess-intro__rules{ display:flex; flex-direction:column; gap:8px; margin-top:14px; }
+.chess-intro__rule{ display:flex; align-items:flex-start; gap:9px; font-size:12px; line-height:1.65; color:var(--text-2); }
+.chess-intro__rule i{
+  flex:0 0 auto; width:18px; height:18px; margin-top:1px; border-radius:5px;
+  display:grid; place-items:center; font-style:normal;
+  font-family:var(--font-mono); font-size:9px; color:var(--v20-ac);
+  border:1px solid var(--v20-line, var(--border-1)); background:var(--surface-1, rgba(127,127,127,.08));
+}
+.chess-intro__acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; }
+.chess-intro__note{ margin:10px 0 0; font-size:11px; line-height:1.65; color:var(--text-4); }
+
+.chess-err{ border-color:rgba(217,83,79,.35); }
+.chess-err__tag{ font-family:var(--font-mono); font-size:9.5px; letter-spacing:.1em; color:var(--danger-600); }
+.chess-err__title{ margin:8px 0 0; font-size:15px; font-weight:700; color:var(--text-1); }
+.chess-err__lines{ margin:6px 0 0; padding:0; list-style:none; }
+.chess-err__lines li{ font-size:11.5px; line-height:1.7; color:var(--text-3); }
+.chess-err__acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:13px; }
+
+.chess-end--win{ border-color:var(--v20-ac-line, var(--border-gold)); }
+.chess-end__tag{ font-family:var(--font-mono); font-size:10px; letter-spacing:.12em; color:var(--v20-ac); }
+.chess-end--lose .chess-end__tag{ color:var(--danger-600); }
+.chess-end__title{ margin:9px 0 0; font-size:21px; font-weight:800; letter-spacing:-.01em; line-height:1.35; color:var(--text-1); }
+.chess-end__desc{ margin:8px 0 0; font-size:12.5px; line-height:1.75; color:var(--text-3); }
+.chess-end__stats{ display:flex; gap:7px; flex-wrap:wrap; margin-top:13px; }
+.chess-end__stat{
+  font-family:var(--font-mono); font-size:9.5px; color:var(--text-3);
+  padding:5px 8px; border-radius:8px;
+  border:1px solid var(--v20-line, var(--border-1)); background:var(--surface-1, rgba(127,127,127,.08));
+}
+.chess-end__stat b{ color:var(--text-1); font-weight:700; }
+.chess-end__acts{ display:flex; gap:8px; flex-wrap:wrap; margin-top:15px; }
+
+/* 底部落子区 */
+.chess-dock{
+  flex:0 0 auto; padding:10px 16px calc(10px + var(--safe-bottom));
+  background:var(--v20-bg, var(--ink-900));
+  border-top:1px solid var(--v20-line, var(--border-1));
+  box-shadow:0 -18px 34px -26px rgba(0,0,0,.55);
+}
+.chess-dock[hidden]{ display:none !important; }
+.chess-dock__row{ display:flex; align-items:flex-end; gap:8px; }
+.chess-input{
+  flex:1 1 auto; min-width:0; min-height:44px; max-height:112px; resize:none; overflow-y:auto;
+  padding:11px 13px; border-radius:14px;
+  border:1px solid var(--v20-line, var(--border-1));
+  background:var(--surface-1, rgba(127,127,127,.08));
+  color:var(--text-1); font:inherit; font-size:14px; line-height:1.55;
+  transition:border-color .16s ease, box-shadow .16s ease;
+}
+.chess-input::placeholder{ color:var(--text-4); }
+.chess-input:focus{ outline:none; border-color:var(--v20-ac); box-shadow:0 0 0 3px var(--v20-ac-dim, rgba(217,255,69,.1)); }
+.chess-input:disabled{ opacity:.6; }
+.chess-input.is-shake{ animation:shakeX .34s ease; }
+.chess-send{
+  flex:0 0 auto; min-height:44px; padding:0 18px; border-radius:14px;
+  font-size:13.5px; font-weight:700;
+}
+.chess-send:disabled{ opacity:.45; pointer-events:none; transform:none; }
+.chess-dock__hint{
+  margin-top:7px; font-family:var(--font-mono); font-size:9px; letter-spacing:.02em;
+  color:var(--text-4); line-height:1.5;
+}
+
+@media (max-width:359px){
+  .chess-side{ font-size:9px; }
+  .chess-eval__num{ font-size:27px; }
+  .cmove--ai{ margin-right:8px; }
+}

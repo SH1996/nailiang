@@ -1,0 +1,70 @@
+/* ===== v22 · 报告节内视角切换（结果页布局重排） =====
+   四个 AI 视角不再是页面级常驻条：收进「报告」节内，
+   视角名只在选中的 chip 上出现一次；顶部让出约 100px 给正文。 */
+.rsec--report .rsec__head{ margin-bottom:12px; }
+.rsec__titlerow{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.rsec__titlerow .rsec__title{ flex:1 1 auto; min-width:0; }
+.rsec__status{
+  flex:0 0 auto; padding:3px 8px; border:1px solid var(--v20-line, var(--border-1));
+  border-radius:999px; font-family:var(--font-mono); font-size:10px; font-weight:500;
+  letter-spacing:.04em; color:var(--v20-mut, var(--text-3)); white-space:nowrap;
+}
+.rsec--report .lens-bar{
+  flex:initial; margin:0 0 14px; padding:0;
+  background:transparent !important; border-bottom:0 !important;
+}
+#secReport .lens-grid{
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px;
+  padding:4px; border:1px solid var(--v20-line, var(--border-1));
+  border-radius:13px; background:var(--surface-1, rgba(255,255,255,.03));
+}
+#secReport .lens-card{
+  position:relative; height:34px; min-height:34px; padding:0 3px;
+  border:1px solid transparent; border-radius:9px; background:transparent;
+  color:var(--text-3); font-size:11.5px; font-weight:600; gap:3px;
+  transition:background .16s ease, color .16s ease, border-color .16s ease;
+}
+#secReport .lens-card:hover{ transform:none; border-color:var(--v20-line-2, var(--border-2)); color:var(--text-1); }
+#secReport .lens-card:active{ transform:scale(.97); }
+#secReport .lens-card.is-active{
+  background:var(--v20-ac) !important; border-color:var(--v20-ac) !important;
+  color:var(--v20-ac-ink) !important; box-shadow:none !important;
+}
+#secReport .lens-card.is-active .lens-card__icon{ color:inherit !important; opacity:.9; }
+#secReport .lens-card__icon{ opacity:.65; }
+#secReport .lens-card__dot{ top:4px; right:5px; width:5px; height:5px; }
+
+#secReport .lens-row{ margin-top:9px; align-items:flex-start; gap:10px; }
+#secReport .lens-hint{
+  flex:1 1 auto; min-width:0;
+  font-family:var(--font-sans); font-size:11.5px; line-height:1.55;
+  color:var(--text-4); white-space:normal; overflow:visible; text-overflow:clip;
+}
+#secReport .lens-prefetch{
+  flex:0 0 auto; margin-top:1px; padding:3px 9px;
+  border:1px solid var(--v20-line, var(--border-1)); border-radius:999px;
+  background:transparent; color:var(--text-2);
+  font-size:10.5px; line-height:1.5; white-space:nowrap;
+}
+#secReport .lens-prefetch:hover{ border-color:var(--v20-line-2, var(--border-2)); color:var(--text-1); }
+
+.md--report{ margin-top:2px; }
+
+/* 内核分界：渐隐细线 + 居中说明 */
+.kernel-divider{
+  display:flex; align-items:center; gap:10px;
+  margin:36px 0 -16px;
+  font-family:var(--font-mono); font-size:9.5px; letter-spacing:.08em;
+  color:var(--text-4); white-space:nowrap;
+}
+.kernel-divider::before, .kernel-divider::after{
+  content:""; flex:1 1 auto; height:1px;
+  background:linear-gradient(90deg, transparent, var(--v20-line, var(--border-1)));
+}
+.kernel-divider::after{ background:linear-gradient(90deg, var(--v20-line, var(--border-1)), transparent); }
+.kernel-divider[hidden]{ display:none !important; }
+
+@media (max-width:359px){
+  #secReport .lens-card__icon{ display:none; }
+  #secReport .lens-card{ font-size:11px; }
+}

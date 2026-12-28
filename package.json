@@ -1,0 +1,10 @@
+{
+  "name": "nailiang",
+  "version": "2.0.0",
+  "private": true,
+  "description": "耐良 · 冷静下棋 —— 本地决策推演工具（静态单页，零运行时依赖）",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "python3 tests/smoke.py"
+  }
+}
