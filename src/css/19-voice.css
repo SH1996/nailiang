@@ -1,0 +1,64 @@
+/* ===== 19-voice.css ===== */
+/* ============================================================
+   耐良 · 说法层（v25）
+   分诊条：每节顶部一句「本次重点 / 这次没触发」；
+   静默节默认收起内容；AI 重说后打上来源标记。
+   ============================================================ */
+
+.triage{
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px;
+  margin:0 0 var(--sp-3);
+  padding:8px 10px;
+  border:1px solid var(--border-1);
+  border-radius:var(--r-sm);
+  background:var(--surface-1);
+  font-size:var(--fs-xs);
+  line-height:1.55;
+  color:var(--text-2);
+}
+.triage__tag{
+  flex:none; display:inline-flex; align-items:center;
+  padding:1px 8px;
+  border:1px solid var(--border-gold);
+  border-radius:var(--r-full);
+  color:var(--gold-300);
+  font-size:11px; font-weight:700; letter-spacing:.02em;
+  white-space:nowrap;
+}
+.triage--quiet .triage__tag{
+  border-color:var(--border-1);
+  color:var(--text-3);
+}
+.triage--quiet{ background:transparent; }
+.triage__reason{ flex:1 1 auto; min-width:0; color:var(--text-2); }
+.triage__src{
+  flex:none; padding:1px 6px;
+  border:1px solid var(--border-1); border-radius:var(--r-full);
+  color:var(--text-4); font-size:10.5px; white-space:nowrap;
+}
+.triage--ai .triage__src{
+  border-color:var(--border-gold); color:var(--gold-300);
+}
+.triage__fold{
+  flex:none; min-height:28px; padding:2px 10px;
+  border:1px solid var(--border-gold); border-radius:var(--r-full);
+  background:transparent; color:var(--gold-300);
+  font-size:11px; cursor:pointer;
+}
+.triage__fold:active{ transform:scale(.96); }
+
+/* 这次没被触发的节：标题与分诊条还在，正文先收起；点「展开看看」恢复 */
+.rsec.is-quiet:not(.is-open) > :not(.rsec__head):not(.triage){ display:none; }
+
+/* 内核透视的开场句 */
+.ker__lead{
+  margin:0 0 var(--sp-3);
+  font-size:var(--fs-sm);
+  line-height:1.7;
+  color:var(--text-2);
+}
+
+/* 纸色主题（浅底）下把金色降一档，保证对比度 */
+[data-theme="paper"] .triage__tag,
+[data-theme="paper"] .triage__fold,
+[data-theme="paper"] .triage--ai .triage__src{ color:var(--gold-600); }

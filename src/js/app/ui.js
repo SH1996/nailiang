@@ -917,6 +917,7 @@
     lensQueue = [];
     lensWorkers = 0;
     primaryBridge = null;
+    resetAiVoice();
   }
 
   /* ---------- 一次结果可渲染 ---------- */
@@ -1043,6 +1044,7 @@
         if (id === lens) renderReportForLens();
         renderLensGrid();
         if (isPrimary) prefetchRest();
+        if (isPrimary && mode === 'ai') runAiVoice(currentQuestion);
         if (onFinish) onFinish();
       },
       onError: function(info){
@@ -1138,6 +1140,167 @@
     else if (pending > 0) lensPrefetch.textContent = '补齐其余 ' + pending + ' 个';
   }
 
+  /* ---------- 逐维度 AI 重说 ----------
+     AI 只改每一节顶部那句「为什么这次看它」的说法，不改任何数字；
+     一次调用批量返回 7 节，失败或没配 Key 就悄悄用本地版。 */
+  var aiVoiceBusy = false, aiVoiceBridge = null, aiVoiceQ = '', aiVoiceData = null;
+  var AI_VOICE_KEYS = ['prob','scenario','chain','radar','signals','sens','insight'];
+
+  function aiVoiceHash(q){
+    var h = 2166136261; q = String(q || '');
+    for (var i = 0; i < q.length; i++){ h ^= q.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36);
+  }
+  function aiVoiceCacheGet(q){
+    try { return JSON.parse(sessionStorage.getItem('nailiang_aivoice_v1:__BUILD__:' + aiVoiceHash(q)) || 'null'); } catch (e){ return null; }
+  }
+  function aiVoiceCacheSet(q, data){
+    try { sessionStorage.setItem('nailiang_aivoice_v1:__BUILD__:' + aiVoiceHash(q), JSON.stringify(data)); } catch (e){}
+  }
+  function resetAiVoice(){
+    aiVoiceBusy = false;
+    if (aiVoiceBridge){ try { aiVoiceBridge.abort(); } catch (e) {} }
+    aiVoiceBridge = null;
+    aiVoiceQ = '';
+    aiVoiceData = null;
+  }
+
+  function parseAiVoice(text){
+    var t = String(text || '').replace(/```[a-zA-Z]*\n?/g, '');
+    var s = t.indexOf('{'), e = t.lastIndexOf('}');
+    if (s < 0 || e <= s) return null;
+    try {
+      var o = JSON.parse(t.slice(s, e + 1));
+      var out = {};
+      AI_VOICE_KEYS.forEach(function(k){
+        if (typeof o[k] === 'string' && o[k].trim()) out[k] = o[k].trim().replace(/\*\*/g, '').slice(0, 160);
+      });
+      return Object.keys(out).length >= 3 ? out : null;
+    } catch (err){ return null; }
+  }
+
+  /* 给模型的本地结果摘要：只给事实，不给它编数字的空间 */
+  function aiVoiceBrief(){
+    if (!lastResult || !lastResult.analysis) return '';
+    var a = lastResult.analysis, p = lastResult.prob, paths = lastResult.paths || [];
+    var best = paths[p.bestIdx] || paths[0] || {};
+    var lines = [];
+    lines.push('用户原话：' + currentQuestion);
+    lines.push('本地结论：' + paths.map(function(x){ return x.id + '=' + x.p + '%'; }).join('，') +
+      '（最可能 ' + (best.id || '—') + '）');
+    if (lastScenario && lastScenario.scenarios){
+      lines.push('三情景（已选 ' + lastScenario.baseId + '）：' + lastScenario.scenarios.map(function(s){
+        return s.label + s.p + '%';
+      }).join('，') + '；脆弱度 ' + Math.round(lastScenario.fragility * 100) + '%');
+      var down = null;
+      lastScenario.scenarios.forEach(function(s){ if (s.key === 'down') down = s; });
+      if (down) lines.push('悲观情景：触发=' + down.trigger + '；局面=' + down.landscape);
+    }
+    if (lastResult.risks){
+      var r = lastResult.risks[p.bestIdx] || lastResult.risks[0];
+      if (r && r.dims && typeof NLData !== 'undefined' && NLData.RISK_DIMS){
+        lines.push('六维风险（0-5）：' + Object.keys(r.dims).map(function(k){
+          return NLData.RISK_DIMS[k].name + '=' + Math.round(r.dims[k] * 10) / 10;
+        }).join('，') + '；综合 ' + r.level);
+      }
+    }
+    if (lastResult.signals){
+      lines.push('今日动作：' + (lastResult.signals.today || []).map(function(x){ return x.text; }).join('；').slice(0, 140));
+      lines.push('要盯的信号：' + (lastResult.signals.watch || []).map(function(x){ return x.text; }).join('；').slice(0, 140));
+    }
+    if (lastResult.causal) lines.push('主因果链：' + String(lastResult.causal.chain || '').slice(0, 150));
+    if (lastSens) lines.push('敏感性：' + (lastSens.summary || '') + '；最敏感假设=' + (lastSens.mostSensitive || '—'));
+    lines.push('用户特征：领域=' + a.domainName + '，情绪=' + a.emotion.tone + '，紧迫=' + a.urgency);
+    return lines.join('\n');
+  }
+
+  var AI_VOICE_SYSTEM = [
+    '你是决策推演页里的「各节话事人」。用户刚问了一个现实决策，本地内核已经算出结果。',
+    '请为下面 7 个小节各写一句「人话版」的引导语，用来替换原本那行模板说明。',
+    '',
+    '输出格式（必须严格遵守）：',
+    '只输出一个 JSON 对象，不要 markdown 代码块，不要解释。键固定为：',
+    '{"prob":"…","scenario":"…","chain":"…","radar":"…","signals":"…","sens":"…","insight":"…"}',
+    '',
+    '每条的要求：',
+    '1. 简体中文，口语、具体，45~70 字，只写一句或两句。',
+    '2. 必须用到用户原话里的一个具体信息（金额、时间、职业、关系、情绪词或引号里的词）。',
+    '3. 不许修改、编造任何数字；概率、分数照抄给出的数值。',
+    '4. 语气克制，不喊口号，不用「一定」「必然」「注定」。',
+    '5. 每节只讲这一节的重点，不要重复别节：',
+    '   prob=四条路的概率谁最高、和一般经验差多少；',
+    '   scenario=乐观/中性/悲观三份剧本，最坏那格是什么；',
+    '   chain=四步推演里哪一步开始定型、哪里还有退路；',
+    '   radar=钱/情绪/时间/机会/可逆/关系里哪一项最吃紧；',
+    '   signals=今天能做的动作和要盯的信号；',
+    '   sens=哪个假设一变结论就翻；',
+    '   insight=结论怎么算出来的、有多确定。'
+  ].join('\n');
+
+  function applyAiVoice(data){
+    if (!data) return;
+    AI_VOICE_KEYS.forEach(function(key){
+      var sec = $(TRIAGE_SEC[key]);
+      if (!sec) return;
+      var bar = triageBarOf(sec);
+      if (!bar) return;
+      var txt = data[key];
+      if (!txt) return;
+      var reasonEl = bar.querySelector('.triage__reason');
+      var srcEl = bar.querySelector('[data-src]');
+      if (reasonEl) reasonEl.textContent = txt;
+      if (srcEl) srcEl.textContent = 'AI 重说';
+      bar.classList.add('triage--ai');
+    });
+  }
+
+  function runAiVoice(question){
+    if (mode !== 'ai' || !lastResult || !question) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey) return;
+    if (aiVoiceQ === question && aiVoiceData){ applyAiVoice(aiVoiceData); return; }
+    var cached = aiVoiceCacheGet(question);
+    if (cached && Object.keys(cached).length){
+      aiVoiceQ = question; aiVoiceData = cached;
+      applyAiVoice(cached);
+      return;
+    }
+    if (aiVoiceBusy) return;
+    aiVoiceBusy = true;
+    aiVoiceQ = question;
+    aiVoiceData = null;
+    var acc = '';
+    var bridge = new AIBridge();
+    aiVoiceBridge = bridge;
+    bridge.stream({
+      baseUrl: cfg.baseUrl,
+      apiKey: cfg.apiKey,
+      model: cfg.model,
+      systemPrompt: AI_VOICE_SYSTEM,
+      question: aiVoiceBrief(),
+      onDelta: function(t){
+        if (aiVoiceQ !== question) return;
+        acc += t;
+      },
+      onDone: function(){
+        if (aiVoiceQ !== question) return;
+        aiVoiceBusy = false;
+        aiVoiceBridge = null;
+        var data = parseAiVoice(acc);
+        if (data){
+          aiVoiceData = data;
+          aiVoiceCacheSet(question, data);
+          applyAiVoice(data);
+        }
+      },
+      onError: function(){
+        if (aiVoiceQ !== question) return;
+        aiVoiceBusy = false;
+        aiVoiceBridge = null;
+      }
+    });
+  }
+
   /* ---------- 本地内核推演 ---------- */
   function runLocal(question){
     running = true;
@@ -1188,6 +1351,13 @@
       lastScenario = core.scenario(local);
       lastSens = core.sensitivity(local);
       afterResultReady();
+      /* 同一问题重推时：上次的逐节 AI 说明直接沿用，不再花钱 */
+      var cachedVoice = aiVoiceCacheGet(question);
+      if (cachedVoice && Object.keys(cachedVoice).length){
+        aiVoiceQ = question;
+        aiVoiceData = cachedVoice;
+        applyAiVoice(cachedVoice);
+      }
     }
 
     lens = 'full';
@@ -1434,13 +1604,60 @@
     // 推演时间线
     $('pane-chain').innerHTML = viz.chainTimeline(lastResult, chainFocus);
     // 情景
-    $('pane-scenario').innerHTML = lastScenario ? viz.scenarioBoard(lastScenario) : vizEmpty('情景分析未就绪');
+    $('pane-scenario').innerHTML = lastScenario ? viz.scenarioBoard(lastScenario, lastResult) : vizEmpty('情景分析未就绪');
     // 信号看板
     renderSignals();
     // 敏感性
     renderSens();
     // 内核透视
     $('pane-insight').innerHTML = viz.insightCards(lastResult);
+    // 维度分诊：哪些节这次值得先看
+    applyTriage();
+  }
+
+  /* ---------- 维度分诊：按需出场 ----------
+     每节头部加一条「本次重点 / 这次没触发」；没被触发的节默认收起内容，
+     点「展开看看」再展开。id 与数据都不变，只是先不摆出来。 */
+  var TRIAGE_SEC = {
+    report:'secReport', prob:'secProb', scenario:'secScenario', chain:'secChain',
+    radar:'secRadar', signals:'secSignals', sens:'secSens', insight:'secInsight'
+  };
+
+  function triageBarOf(sec){
+    var kids = sec.children;
+    for (var i = 0; i < kids.length; i++){
+      if (kids[i].classList && kids[i].classList.contains('triage')) return kids[i];
+    }
+    return null;
+  }
+
+  function applyTriage(){
+    if (!lastResult) return;
+    var t = null;
+    try { t = core.triage(lastResult, lastScenario, lastSens); } catch (e) { t = null; }
+    if (!t || !t.map) return;
+    Object.keys(TRIAGE_SEC).forEach(function(key){
+      var sec = $(TRIAGE_SEC[key]);
+      if (!sec) return;
+      var item = t.map[key];
+      if (!item) return;
+      var head = sec.querySelector('.rsec__head');
+      var bar = triageBarOf(sec);
+      if (!bar){
+        bar = document.createElement('div');
+        if (head && head.parentNode === sec) head.insertAdjacentElement('afterend', bar);
+        else sec.insertBefore(bar, sec.firstChild);
+      }
+      bar.className = 'triage triage--' + (item.quiet ? 'quiet' : 'focus');
+      bar.setAttribute('data-triage', key);
+      bar.innerHTML = '<span class="triage__tag">' + (item.quiet ? '这次没触发' : '本次重点') + '</span>' +
+        '<span class="triage__reason">' + esc(item.reason) + '</span>' +
+        '<span class="triage__src" data-src>本地</span>' +
+        (item.quiet ? '<button type="button" class="triage__fold" data-action="triageToggle" data-sec="' + sec.id +
+          '" aria-expanded="false">展开看看</button>' : '');
+      sec.classList.toggle('is-quiet', !!item.quiet);
+      sec.classList.remove('is-open');
+    });
   }
 
   function renderRadar(){
@@ -1463,7 +1680,7 @@
       // 现状：直接用基线结果
       sensLive = { paths:lastResult.paths, posteriors:lastResult.prob.posteriors.slice(), bestIdx:lastResult.prob.bestIdx };
     }
-    $('pane-sens').innerHTML = viz.sensitivityPanel(lastSens, sensLevels, sensLive);
+    $('pane-sens').innerHTML = viz.sensitivityPanel(lastSens, sensLevels, sensLive, lastResult);
   }
 
   function vizEmpty(msg){
@@ -1479,7 +1696,7 @@
       var live = $('pane-sens').querySelector('.sens-live');
       if (live){
         var tmp = document.createElement('div');
-        tmp.innerHTML = viz.sensitivityPanel(lastSens, sensLevels, sensLive);
+        tmp.innerHTML = viz.sensitivityPanel(lastSens, sensLevels, sensLive, lastResult);
         var newLive = tmp.querySelector('.sens-live');
         if (newLive) live.replaceWith(newLive);
       }
@@ -1801,6 +2018,15 @@
       case 'copy': copyResult(); break;
       case 'export': exportResult(); break;
       case 'onlyVerdict': toggleOnlyVerdict(); break;
+
+      case 'triageToggle':
+        var tsec = $(el.getAttribute('data-sec'));
+        if (tsec){
+          var topen = tsec.classList.toggle('is-open');
+          el.textContent = topen ? '收起' : '展开看看';
+          el.setAttribute('aria-expanded', topen ? 'true' : 'false');
+        }
+        break;
 
       /* ---------- 对弈模式 ---------- */
       case 'openChess': openChess(); break;

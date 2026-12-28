@@ -18,6 +18,7 @@ function NLCore(){
   var reportBuilder = new ReportBuilder();
   var scenarioEngine = new ScenarioEngine();
   var sensitivityEngine = new SensitivityEngine();
+  var triageEngine = new Triage();
   // 深度内核编排器（8 引擎交叉验证），延迟初始化以避免拖慢基础推演
   var deepCore = null;
   // 元核心（13 引擎全景 + 跨引擎投票 + 健康自检），延迟初始化
@@ -108,6 +109,12 @@ function NLCore(){
     return sensitivityEngine.analyze(base, function(overrides){
       return self.recompute(overrides);
     });
+  };
+
+  /* ---------- 维度分诊：这次哪几节值得先看 ---------- */
+  this.triage = function(result, sc, sens){
+    var base = result || (_lastResult && _lastResult.result);
+    return triageEngine.build(base, sc, sens);
   };
 
   /* 在原始分析因子上施加覆盖，重新跑贝叶斯引擎 —— 真实重算，不是查表 */

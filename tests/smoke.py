@@ -289,6 +289,134 @@ async def main():
             check(f"{w}x{h} 无横向溢出", not ov)
             await ctx.close()
 
+        # ---------- G. 说法层：分诊 / 钩子 / 逐节 AI 重说 ----------
+        print("\n[G] 维度分诊与逐节说法")
+        ctx, page, logs, reqs = await new_page(browser, MOBILE)
+        await page.goto(base, wait_until="load")
+        await page.wait_for_timeout(400)
+        q1 = "我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。"
+        await page.fill("#promptInput", q1)
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await wait_verdict(page)
+        await page.wait_for_timeout(900)
+        g = await page.evaluate("""() => ({
+          bars: document.querySelectorAll('#resultContent .rsec > .triage').length,
+          quiet: [...document.querySelectorAll('#resultContent .rsec.is-quiet')].map(s => s.id),
+          tags: [...document.querySelectorAll('#resultContent .triage__tag')].map(x => x.textContent),
+          hints: [...document.querySelectorAll('#resultContent .viz-card__hint, #resultContent .ker__lead')].map(x => x.textContent),
+          csp: window.__csp
+        })""")
+        check("每节一条分诊说明（8 条）", g["bars"] == 8, g["bars"])
+        check("分诊标出本次重点", g["tags"].count("本次重点") >= 6, g["tags"])
+        check("至少有 1 节这次没触发", len(g["quiet"]) >= 1, g["quiet"])
+        joined = " ".join(g["hints"])
+        check("引导语引用了用户原话信息", ("8 万" in joined) or ("自由" in joined), joined[:100])
+        if g["quiet"]:
+            qid = g["quiet"][0]
+            hid = await page.evaluate("(id) => { const s = document.getElementById(id); const p = s.querySelector(':scope > div[id^=pane-]'); return p ? p.offsetHeight : -1; }", qid)
+            check("没触发的节默认收起正文", hid == 0, hid)
+            await page.click(f'[data-action="triageToggle"][data-sec="{qid}"]')
+            await page.wait_for_timeout(250)
+            seen = await page.evaluate("(id) => { const s = document.getElementById(id); const p = s.querySelector(':scope > div[id^=pane-]'); return { h: p.offsetHeight, open: s.classList.contains('is-open') }; }", qid)
+            check("点「展开看看」后正文展开", seen["h"] > 0 and seen["open"], seen)
+
+        await page.click('[data-action="newQuestion"]')
+        await page.wait_for_timeout(300)
+        q2 = "要不要跟朋友合伙开奶茶店？我出 15 万，他说半年能回本，但我怕他中途撂挑子不干。"
+        await page.fill("#promptInput", q2)
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await wait_verdict(page)
+        await page.wait_for_timeout(900)
+        g2 = await page.evaluate("""() => ({
+          hints: [...document.querySelectorAll('#resultContent .viz-card__hint, #resultContent .ker__lead')].map(x => x.textContent),
+          csp: window.__csp
+        })""")
+        check("换个问题引导语跟着变", g2["hints"] != g["hints"])
+        check("说法层无 CSP 违规/控制台报错", len(g2["csp"]) == 0 and len(logs) == 0, (g2["csp"], logs[:3]))
+        await ctx.close()
+
+        # ---------- H. 逐节 AI 重说（mock 兼容接口） ----------
+        print("\n[H] 逐节 AI 重说（mock 接口）")
+        MOCK_VOICE = {
+            "prob": "你提到的那 8 万存款，决定辞职后能撑多久；目前最可能是先稳住再接单。",
+            "scenario": "如果走最可能的那条，最坏那格是存款见底还没稳定客户；乐观只占三成。",
+            "chain": "按你提到的自由职业机会，第一步先落一小子试单，第三步开始定型。",
+            "radar": "六维里钱这一项最吃紧；你说的 8 万存款能缓冲，但撑不了太久。",
+            "signals": "这周先做一件：找两个潜在客户聊一聊；信号每七天对一次。",
+            "sens": "把现金缓冲推到另一头，最可能的路会换人，先把能撑几个月算清。",
+            "insight": "你说的 8 万存款和没稳定客户，是这四步推算的起点。"
+        }
+        bad = {"on": False}
+        seen_sys = []
+
+        async def chat(route):
+            try:
+                body = json.loads(route.request.post_data or "{}")
+            except Exception:
+                body = {}
+            msgs = body.get("messages") or [{}]
+            sysmsg = msgs[0].get("content", "") if msgs else ""
+            seen_sys.append(sysmsg)
+            if "各节话事人" in sysmsg:
+                content = "这根本不是 JSON" if bad["on"] else json.dumps(MOCK_VOICE, ensure_ascii=False)
+            elif "热点" in sysmsg:
+                content = '[{"tag":"测试","q":"要不要现在辞职去做自由职业？"}]'
+            else:
+                content = "## 一、先稳住\n\n模拟报告正文。\n"
+            if body.get("stream"):
+                sse = "data: " + json.dumps({"choices": [{"delta": {"content": content}}]}, ensure_ascii=False) + "\ndata: [DONE]\n\n"
+                await route.fulfill(status=200, headers={"content-type": "text/event-stream"}, body=sse)
+            else:
+                await route.fulfill(status=200, headers={"content-type": "application/json"},
+                                    body=json.dumps({"choices": [{"message": {"content": content}}]}, ensure_ascii=False))
+
+        ctx, page, logs, reqs = await new_page(browser, MOBILE)
+        await page.route("**/chat/completions", chat)
+        await page.goto(base, wait_until="load")
+        await page.evaluate("""() => localStorage.setItem('nailiang_settings_v1', JSON.stringify({
+            baseUrl:'https://mock.local/v1', apiKey:'sk-test', model:'mock-1', theme:'ink', prefetch:false, mode:'ai'}))""")
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(500)
+        await page.fill("#promptInput", q1)
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await wait_verdict(page)
+        r = {}
+        for _ in range(40):
+            await page.wait_for_timeout(300)
+            r = await page.evaluate("""() => ({
+              n: document.querySelectorAll('#resultContent .triage--ai').length,
+              src: (document.querySelector('#resultContent .triage--ai .triage__src') || {}).textContent || '',
+              reason: (document.querySelector('#resultContent .triage--ai .triage__reason') || {}).textContent || '',
+              csp: window.__csp
+            })""")
+            if r["n"] >= 7:
+                break
+        check("逐节 AI 重说覆盖 7 节", r.get("n") == 7, r.get("n"))
+        check("来源标记为「AI 重说」", r.get("src") == "AI 重说", r.get("src"))
+        check("AI 文案真的替换了本地说明", "8 万存款" in r.get("reason", ""), r.get("reason"))
+        check("逐节请求携带专用提示词", any("各节话事人" in x for x in seen_sys), len(seen_sys))
+
+        bad["on"] = True
+        await page.click('[data-action="newQuestion"]')
+        await page.wait_for_timeout(300)
+        await page.fill("#promptInput", q2)
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await wait_verdict(page)
+        await page.wait_for_timeout(2500)
+        fb = await page.evaluate("""() => ({
+          n: document.querySelectorAll('#resultContent .triage--ai').length,
+          bars: document.querySelectorAll('#resultContent .rsec > .triage').length,
+          src: [...document.querySelectorAll('#resultContent .triage__src')].map(x => x.textContent),
+          csp: window.__csp
+        })""")
+        check("坏 JSON 时自动回退本地说明", fb["n"] == 0 and fb["bars"] == 8 and all(x == "本地" for x in fb["src"]), fb)
+        check("AI 模式下也无 CSP 违规/控制台报错", len(fb["csp"]) == 0 and len(logs) == 0, (fb["csp"], logs[:3]))
+        await ctx.close()
+
         # ---------- F. 静态资源 ----------
         print("\n[F] 静态资源")
         import urllib.request

@@ -7,6 +7,9 @@
 
 function Viz(){
 
+  /* 本地说法层：按用户原话取钩子、按内容选句架（无网络、离线可用） */
+  var voice = new Voice();
+
   function esc(s){
     return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
       .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -78,7 +81,7 @@ function Viz(){
     var h = '<div class="viz-card">';
     h += '<div class="viz-card__head"><span class="viz-card__title">先验 → 后验</span>' +
          '<span class="viz-card__badge">贝叶斯调整</span></div>';
-    h += '<p class="viz-card__hint">灰条是这类情境的一般经验（先验），金条是结合你描述后的估计（后验）。差值就是你的具体信息带来的修正。</p>';
+    h += '<p class="viz-card__hint">' + esc(voice.probHint(result)) + '</p>';
     h += '<div class="pchart">';
     paths.forEach(function(p, i){
       var delta = posts[i] - priors[i];
@@ -123,7 +126,7 @@ function Viz(){
     var h = '<div class="viz-card">';
     h += '<div class="viz-card__head"><span class="viz-card__title">六维风险形状</span>' +
          '<span class="viz-card__badge">越靠外风险越高</span></div>';
-    h += '<p class="viz-card__hint">点击右侧路径切换高亮。越靠近外圈，说明这个维度上你承担的风险越大。</p>';
+    h += '<p class="viz-card__hint">' + esc(voice.radarHint(result, focusIdx)) + '</p>';
     h += '<div class="radar">';
     h += '<svg viewBox="0 0 300 268" class="radar__svg" role="img" aria-label="六维风险雷达图">';
 
@@ -237,13 +240,12 @@ function Viz(){
 
   /* ---------- 4. 三情景卡片 ----------
      乐观/中性/悲观，概率来自情景引擎基于脆弱度的推导 */
-  this.scenarioBoard = function(sc){
+  this.scenarioBoard = function(sc, result){
     if (!sc) return '';
     var h = '<div class="viz-card">';
     h += '<div class="viz-card__head"><span class="viz-card__title">情景压力测试</span>' +
          '<span class="viz-card__badge">条件于已选 ' + esc(sc.baseId) + '</span></div>';
-    h += '<p class="viz-card__hint">假设你走了最可能的 ' + esc(sc.baseId) + '，接下来更可能落入哪种局面。脆弱度 ' +
-         Math.round(sc.fragility * 100) + '% 决定了悲观情景的占比。</p>';
+    h += '<p class="viz-card__hint">' + esc(voice.scenarioHint(sc, result)) + '</p>';
     h += '<div class="scen-grid">';
     sc.scenarios.forEach(function(s){
       h += '<div class="scen scen--' + s.tone + '">';
@@ -272,7 +274,7 @@ function Viz(){
     var h = '<div class="viz-card">';
     h += '<div class="viz-card__head"><span class="viz-card__title">落子清单</span>' +
          '<span class="viz-card__badge">可打勾 · 自动保存</span></div>';
-    h += '<p class="viz-card__hint">' + esc(signals.checkin) + '</p>';
+    h += '<p class="viz-card__hint">' + esc(voice.signalHint(result)) + '</p>';
 
     h += '<div class="sig-group"><div class="sig-group__title">今天就能做</div>';
     signals.today.forEach(function(t){
@@ -300,7 +302,7 @@ function Viz(){
   };
 
   /* ---------- 6. 敏感性：哪个假设一变，结论就变 ---------- */
-  this.sensitivityPanel = function(sens, levels, liveResult){
+  this.sensitivityPanel = function(sens, levels, liveResult, result){
     if (!sens) return '';
     levels = levels || {};
     /* 影响力太小（<3 个百分点）的假设不摆滑块：拖了也看不出变化，
@@ -367,7 +369,7 @@ function Viz(){
     }
 
     h += '<button type="button" class="btn btn--sm btn--outline sens-reset" data-action="sensReset">恢复现状</button>';
-    h += '<p class="chain-foot">一次只动一个假设，其余保持现状，用的是同一套算法重算——这是在看结论稳不稳，不是新的预测。</p>';
+    h += '<p class="chain-foot">' + esc(voice.sensFoot(sens, top)) + '</p>';
     h += '</div>';
     return h;
   };
@@ -387,6 +389,8 @@ function Viz(){
     var iter = p.simulation && p.simulation.iterations ? p.simulation.iterations : 0;
 
     var h = '<div class="viz-card">';
+    var insLead = voice.insightLead(result);
+    if (insLead) h += '<p class="ker__lead">' + esc(insLead) + '</p>';
     h += '<ol class="ker">';
 
     // 1 读懂
