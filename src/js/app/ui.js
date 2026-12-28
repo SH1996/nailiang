@@ -101,6 +101,9 @@
   var lenses = new LensManager();
   var aiFull = new AiFull();
   var journal = new Journal();
+  var deep = new Deep();
+  var ledger = window.NLLedger;
+  var ticket = new Ticket();
 
   function $(id){ return document.getElementById(id); }
   var views = { home:$('view-home'), transition:$('view-transition'), result:$('view-result'), chess:$('view-chess') };
@@ -127,6 +130,9 @@
   var followupInput = $('followupInput'), followupThread = $('followupThread');
   var followupSuggest = $('followupSuggest');
   var paneReport = $('pane-report');
+  var paneDeep = $('pane-deep'), secDeep = $('secDeep');
+  var reasonBox = $('reasonBox'), drillBox = $('drillBox');
+  var cfgEffort = $('cfgEffort');
 
   /* ---------- 状态 ---------- */
   var mode = 'local';
@@ -151,6 +157,16 @@
   var chatHistory = [];       // [{role, content}] 追问上下文（跟随当前视角）
   var signalKeyForQuestion = '';
 
+  /* DeepSeek 深挖状态：慢想 / 深挖（专家·草稿·假设·约束）/ 拆理由 / 排练 */
+  var deepSlow = { state:'idle', reason:'', data:null, err:null };
+  var deepDig = { state:'idle', data:null, err:null, vals:{} };
+  var deepAssumed = {};
+  var deepSlowBridge = null, deepDigBridge = null, reasonBridge = null, drillBridge = null;
+  var reasonSt = { open:false, state:'idle', text:'', data:null, err:null };
+  var drill = { open:false, state:'idle', role:'', openers:[], tip:'', history:[], round:0, review:null, err:null, draft:'', retry:'' };
+  var journalBetId = '';
+  var speaking = false;
+
   /* 四个视角的独立状态：text 是流式累积的正文，chat 是各自独立的追问上下文 */
   var lensStore = {};
   var lensQueue = [];
@@ -159,8 +175,19 @@
   var primaryBridge = null;   // 当前主请求，供「停止」中断
 
   /* ---------- 配置 ---------- */
+  /* DeepSeek 官方接口的模型名统一用 deepseek-flash（始终指向最新 V4.x Flash）；
+     用户把「V4 Flash 1217」「deepseek-v4-flash」这类写法填进来时，落到官方接口就归一 */
+  function normalizeModel(m, baseUrl){
+    m = String(m == null ? '' : m).trim();
+    if (!m) return DEFAULT_MODEL;
+    if (/deepseek\.com/i.test(String(baseUrl || ''))){
+      if (/^deepseek[\s._-]*v?4(\.\d+)?[\s._-]*flash([\s._-]*\d{2,4})?$/i.test(m)) return 'deepseek-flash';
+      if (/^deepseek[\s._-]*flash([\s._-]*\d{2,4})?$/i.test(m)) return 'deepseek-flash';
+    }
+    return m;
+  }
   function loadConfig(){
-    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, theme:'ink', prefetch:false, mode:'local', ghToken:'', ghRepo:'SH1996/nailiang-history' };
+    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, effort:'max', theme:'ink', prefetch:false, mode:'local', ghToken:'', ghRepo:'SH1996/nailiang-history' };
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (raw){
@@ -169,6 +196,7 @@
           if (typeof o.baseUrl === 'string' && o.baseUrl.trim()) cfg.baseUrl = o.baseUrl.trim();
           if (typeof o.apiKey === 'string') cfg.apiKey = o.apiKey.trim();
           if (typeof o.model === 'string' && o.model.trim()) cfg.model = o.model.trim();
+          if (typeof o.effort === 'string' && /^(max|high|off)$/.test(o.effort)) cfg.effort = o.effort;
           if (typeof o.theme === 'string') cfg.theme = o.theme;
           if (typeof o.prefetch === 'boolean') cfg.prefetch = o.prefetch;
           if (o.mode === 'local' || o.mode === 'ai') cfg.mode = o.mode;
@@ -177,15 +205,21 @@
         }
       }
     } catch (e) {}
+    /* 2026-07 起 deepseek-chat / deepseek-reasoner 已停用：旧的默认值自动迁到最新模型名 */
+    if (cfg.model === 'deepseek-chat' || cfg.model === 'deepseek-reasoner') cfg.model = 'deepseek-flash';
+    cfg.model = normalizeModel(cfg.model, cfg.baseUrl);
     return cfg;
   }
 
   function persistConfig(){
     try {
+      var modelNorm = normalizeModel(cfgModel.value.trim(), cfgBase.value.trim() || DEFAULT_BASE);
+      if (cfgModel) cfgModel.value = modelNorm;
       localStorage.setItem(STORE_KEY, JSON.stringify({
         baseUrl: cfgBase.value.trim() || DEFAULT_BASE,
         apiKey: cfgKey.value.trim(),
-        model: cfgModel.value.trim() || DEFAULT_MODEL,
+        model: modelNorm,
+        effort: (cfgEffort && cfgEffort.value) ? cfgEffort.value : 'max',
         theme: loadConfig().theme,
         prefetch: !!(cfgPrefetch && cfgPrefetch.checked),
         mode: settingsMode,
@@ -202,11 +236,13 @@
     cfgBase.value = c.baseUrl;
     cfgKey.value = c.apiKey;
     cfgModel.value = c.model;
+    if (cfgEffort) cfgEffort.value = c.effort || 'max';
     if (zhToken) zhToken.value = c.ghToken;
     if (zhRepo) zhRepo.value = c.ghRepo;
     if (cfgPrefetch) cfgPrefetch.checked = c.prefetch === true;
     syncModeButtons(settingsMode);
     applyTheme(c.theme, false);
+    renderLedger();
   }
 
   /* 同步所有模式按钮的选中态；modeSwitch 已在首页删除，只剩设置面板与结果页两处 */
@@ -444,7 +480,16 @@
     var list = journal.list();
     if (!list.length) return '';
     var cal = journal.calibration();
+    var duel = journal.duel();
     var h = '<div class="cloud-empty">— 决策日志' + (cal ? ' · ' + esc(cal.text) : ' · 还没钉过决定，在结论卡点「钉住这个决定」') + ' —</div>';
+    if (duel){
+      h += '<div class="duel">' +
+        '<div class="duel__title">人机对赌记分牌</div>' +
+        '<div class="duel__score"><b>你 ' + duel.myWins + '</b> : <b>AI ' + duel.aiWins + '</b>' +
+        (duel.ties ? '<span> · 平 ' + duel.ties + '</span>' : '') + '</div>' +
+        '<div class="duel__line">Brier 误差（越低越准）：你 ' + duel.myBrier.toFixed(2) + ' · AI ' + duel.aiBrier.toFixed(2) + '（共 ' + duel.n + ' 局）</div>' +
+        '<div class="duel__line">' + esc(duel.text) + '</div></div>';
+    }
     list.forEach(function(it){
       var state = it.outcome === 'good' ? '成了' : it.outcome === 'bad' ? '没成'
                 : it.outcome === 'pending' ? '还在等'
@@ -455,6 +500,9 @@
         '<button type="button" class="btn btn--ghost btn--sm" data-action="journalDel" data-id="' + esc(it.id) + '">删除</button></div>' +
         '<div class="cloud-item__q">' + esc(it.q) + '</div>' +
         '<div class="cloud-item__v">' + esc(it.plan || it.verdict || '') + (it.note ? '（' + esc(it.note) + '）' : '') + '</div>' +
+        (it.myP ? '<div class="cloud-item__v">对赌：你押 ' + esc(it.myPick || '') + ' ' + it.myP + '% · AI 押 ' +
+          (it.bestP !== null && it.bestP !== undefined ? it.bestP + '%' : '—') +
+          (it.outcome === 'good' ? ' · 成了' : it.outcome === 'bad' ? ' · 没成' : '') + '</div>' : '') +
       '</div>';
     });
     return h;
@@ -763,9 +811,10 @@
       return;
     }
     disarmClear();
-    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, journal.key].forEach(function(k){
+    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, journal.key, 'nailiang_ledger_v1'].forEach(function(k){
       try { localStorage.removeItem(k); } catch (e) {}
     });
+    if (ledger && ledger.reset) ledger.reset();
     /* 配置恢复默认并同步表单（fillConfigForm 内部会重新 loadConfig） */
     fillConfigForm();
     setMode(settingsMode, false);   // 模式也恢复到默认值（本地内核）
@@ -955,6 +1004,7 @@
     lensWorkers = 0;
     primaryBridge = null;
     resetAiFull();
+    resetDeep();
   }
 
   /* ---------- 一次结果可渲染 ---------- */
@@ -983,6 +1033,13 @@
         pin.textContent = '已钉住 · 约 ' + left + ' 天后回访';
         pin.classList.add('is-pinned');
       }
+    }
+    if (mode !== 'ai'){
+      verdictCard.querySelectorAll('[data-ai-only]').forEach(function(el){ el.hidden = true; });
+    }
+    if (!window.speechSynthesis){
+      var sp = verdictCard.querySelector('[data-action="speak"]');
+      if (sp) sp.hidden = true;
     }
   }
 
@@ -1067,9 +1124,19 @@
       baseUrl: cfg.baseUrl,
       apiKey: cfg.apiKey,
       model: cfg.model,
+      effort: cfg.effort,
       question: currentQuestion,
       systemPrompt: system,
       onStatus: function(t){ if (isPrimary && running) setStatus(t); },
+      onReasoning: function(t){
+        if (!isPrimary || !running) return;
+        st.rlen = (st.rlen || 0) + t.length;
+        var now = Date.now();
+        if (now - (st.tick || 0) > 150){
+          st.tick = now;
+          setThinkChip((isDeepCfg(cfg) ? 'DeepSeek 思考中 · ' : 'AI 思考中 · ') + (st.rlen / 1000).toFixed(1) + 'k 字');
+        }
+      },
       onDelta: function(t){
         st.text += t;
         if (id === lens) scheduleRender();
@@ -1077,6 +1144,7 @@
       onDone: function(){
         st.state = 'done';
         st.bridge = null;
+        if (isPrimary && !(aiState && !aiState.settled)) setThinkChip('');
         if (!st.chat) st.chat = [];
         st.chat.push({ role:'assistant', content:st.text });
         if (isPrimary){
@@ -1100,6 +1168,7 @@
           stopBtn.hidden = true;
           topProgress.classList.add('u-hidden');
           primaryBridge = null;
+          if (isPrimary) setThinkChip('');
           st.state = st.text.trim() ? 'done' : 'idle';
           if (st.text.trim() && !st.chat.some(function(m){ return m.role === 'assistant' && m.content === st.text; })){
             st.chat.push({ role:'assistant', content:st.text });
@@ -1111,6 +1180,7 @@
         }
         st.state = 'error';
         st.err = info;
+        if (isPrimary) setThinkChip('');
         if (id === lens){
           paneReport.innerHTML = '<div class="report-err">这个视角没生成成功：' + esc(info.title) +
             '<br><span>点一下上面的「' + esc(meta ? meta.label : '') + '」可以重试；也可以先看别的视角。</span></div>';
@@ -1247,12 +1317,24 @@
     if (followupSuggest){ followupSuggest.hidden = true; followupSuggest.innerHTML = ''; }
   }
 
+  function isDeepCfg(cfg){
+    return !!(cfg && (/deepseek/i.test(String(cfg.model || '')) || /deepseek\.com/i.test(String(cfg.baseUrl || ''))));
+  }
+  function setThinkChip(text){
+    var el = $('thinkChip');
+    if (!el) return;
+    if (!text){ el.hidden = true; el.textContent = ''; return; }
+    el.hidden = false;
+    el.textContent = text;
+  }
+
   function startAiFull(question, cfg){
     var parts = aiFull.prompts(question, aiBase);
-    var st = { q: question, pending: 2, bridges: [], A: null, B: null, settled: false };
+    var st = { q: question, pending: 2, bridges: [], A: null, B: null, settled: false, rlen: 0, tick: 0, deep: isDeepCfg(cfg) };
     aiState = st;
     stopBtn.hidden = false;
-    setStatus('AI 正在生成 10 个环节…');
+    setStatus(st.deep ? 'DeepSeek 深度思考中（reasoning_effort: ' + (cfg.effort || 'max') + '）…' : 'AI 正在生成 10 个环节…');
+    setThinkChip(st.deep ? ('DeepSeek 思考中 · ' + (cfg.effort || 'max')) : 'AI 正在生成…');
     function settle(){
       st.pending--;
       if (st.pending > 0 || st.settled) return;
@@ -1265,8 +1347,17 @@
       st.bridges.push(bridge);
       var acc = '';
       bridge.stream({
-        baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model,
+        baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
         systemPrompt: system, question: user,
+        onReasoning: function(t){
+          if (aiState !== st) return;
+          st.rlen += t.length;
+          var now = Date.now();
+          if (now - st.tick > 150){
+            st.tick = now;
+            setThinkChip((st.deep ? 'DeepSeek 思考中 · ' : 'AI 思考中 · ') + (st.rlen / 1000).toFixed(1) + 'k 字');
+          }
+        },
         onDelta: function(t){ if (aiState === st) acc += t; },
         onDone: function(){
           if (aiState !== st) return;
@@ -1300,6 +1391,8 @@
       }
       aiFullCacheSet(st.q, { A: st.A, B: st.B });
     }
+    var lst = lensStore[lens];
+    if (!(lst && lst.state === 'streaming')) setThinkChip('');
   }
 
   function applyAiMerge(m){
@@ -1381,6 +1474,8 @@
         '<p class="due-card__q">' + esc(it.q) + '</p>' +
         '<p class="due-card__v">当时的结论：' + esc(it.verdict || '—') + '</p>' +
         (it.plan ? '<p class="due-card__plan">你当时打算：' + esc(it.plan) + '</p>' : '') +
+        (it.myP ? '<p class="due-card__bet">你当时押 ' + esc(it.myPick || it.bestId || '') + ' · ' + it.myP + '% 会成' +
+          (it.bestP !== null && it.bestP !== undefined ? ' ｜ AI 押 ' + it.bestP + '%' : '') + '</p>' : '') +
         '<div class="due-card__ask">现在怎么样了？</div>' +
         '<div class="due-card__btns">' +
           '<button type="button" class="due-btn due-btn--good" data-action="dueMark" data-id="' + esc(it.id) + '" data-outcome="good">成了</button>' +
@@ -1407,9 +1502,31 @@
     if (planEl) planEl.value = best ? (best.id + ' · ' + best.t) : '';
     journalDays = 30;
     markJournalDays();
+    renderJournalBet();
     var err = $('journalErr'); if (err) err.hidden = true;
     $('journalOverlay').classList.add('is-open');
     $('journalSheet').classList.add('is-open');
+  }
+  /* 押注：你押哪条路、几成把握（默认跟 AI 的最可能路与概率，可改） */
+  function clampBet(p){
+    p = Number(p);
+    if (!isFinite(p)) p = 60;
+    return Math.max(10, Math.min(95, Math.round(p / 5) * 5));
+  }
+  function renderJournalBet(){
+    var box = $('journalBetPaths');
+    if (!box || !lastResult) return;
+    var paths = lastResult.paths || [], best = paths[lastResult.prob.bestIdx] || paths[0];
+    if (!journalBetId || !paths.some(function(x){ return x.id === journalBetId; })) journalBetId = best ? best.id : '';
+    box.innerHTML = paths.map(function(x){
+      return '<button type="button" class="bet-path' + (x.id === journalBetId ? ' is-on' : '') +
+        '" data-action="journalBetPick" data-id="' + esc(x.id) + '" aria-pressed="' + (x.id === journalBetId ? 'true' : 'false') + '">' +
+        esc(x.id) + '</button>';
+    }).join('');
+    var ai = $('journalBetAi'), pv = $('journalBetP'), val = $('journalBetVal');
+    if (ai) ai.textContent = best ? ('AI 押 ' + best.id + ' · ' + best.p + '%') : 'AI 没给估计';
+    if (pv) pv.value = String(clampBet(best ? best.p : 60));
+    if (val) val.textContent = (pv ? pv.value : '60') + '%';
   }
   function closeJournal(){
     var o = $('journalOverlay'), sh = $('journalSheet');
@@ -1430,6 +1547,8 @@
       verdict: best ? (best.id + ' · ' + best.t + '（' + best.p + '%）') : '',
       bestId: best ? best.id : '',
       bestP: best ? best.p : null,
+      myPick: journalBetId || (best ? best.id : ''),
+      myP: (function(){ var el = $('journalBetP'); return el ? parseInt(el.value, 10) : null; })(),
       domain: a.domain || '',
       domainName: a.domainName || '',
       mode: mode
@@ -1524,6 +1643,7 @@
     if (cached && (cached.A || cached.B)){
       var m = aiFull.merge(cached.A, cached.B, aiBase);
       applyAiMerge(m);
+      setThinkChip('');
       setStatus('AI 已生成全部环节（沿用本次会话的缓存）', 'done');
     } else {
       /* 报告镜头需要一份上下文（本地骨架即可），等 AI 全量回来再整体替换 */
@@ -1582,6 +1702,7 @@
       baseUrl: cfg.baseUrl,
       apiKey: cfg.apiKey,
       model: cfg.model,
+      effort: cfg.effort,
       messages: chatHistory.slice(),
       systemPrompt: system,
       onStatus: function(t){ setStatus(t); },
@@ -1651,6 +1772,13 @@
     followupZone.hidden = !show;
     if (followupSuggest && !show){ followupSuggest.hidden = true; followupSuggest.innerHTML = ''; }
     var jf = $('jumpFollowup'); if (jf) jf.hidden = !show;
+    if (secDeep) secDeep.hidden = !show;
+    if (!show){
+      if (reasonBox) reasonBox.hidden = true;
+      if (drillBox) drillBox.hidden = true;
+    } else {
+      renderDeep();
+    }
   }
 
   function renderLensGrid(){
@@ -1791,6 +1919,8 @@
     $('pane-insight').innerHTML = viz.insightCards(lastResult);
     // 维度分诊：哪些节这次值得先看
     applyTriage();
+    // DeepSeek 深挖（仅 AI 模式）
+    renderDeep();
   }
 
   /* ---------- 维度分诊：按需出场 ----------
@@ -1908,6 +2038,416 @@
         if (newLive) live.replaceWith(newLive);
       }
     }
+  }
+
+  /* ============================================================
+     DeepSeek 深挖（界面层）
+     慢想 / 深挖（专家会诊·算草稿·假设清单·约束翻转）/ 拆理由 / 排练
+     ============================================================ */
+  function resetDeep(){
+    [deepSlowBridge, deepDigBridge, reasonBridge, drillBridge].forEach(function(b){
+      if (b){ try { b.abort(); } catch (e) {} }
+    });
+    deepSlowBridge = null; deepDigBridge = null; reasonBridge = null; drillBridge = null;
+    deepSlow = { state:'idle', reason:'', data:null, err:null };
+    deepDig = { state:'idle', data:null, err:null, vals:{} };
+    deepAssumed = {};
+    reasonSt = { open:false, state:'idle', text:'', data:null, err:null };
+    drill = { open:false, state:'idle', role:'', openers:[], tip:'', history:[], round:0, review:null, err:null, draft:'', retry:'' };
+    if (paneDeep) paneDeep.innerHTML = '';
+    if (reasonBox){ reasonBox.hidden = true; reasonBox.innerHTML = ''; }
+    if (drillBox){ drillBox.hidden = true; drillBox.innerHTML = ''; }
+    setThinkChip('');
+  }
+
+  function renderDeep(){
+    if (!paneDeep || mode !== 'ai' || !lastResult) return;
+    if (aiState && !aiState.settled){
+      paneDeep.innerHTML = '<div class="deep-card"><div class="deep-wait">等主推演落地后，就能让 DeepSeek 再往深想…</div></div>';
+      return;
+    }
+    paneDeep.innerHTML = deep.slowHTML(deepSlow, lastResult) +
+      deep.digHTML(deepDig, deepAssumed, lastResult) +
+      '<div class="deep-ledger" id="deepLedger">' + esc(ledger.line()) + '</div>';
+  }
+
+  /* 花费账本：设置面板 + 深挖区脚的同一行字 */
+  function renderLedger(){
+    var box = $('ledgerBox');
+    if (box){
+      var t = ledger.total();
+      box.innerHTML = '<div class="ledger-box__top"><span>花费账本</span>' +
+        '<button type="button" class="btn btn--ghost btn--sm" data-action="ledgerReset">清零</button></div>' +
+        '<div class="ledger-box__line">' + esc(ledger.line()) + '</div>' +
+        '<div class="ledger-box__line">累计 ' + (t.calls || 0) + ' 次调用 · 约 ' + ledger.money(t.cost) +
+        ' · 输入 ' + ledger.tokens(t['in']) + ' / 输出 ' + ledger.tokens(t.out) + ' tokens' +
+        (t.reason ? '（其中思考 ' + ledger.tokens(t.reason) + '）' : '') + '</div>' +
+        '<div class="ledger-box__hint">按 DeepSeek 峰时价估算（缓存命中 $0.006 / 未命中 $0.30 / 输出 $1.20 每百万 token，汇率 7.1），不是官方账单。</div>';
+    }
+    var dl = $('deepLedger');
+    if (dl) dl.textContent = ledger.line();
+  }
+  document.addEventListener('nl-ledger', renderLedger);
+
+  /* ---------- 慢想：初判 → 自我反驳 → 修正 ---------- */
+  function deepSlowRun(){
+    if (mode !== 'ai' || !lastResult) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    if (deepSlowBridge){ try { deepSlowBridge.abort(); } catch (e) {} deepSlowBridge = null; }
+    deepSlow = { state:'run', reason:'', data:null, err:null };
+    renderDeep();
+    var pr = deep.slowPrompt(currentQuestion, lastResult);
+    var bridge = new AIBridge(); deepSlowBridge = bridge;
+    var acc = '', rlen = 0, lastPaint = 0;
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      systemPrompt: pr.system, question: pr.user,
+      onReasoning: function(t){
+        rlen += t.length;
+        deepSlow.reason += t;
+        var now = Date.now();
+        if (now - lastPaint > 120){
+          lastPaint = now;
+          var bodyEl = document.querySelector('#deepSlow .thinklog__body');
+          var cntEl = document.querySelector('#deepSlow .thinklog__count');
+          if (bodyEl){ bodyEl.textContent = deepSlow.reason; bodyEl.scrollTop = bodyEl.scrollHeight; }
+          if (cntEl) cntEl.textContent = String(rlen);
+        }
+      },
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        deepSlowBridge = null;
+        var data = deep.cleanSlow(deep.parse(acc), lastResult);
+        if (!data){
+          deepSlow = { state:'error', reason: deepSlow.reason, data:null, err:{ title:'慢想没返回可用结果', lines:['可以再点一次「重试」。'] } };
+          renderDeep(); return;
+        }
+        deepSlow = { state:'done', reason: deepSlow.reason, data:data, err:null };
+        renderDeep();
+      },
+      onError: function(info){
+        deepSlowBridge = null;
+        if (info.type === 'abort'){ deepSlow = { state:'idle', reason:'', data:null, err:null }; renderDeep(); return; }
+        deepSlow = { state:'error', reason: deepSlow.reason, data:null, err:info };
+        renderDeep();
+      }
+    });
+  }
+
+  /* ---------- 深挖：专家会诊 + 算草稿 + 假设清单 + 约束翻转 ---------- */
+  function deepDigRun(){
+    if (mode !== 'ai' || !lastResult) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    if (deepDigBridge){ try { deepDigBridge.abort(); } catch (e) {} deepDigBridge = null; }
+    deepDig = { state:'run', data:null, err:null, vals:{} };
+    deepAssumed = {};
+    renderDeep();
+    var pr = deep.digPrompt(currentQuestion, lastResult);
+    var bridge = new AIBridge(); deepDigBridge = bridge;
+    var acc = '';
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      systemPrompt: pr.system, question: pr.user,
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        deepDigBridge = null;
+        var data = deep.cleanDig(deep.parse(acc), lastResult);
+        if (!data){
+          deepDig = { state:'error', data:null, err:{ title:'深挖没返回可用结果', lines:['可以再点一次「重试」。'] }, vals:{} };
+          renderDeep(); return;
+        }
+        deepDig = { state:'done', data:data, err:null, vals:{} };
+        renderDeep();
+      },
+      onError: function(info){
+        deepDigBridge = null;
+        if (info.type === 'abort'){ deepDig = { state:'idle', data:null, err:null, vals:{} }; renderDeep(); return; }
+        deepDig = { state:'error', data:null, err:info, vals:{} };
+        renderDeep();
+      }
+    });
+  }
+
+  /* ---------- 拆我的理由 ---------- */
+  function renderReasonBox(){
+    if (!reasonBox) return;
+    reasonBox.hidden = !(mode === 'ai' && reasonSt.open);
+    if (!reasonBox.hidden) reasonBox.innerHTML = deep.reasonHTML(reasonSt);
+  }
+  function reasonOpenFn(){
+    if (mode !== 'ai') return;
+    reasonSt.open = true;
+    renderReasonBox();
+    var el = $('reasonInput');
+    if (el){ el.focus(); try { el.scrollIntoView({ block:'nearest' }); } catch (e) {} }
+  }
+  function reasonRun(){
+    if (mode !== 'ai' || !lastResult) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    var inp = $('reasonInput');
+    var txt = inp ? String(inp.value || '').trim() : String(reasonSt.text || '').trim();
+    if (!txt){
+      reasonSt.state = 'error'; reasonSt.text = txt;
+      reasonSt.err = { title:'先写下你的理由', lines:['比如：我想干，因为不想再看老板脸色。'] };
+      renderReasonBox(); return;
+    }
+    if (reasonBridge){ try { reasonBridge.abort(); } catch (e) {} reasonBridge = null; }
+    reasonSt = { open:true, state:'run', text:txt, data:null, err:null };
+    renderReasonBox();
+    var pr = deep.reasonPrompt(currentQuestion, lastResult, txt);
+    var bridge = new AIBridge(); reasonBridge = bridge;
+    var acc = '';
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      systemPrompt: pr.system, question: pr.user,
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        reasonBridge = null;
+        var data = deep.cleanReason(deep.parse(acc));
+        if (!data){
+          reasonSt.state = 'error'; reasonSt.err = { title:'没审出可用结果', lines:['可以再点一次「审一审」。'] };
+          renderReasonBox(); return;
+        }
+        reasonSt.state = 'done'; reasonSt.data = data; renderReasonBox();
+      },
+      onError: function(info){
+        reasonBridge = null;
+        if (info.type === 'abort'){ reasonSt.state = 'idle'; renderReasonBox(); return; }
+        reasonSt.state = 'error'; reasonSt.err = info; renderReasonBox();
+      }
+    });
+  }
+
+  /* ---------- 排练：怎么谈（三轮对练 + 复盘） ---------- */
+  function renderDrill(){
+    if (!drillBox) return;
+    drillBox.hidden = !(mode === 'ai' && drill.open);
+    if (!drillBox.hidden) drillBox.innerHTML = deep.drillHTML(drill);
+  }
+  function drillOpenFn(){
+    if (mode !== 'ai' || !lastResult) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    if (drillBridge){ try { drillBridge.abort(); } catch (e) {} drillBridge = null; }
+    drill = { open:true, state:'loading', role:'', openers:[], tip:'', history:[], round:0, review:null, err:null, draft:'', retry:'open' };
+    renderDrill();
+    var pr = deep.drillOpenersPrompt(currentQuestion, lastResult);
+    var bridge = new AIBridge(); drillBridge = bridge;
+    var acc = '';
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      systemPrompt: pr.system, question: pr.user,
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        drillBridge = null;
+        var o = deep.cleanOpeners(deep.parse(acc));
+        if (!o){
+          drill.state = 'error'; drill.retry = 'open';
+          drill.err = { title:'排练开场没返回可用结果', lines:['可以再点一次「重试」。'] };
+          renderDrill(); return;
+        }
+        drill.state = 'pick'; drill.role = o.role; drill.openers = o.openers; drill.tip = o.tip;
+        renderDrill();
+      },
+      onError: function(info){
+        drillBridge = null;
+        if (info.type === 'abort'){ drill.state = 'idle'; renderDrill(); return; }
+        drill.state = 'error'; drill.retry = 'open'; drill.err = info; renderDrill();
+      }
+    });
+  }
+  function drillPickFn(i){
+    if (drill.state !== 'pick') return;
+    var line = drill.openers[i];
+    if (!line) return;
+    drill.history = [{ role:'assistant', content: line }];
+    drill.state = 'chat'; drill.round = 0; drill.draft = '';
+    renderDrill();
+    var inp = $('drillInput'); if (inp) inp.focus();
+  }
+  function drillSendFn(){
+    if (drill.state !== 'chat') return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    var inp = $('drillInput');
+    var txt = String(inp ? inp.value : (drill.draft || '')).trim();
+    if (!txt){ return; }
+    drill.history.push({ role:'user', content: txt });
+    drill.round = (drill.round || 0) + 1;
+    drill.draft = '';
+    if (drill.round >= 3){ drillReviewFn(); return; }
+    drill.state = 'sending';
+    renderDrill();
+    var sys = deep.drillRoleSystem(drill.role, currentQuestion);
+    var msgs = [{ role:'system', content: sys }];
+    drill.history.forEach(function(m){ msgs.push({ role: m.role, content: m.content }); });
+    var bridge = new AIBridge(); drillBridge = bridge;
+    var acc = '';
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      messages: msgs, systemPrompt: sys,
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        drillBridge = null;
+        var reply = String(acc || '').replace(/\s+/g, ' ').trim();
+        if (!reply) reply = '……';
+        drill.history.push({ role:'assistant', content: reply.slice(0, 120) });
+        drill.state = 'chat';
+        renderDrill();
+      },
+      onError: function(info){
+        drillBridge = null;
+        if (info.type === 'abort'){ drill.history.pop(); drill.round = Math.max(0, drill.round - 1); drill.draft = txt; drill.state = 'chat'; renderDrill(); return; }
+        /* 失败了：把这条退回去，用户改一改再发，避免重复计轮 */
+        drill.history.pop(); drill.round = Math.max(0, drill.round - 1);
+        drill.draft = txt; drill.state = 'chat';
+        drill.err = info;
+        renderDrill();
+        var inp2 = $('drillInput'); if (inp2) inp2.focus();
+      }
+    });
+  }
+  function drillReviewFn(){
+    if (mode !== 'ai' || !lastResult) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    if (drillBridge){ try { drillBridge.abort(); } catch (e) {} drillBridge = null; }
+    drill.state = 'reviewrun'; drill.err = null; drill.retry = 'review';
+    renderDrill();
+    var sys = deep.drillReviewPrompt();
+    var msgs = [{ role:'system', content: sys }];
+    drill.history.forEach(function(m){ msgs.push({ role: m.role, content: m.content }); });
+    msgs.push({ role:'user', content:'（先停一下，按教练身份复盘刚才这场对话，严格输出复盘 JSON。）' });
+    var bridge = new AIBridge(); drillBridge = bridge;
+    var acc = '';
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      messages: msgs, systemPrompt: sys,
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        drillBridge = null;
+        var rv = deep.cleanReview(deep.parse(acc));
+        if (!rv){
+          drill.state = 'error'; drill.retry = 'review';
+          drill.err = { title:'复盘没返回可用结果', lines:['可以再点一次「重试」。'] };
+          renderDrill(); return;
+        }
+        drill.state = 'review'; drill.review = rv;
+        renderDrill();
+      },
+      onError: function(info){
+        drillBridge = null;
+        if (info.type === 'abort'){ drill.state = 'chat'; renderDrill(); return; }
+        drill.state = 'error'; drill.retry = 'review'; drill.err = info;
+        renderDrill();
+      }
+    });
+  }
+  function drillCloseFn(){
+    if (drillBridge){ try { drillBridge.abort(); } catch (e) {} drillBridge = null; }
+    drill = { open:false, state:'idle', role:'', openers:[], tip:'', history:[], round:0, review:null, err:null, draft:'', retry:'' };
+    renderDrill();
+  }
+
+  /* ---------- 决策小票 ---------- */
+  function openTicket(){
+    if (!lastResult) return;
+    var rec = journal.list().filter(function(x){ return x.q === currentQuestion; })[0];
+    try {
+      var url = ticket.draw(lastResult, {
+        question: currentQuestion,
+        myPick: rec && rec.myP ? rec.myPick : '',
+        myP: rec && rec.myP ? rec.myP : null
+      });
+      var img = $('ticketImg'), dl = $('ticketDownload');
+      if (img) img.src = url;
+      if (dl) dl.href = url;
+      var ov = $('ticketOverlay'), sh = $('ticketSheet');
+      if (ov) ov.classList.add('is-open');
+      if (sh) sh.classList.add('is-open');
+    } catch (e){ setStatus('小票生成失败', 'error'); }
+  }
+  function closeTicket(){
+    var ov = $('ticketOverlay'), sh = $('ticketSheet');
+    if (ov) ov.classList.remove('is-open');
+    if (sh) sh.classList.remove('is-open');
+  }
+
+  /* ---------- 朗读结论（30 秒口播） ---------- */
+  function speakVerdict(){
+    if (!window.speechSynthesis || !lastResult) return;
+    var synth = window.speechSynthesis;
+    if (speaking){ try { synth.cancel(); } catch (e) {} speaking = false; return; }
+    var p = lastResult.prob, paths = lastResult.paths || [], best = paths[p.bestIdx] || paths[0];
+    if (!best) return;
+    var aiV = (lastResult.__ai && lastResult.__ai.verdict) || {};
+    var txt = (aiV.headline ? aiV.headline + '。' : '') +
+      '最可能是 ' + best.id + '，' + best.p + '%。' + (best.t || '') + '。' +
+      (aiV.note || aiV.honest || '这些数字是估计，补一条新信息就会变。');
+    try {
+      var u = new SpeechSynthesisUtterance(txt);
+      u.lang = 'zh-CN'; u.rate = 1.02;
+      u.onend = function(){ speaking = false; };
+      u.onerror = function(){ speaking = false; };
+      speaking = true;
+      synth.cancel();
+      synth.speak(u);
+    } catch (e){ speaking = false; }
+  }
+
+  /* ---------- 按住说话（Web Speech API，支持才显示） ---------- */
+  function initVoice(){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var row = $('voiceRow'), btn = $('voiceBtn'), hint = $('voiceHint');
+    if (!SR || !row || !btn || !promptInput) return;
+    row.hidden = false;
+    var rec = null, on = false, base = '';
+    function setHint(t){ if (hint) hint.textContent = t; }
+    function resetBtn(){ btn.classList.remove('is-live'); btn.innerHTML = '<span class="voice-btn__dot" aria-hidden="true"></span>按住说话'; }
+    function stop(){
+      if (rec){ try { rec.stop(); } catch (e) {} }
+      on = false; resetBtn();
+    }
+    function start(e){
+      if (e && e.preventDefault) e.preventDefault();
+      if (on) return;
+      on = true; base = promptInput.value || '';
+      try {
+        try { if (e && e.pointerId !== undefined) btn.setPointerCapture(e.pointerId); } catch (err) {}
+        rec = new SR();
+        rec.lang = 'zh-CN'; rec.continuous = true; rec.interimResults = true;
+        rec.onresult = function(ev){
+          var txt = '';
+          for (var i = ev.resultIndex; i < ev.results.length; i++){
+            var r = ev.results[i];
+            if (r && r[0]) txt += r[0].transcript || '';
+          }
+          promptInput.value = (base + (base ? ' ' : '') + txt).slice(0, 600);
+          var pe = $('promptError'); if (pe) pe.hidden = true;
+        };
+        rec.onerror = function(ev){
+          setHint(ev && ev.error === 'not-allowed' ? '没拿到麦克风权限，到浏览器里允许一下' : '没听清，再按一次试试');
+        };
+        rec.onend = function(){
+          if (on) setHint('说完了，点「开始推演」');
+          on = false; resetBtn();
+        };
+        rec.start();
+        btn.classList.add('is-live');
+        btn.innerHTML = '<span class="voice-btn__dot" aria-hidden="true"></span>松开结束';
+        setHint('正在听…松开结束');
+      } catch (err){
+        on = false; resetBtn();
+        setHint('这个浏览器暂时用不了语音输入，直接打字吧');
+      }
+    }
+    btn.addEventListener('pointerdown', start);
+    btn.addEventListener('pointerup', stop);
+    btn.addEventListener('pointercancel', stop);
+    btn.addEventListener('contextmenu', function(e){ e.preventDefault(); });
   }
 
   /* ---------- 模式切换 ----------
@@ -2192,6 +2732,7 @@
         running = false;
         topProgress.classList.add('u-hidden');
         stopBtn.hidden = true;
+        setThinkChip('');
         setStatus('已停止', 'stopped');
         var stStop = lensStore[lens];
         if (stStop && stStop.text.trim()) copyBtn.hidden = false;
@@ -2238,6 +2779,45 @@
       case 'copy': copyResult(); break;
       case 'export': exportResult(); break;
       case 'onlyVerdict': toggleOnlyVerdict(); break;
+
+      /* ---------- DeepSeek 深挖 ---------- */
+      case 'deepGo':
+        renderDeep();
+        scrollToSection('secDeep');
+        break;
+      case 'deepSlow': deepSlowRun(); break;
+      case 'deepDig': deepDigRun(); break;
+      case 'assumeCheck':
+        var aiIdx = parseInt(el.getAttribute('data-i'), 10) || 0;
+        deepAssumed[aiIdx] = !deepAssumed[aiIdx];
+        renderDeep();
+        break;
+      case 'ticketOpen': openTicket(); break;
+      case 'closeTicket': closeTicket(); break;
+      case 'speak': speakVerdict(); break;
+      case 'reasonOpen': reasonOpenFn(); break;
+      case 'reasonClose': reasonSt.open = false; renderReasonBox(); break;
+      case 'reasonRun': reasonRun(); break;
+      case 'drillOpen': drillOpenFn(); break;
+      case 'drillPick': drillPickFn(parseInt(el.getAttribute('data-i'), 10) || 0); break;
+      case 'drillSend': drillSendFn(); break;
+      case 'drillReview': drillReviewFn(); break;
+      case 'drillClose': drillCloseFn(); break;
+      case 'drillRetry':
+        if (drill.retry === 'review') drillReviewFn(); else drillOpenFn();
+        break;
+      case 'journalBetPick':
+        journalBetId = el.getAttribute('data-id') || '';
+        document.querySelectorAll('#journalBetPaths .bet-path').forEach(function(b){
+          var onB = b.getAttribute('data-id') === journalBetId;
+          b.classList.toggle('is-on', onB);
+          b.setAttribute('aria-pressed', onB ? 'true' : 'false');
+        });
+        break;
+      case 'ledgerReset':
+        ledger.reset();
+        renderLedger();
+        break;
 
       case 'extraWho':
         var wPressed = el.getAttribute('aria-pressed') === 'true';
@@ -2338,6 +2918,25 @@
       var sOut = $('shopOut');
       if (sOut) sOut.innerHTML = viz.shopResult(readShopInputs());
     }
+    if (e.target && e.target.classList && e.target.classList.contains('math-in')){
+      var mk = e.target.getAttribute('data-key');
+      if (mk && deepDig && deepDig.data && deepDig.data.math){
+        deepDig.vals[mk] = e.target.value;
+        var mo = $('mathOut');
+        if (mo) mo.innerHTML = deep.mathOutHTML(deepDig.data.math, deepDig.vals);
+      }
+    }
+    if (e.target && e.target.id === 'drillInput'){
+      drill.draft = e.target.value;
+      e.target.style.height = 'auto';
+      e.target.style.height = Math.min(e.target.scrollHeight || 40, 110) + 'px';
+    }
+    if (e.target && e.target.id === 'journalBetP'){
+      var bv = $('journalBetVal'); if (bv) bv.textContent = e.target.value + '%';
+    }
+    if (e.target && e.target.id === 'reasonInput'){
+      reasonSt.text = e.target.value;
+    }
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-action') === 'sensSlide'){
       sensLevels[e.target.getAttribute('data-knob')] = parseInt(e.target.value, 10) || 0;
       recomputeSens();
@@ -2346,7 +2945,9 @@
 
   document.addEventListener('keydown', function(e){
     if (e.key === 'Escape'){
+      var tSheet = $('ticketSheet');
       if (fabNav && fabNav.classList.contains('is-open')) closeNav();
+      else if (tSheet && tSheet.classList.contains('is-open')) closeTicket();
       else if (sheet.classList.contains('is-open')) closeSettings();
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target === fabPill){
@@ -2360,6 +2961,10 @@
     if (e.key === 'Enter' && e.target && e.target.id === 'chessInput' && !e.shiftKey){
       e.preventDefault();
       chessSend();
+    }
+    if (e.key === 'Enter' && e.target && e.target.id === 'drillInput' && !e.shiftKey){
+      e.preventDefault();
+      drillSendFn();
     }
   });
 
@@ -3082,6 +3687,8 @@
   fillConfigForm();
   setMode(settingsMode, false);   // 默认方式来自设置，出厂默认本地内核
   setReportShell(null, null);
+  initVoice();
+  renderLedger();
   renderDue();
   renderRecent();
   initRecentSwipe();

@@ -35,15 +35,17 @@ function AIBridge(){
     return { type:'unknown', title:'推演中断', lines:[msg || '发生未知错误，请稍后重试。'] };
   }
 
-  // 读取 SSE 流：按行解析 data:，累加 delta.content，遇 [DONE] 结束
-  function readStream(body, onDelta){
+  // 读取 SSE 流：按行解析 data:，累加 delta.content 与 delta.reasoning_content
+  // 遇 [DONE] 或连接结束返回 usage（DeepSeek 在最后一个分片带 usage）
+  function readStream(body, onDelta, onReasoning){
     var reader = body.getReader();
     var decoder = new TextDecoder('utf-8');
     var buffer = '';
+    var usage = null;
 
     function pump(){
       return reader.read().then(function(result){
-        if (result.done) return;
+        if (result.done) return usage;
         buffer += decoder.decode(result.value, { stream:true });
         var lines = buffer.split('\n');
         buffer = lines.pop() || '';
@@ -57,13 +59,17 @@ function AIBridge(){
           if (data === '[DONE]'){ finished = true; break; }
           try {
             var json = JSON.parse(data);
+            if (json.usage && typeof json.usage === 'object') usage = json.usage;
             var delta = json.choices && json.choices[0] && json.choices[0].delta;
+            if (delta && typeof delta.reasoning_content === 'string' && delta.reasoning_content){
+              if (onReasoning) onReasoning(delta.reasoning_content);
+            }
             if (delta && typeof delta.content === 'string' && delta.content){
               onDelta(delta.content);
             }
           } catch (e) { /* 忽略不完整或非法分片 */ }
         }
-        if (finished) return;
+        if (finished) return usage;
         return pump();
       });
     }
@@ -72,7 +78,7 @@ function AIBridge(){
 
   this.stream = function(opts){
     // opts: baseUrl, apiKey, model, question, systemPrompt,
-    //       onDelta, onDone, onError, onStatus
+    //       onDelta, onReasoning, onDone, onError, onStatus, effort
     if (controller) this.abort();
     controller = new AbortController();
     var self = this;
@@ -86,12 +92,29 @@ function AIBridge(){
         { role:'user', content: opts.question }
       ];
     }
+    /* DeepSeek V4 Flash：默认开思考模式并打满 reasoning_effort（max）
+       - thinking / reasoning_effort 为 DeepSeek 扩展字段，仅在命中 DeepSeek 接口时携带
+       - stream_options.include_usage 让最后一个分片带回 usage（用于「本次花了多少」）
+       - 思考模式下 temperature 不生效，不再发送 */
+    var deep = /deepseek/i.test(String(opts.model || '')) || /deepseek\.com/i.test(String(opts.baseUrl || ''));
+    var effort = opts.effort || 'max';
     var payload = {
       model: opts.model,
       messages: messages,
-      stream: true,
-      temperature: 0.4
+      stream: true
     };
+    if (deep){
+      payload.stream_options = { include_usage: true };
+      if (effort === 'off'){
+        payload.thinking = { type: 'disabled' };
+        payload.temperature = 0.4;
+      } else {
+        payload.thinking = { type: 'enabled' };
+        payload.reasoning_effort = (effort === 'high' ? 'high' : 'max');
+      }
+    } else {
+      payload.temperature = 0.4;
+    }
 
     fetch(url, {
       method:'POST',
@@ -102,10 +125,13 @@ function AIBridge(){
       if (!res.ok) throw { __status: res.status };
       if (!res.body) return Promise.reject({ message:'当前环境不支持流式读取' });
       if (opts.onStatus) opts.onStatus('AI 正在落子…');
-      return readStream(res.body, opts.onDelta);
-    }).then(function(){
+      return readStream(res.body, opts.onDelta, opts.onReasoning);
+    }).then(function(usage){
       controller = null;
-      if (opts.onDone) opts.onDone();
+      if (usage && window.NLLedger){
+        try { NLLedger.record(usage, opts.model); } catch (e) {}
+      }
+      if (opts.onDone) opts.onDone(usage || null);
     }).catch(function(err){
       var isAbort = (err && err.name === 'AbortError');
       controller = null;

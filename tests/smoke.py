@@ -684,6 +684,343 @@ async def main():
         check("新界面无 CSP 违规 / 控制台报错", len(logs) == 0, logs[:3])
         await ctx.close()
 
+        # ---------- J. DeepSeek 深挖：慢想 / 专家会诊 / 算草稿 / 假设清单 / 约束 / 拆理由 / 排练 / 小票 / 对赌 / 花费 ----------
+        print("\n[J] DeepSeek 深挖（思考模式 + 专家会诊 + 算草稿 + 排练 + 小票 + 对赌 + 花费）")
+        SLOW_J = {
+            "first": {"best": "B", "p": 44, "why": "先稳住主业，8 万存款是缓冲。"},
+            "rebuttals": [
+                {"claim": "三个月接不到稳定单怎么办", "response": "所以先别辞，用周末试单验证。", "holds": "成立"},
+                {"claim": "主业加班会让你没时间试单", "response": "部分成立，要提前跟家里说清周末安排。", "holds": "部分成立"},
+                {"claim": "再等就错过机会", "response": "不成立，机会不会只开三个月。", "holds": "不成立"}],
+            "final": {"best": "B", "p": 62, "why": "试单成本较低，胜率比裸辞高。"},
+            "shift": "修正后更该干", "note": "最怕的是试单拖成两头空。"
+        }
+        DIG_J = {
+            "experts": [
+                {"name": "摆摊老手", "role": "干过五年早餐摊", "pick": "B", "p": 58, "weight": 0.35, "gist": "先试单再辞职", "why": "8 万存款够撑一阵，但客户不稳。"},
+                {"name": "算账的会计", "role": "管现金流", "pick": "B", "p": 52, "weight": 0.25, "gist": "现金流撑得住", "why": "试单几个月花不了太多钱。"},
+                {"name": "你家里人", "role": "怕你断了收入", "pick": "A", "p": 30, "weight": 0.25, "gist": "先把主业保住", "why": "家里最怕存款见底。"},
+                {"name": "两年后的你", "role": "回看这次选择", "pick": "B", "p": 70, "weight": 0.15, "gist": "别拖太久", "why": "试三个月就该有答案。"}],
+            "math": {
+                "title": "试单这笔账",
+                "inputs": [
+                    {"key": "daily", "label": "日流水", "value": 800, "unit": "元", "src": "你补充", "hint": "按 8 万存款估的"},
+                    {"key": "margin", "label": "毛利率", "value": 55, "unit": "%", "src": "假设", "hint": "先按一半多一点算"},
+                    {"key": "rent", "label": "月固定支出", "value": 6500, "unit": "元", "src": "经验", "hint": "房租加生活"}],
+                "steps": [
+                    {"key": "rev", "label": "月流水", "expr": "daily * 30", "unit": "元"},
+                    {"key": "profit", "label": "月利润", "expr": "rev * margin / 100 - rent", "unit": "元"}],
+                "focus": "profit", "note": "这是试单期的粗账，不是承诺。"},
+            "assumptions": [
+                {"text": "每天能卖 80 份", "ifWrong": "利润掉到 3000 以下", "check": "摆三天摊记数", "impact": "high"},
+                {"text": "房租年内不涨", "ifWrong": "回本多两个月", "check": "问房东口风", "impact": "mid"},
+                {"text": "你能连起 25 天早班", "ifWrong": "干脆别干", "check": "先试一周 5 点起", "impact": "high"},
+                {"text": "家里支持试三个月", "ifWrong": "会为钱吵架", "check": "今晚摊开聊一次", "impact": "mid"}],
+            "constraints": [
+                {"id": "tomorrow", "label": "如果明天必须决定", "pick": "B", "line": "先用周末试一单再说。"},
+                {"id": "money", "label": "如果钱不是问题", "pick": "A", "line": "那就直接辞职全力做。"},
+                {"id": "single", "label": "如果只能选一条且不能反悔", "pick": "B", "line": "试单成本最低，退路最多。"}]}
+        REASON_J = {
+            "items": [
+                {"text": "不想再看老板脸色", "verdict": "半站", "why": "这是情绪动力，不是可行性证据。"},
+                {"text": "手上有 8 万存款", "verdict": "站得住", "why": "现金缓冲能撑试错期。"},
+                {"text": "朋友说能介绍客户", "verdict": "站不住", "why": "口头承诺没落实成订单。"}],
+            "strongest": "8 万存款能撑住试错期", "weakest": "朋友说能介绍客户", "summary": "有缓冲，但客户还没影。"}
+        OPEN_J = {"role": "你老婆", "openers": ["家里的钱你打算怎么算？", "亏了怎么办？", "你上次也这么说。"], "tip": "先别争，先把数算给她听。"}
+        REVIEW_J = {"best": "你答应先试三个月再决定", "risk": "你回她「你懂什么」那句最容易被抓",
+                    "opener": "我想先拿三个月试单，亏了从我这部分出。", "score": 72, "summary": "别急着证明自己，先给她确定性。"}
+        seen_bodies = []
+
+        def sse_j(content, reasoning=None):
+            parts = []
+            if reasoning:
+                parts.append("data: " + json.dumps({"choices": [{"delta": {"reasoning_content": reasoning[:12]}}]}, ensure_ascii=False))
+                parts.append("data: " + json.dumps({"choices": [{"delta": {"reasoning_content": reasoning[12:]}}]}, ensure_ascii=False))
+            parts.append("data: " + json.dumps({"choices": [{"delta": {"content": content}}]}, ensure_ascii=False))
+            parts.append("data: " + json.dumps({"choices": [], "usage": {
+                "prompt_tokens": 1200, "completion_tokens": 300, "total_tokens": 1500,
+                "prompt_cache_hit_tokens": 200, "prompt_cache_miss_tokens": 1000,
+                "completion_tokens_details": {"reasoning_tokens": 220}}}, ensure_ascii=False))
+            parts.append("data: [DONE]")
+            return "\n\n".join(parts) + "\n\n"
+
+        async def chat_j(route):
+            try:
+                body = json.loads(route.request.post_data or "{}")
+            except Exception:
+                body = {}
+            seen_bodies.append(body)
+            msgs = body.get("messages") or [{}]
+            sys = msgs[0].get("content", "") if msgs else ""
+            reasoning = None
+            if "慢想引擎" in sys:
+                content = json.dumps(SLOW_J, ensure_ascii=False)
+                reasoning = "先看 8 万存款能撑多久。再反驳：要是三个月接不到单呢？"
+            elif "深挖引擎" in sys:
+                content = json.dumps(DIG_J, ensure_ascii=False)
+            elif "拆理由" in sys:
+                content = json.dumps(REASON_J, ensure_ascii=False)
+            elif "跳出角色做复盘" in sys:
+                content = json.dumps(REVIEW_J, ensure_ascii=False)
+            elif "对方最可能先甩出来的话" in sys:
+                content = json.dumps(OPEN_J, ensure_ascii=False)
+            elif "扮演对方" in sys:
+                content = "那钱呢？亏了算谁的？"
+            elif "（第 2 组，共 2 组）" in sys:
+                content = json.dumps(AI_B, ensure_ascii=False)
+            elif "第 1 组（共 2 组）" in sys:
+                content = json.dumps(AI_A, ensure_ascii=False)
+            elif "冷静的决策推演师" in sys:
+                content = "## 一、先稳住\n\n模拟报告正文。\n"
+            elif "热点选题" in sys:
+                content = "[]"
+            else:
+                content = "模拟追问回复。"
+            await route.fulfill(status=200, headers={"content-type": "text/event-stream"}, body=sse_j(content, reasoning))
+
+        ctx, page, logs, reqs = await new_page(browser, MOBILE)
+        await page.route("**/chat/completions", chat_j)
+        await page.route("**/api.github.com/**", lambda route: route.fulfill(status=200, headers={"content-type": "application/json"}, body='{"content":"","sha":"x"}'))
+        await page.goto(base, wait_until="load")
+        # 旧模型名自动迁移到 deepseek-flash，思考强度默认 max
+        await page.evaluate("""() => localStorage.setItem('nailiang_settings_v1', JSON.stringify({
+            baseUrl:'https://mock.local/v1', apiKey:'sk-test', model:'deepseek-chat', theme:'ink', prefetch:false, mode:'ai'}))""")
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(500)
+        mig = await page.evaluate("""() => ({
+          model: document.getElementById('cfgModel').value,
+          effort: document.getElementById('cfgEffort') ? document.getElementById('cfgEffort').value : ''
+        })""")
+        check("旧模型名 deepseek-chat 自动迁到 deepseek-flash，思考强度默认 max",
+              mig["model"] == "deepseek-flash" and mig["effort"] == "max", mig)
+
+        await page.fill("#promptInput", qa)
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await page.wait_for_function(
+            "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && !!document.querySelector('.verdict__src')",
+            timeout=30000)
+        await page.wait_for_timeout(400)
+
+        # 请求体：DeepSeek 思考模式 + 最大推理 + include_usage
+        a_body = next((b for b in seen_bodies if "第 1 组（共 2 组）" in ((b.get("messages") or [{}])[0].get("content") or "")), None)
+        check("DeepSeek 请求带 thinking=enabled / reasoning_effort=max / include_usage",
+              bool(a_body) and a_body.get("model") == "deepseek-flash" and
+              a_body.get("thinking") == {"type": "enabled"} and a_body.get("reasoning_effort") == "max" and
+              (a_body.get("stream_options") or {}).get("include_usage") is True and "temperature" not in a_body,
+              {k: a_body.get(k) for k in ("model", "thinking", "reasoning_effort", "stream_options", "temperature")} if a_body else None)
+        chip_after = await page.evaluate("() => document.getElementById('thinkChip').hidden")
+        check("生成完成后思考中提示收起", chip_after is True, chip_after)
+
+        # DeepSeek 深挖区与入口
+        d0 = await page.evaluate("""() => ({
+          secVisible: !document.getElementById('secDeep').hidden,
+          buttons: [...document.querySelectorAll('#pane-deep [data-action]')].map(x => x.getAttribute('data-action')),
+          tools: [...document.querySelectorAll('#followupTools .followup-tool')].map(x => x.textContent),
+          voiceRow: !document.getElementById('voiceRow').hidden
+        })""")
+        check("AI 模式出现 DeepSeek 深挖区与慢想/深挖入口",
+              d0["secVisible"] and "deepSlow" in d0["buttons"] and "deepDig" in d0["buttons"], d0["buttons"])
+        check("追问区出现「拆我的理由」「排练怎么说」", d0["tools"] == ["拆我的理由", "排练怎么说"], d0["tools"])
+
+        # 慢想：初判 → 自我反驳 → 修正，且思考过程可见
+        await page.click('#pane-deep [data-action="deepSlow"]')
+        await page.wait_for_function("() => !!document.querySelector('#deepSlow .slow__card--final')", timeout=15000)
+        await page.wait_for_timeout(200)
+        slow = await page.evaluate("""() => ({
+          ps: [...document.querySelectorAll('#deepSlow .slow__p')].map(x => x.textContent.replace(/\\s+/g,'')),
+          shift: (document.querySelector('#deepSlow .slow__shift') || {}).textContent || '',
+          holds: [...document.querySelectorAll('#deepSlow .slow__holds')].map(x => x.textContent),
+          rebuts: document.querySelectorAll('#deepSlow .slow__item').length,
+          think: (document.querySelector('#deepSlow .thinklog__body') || {}).textContent || '',
+          thinkSum: (document.querySelector('#deepSlow .thinklog summary') || {}).textContent || '',
+          note: (document.querySelector('#deepSlow .deep-note') || {}).textContent || '',
+          overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
+        })""")
+        check("慢想：初判 B 44% → 修正 B 62%，并标出修正方向",
+              slow["ps"] == ["B44%", "B62%"] and "修正后更该干" in slow["shift"] and "+18" in slow["shift"], slow["ps"])
+        check("慢想：三条自我反驳与成立/部分成立/不成立判定",
+              slow["rebuts"] == 3 and slow["holds"] == ["成立", "部分成立", "不成立"], (slow["rebuts"], slow["holds"]))
+        check("慢想：展示 DeepSeek 思考过程（reasoning_content 流式）",
+              "先看 8 万存款能撑多久" in slow["think"] and "思考过程" in slow["thinkSum"], (slow["think"][:30], slow["thinkSum"]))
+        check("慢想面板无横向溢出", not slow["overflow"])
+
+        # 深挖：专家会诊（MoE 加权）/ 算草稿 / 假设清单 / 约束翻转
+        await page.click('#pane-deep [data-action="deepDig"]')
+        await page.wait_for_function("() => document.querySelectorAll('#deepDig .moe__row').length === 4", timeout=15000)
+        await page.wait_for_timeout(200)
+        dig = await page.evaluate("""() => ({
+          rows: document.querySelectorAll('#deepDig .moe__row').length,
+          names: [...document.querySelectorAll('#deepDig .moe__who b')].map(x => x.textContent),
+          route: (document.querySelector('#deepDig .moe__route') || {}).textContent || '',
+          routeSub: (document.querySelector('#deepDig .moe__route-sub') || {}).textContent || '',
+          final: (document.querySelector('#deepDig .paper__final') || {}).textContent || '',
+          steps: [...document.querySelectorAll('#deepDig .paper__step')].map(x => x.textContent),
+          srcs: [...document.querySelectorAll('#deepDig .paper__src')].map(x => x.textContent),
+          assume: document.querySelectorAll('#deepDig .assume__row').length,
+          flips: [...document.querySelectorAll('#deepDig .flip__card')].map(x => x.textContent),
+          overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
+        })""")
+        check("专家会诊：4 位专家带权重，MoE 路由加权得 51%",
+              dig["rows"] == 4 and dig["names"] == ["摆摊老手", "算账的会计", "你家里人", "两年后的你"] and
+              "= 51%" in dig["route"] and "主结论 44%" in dig["routeSub"] and "投票 A×1 / B×3" in dig["routeSub"], dig["route"])
+        check("算草稿：月利润 6,700，输入标注来源",
+              "6,700" in dig["final"] and "每天能卖 80 份" not in dig["final"] and
+              dig["srcs"] == ["你补充", "假设", "经验"] and any("月流水" in x and "24,000" in x for x in dig["steps"]),
+              (dig["final"], dig["srcs"], dig["steps"]))
+        check("假设清单 4 条 + 约束翻转 3 条",
+              dig["assume"] == 4 and len(dig["flips"]) == 3 and "如果明天必须决定" in dig["flips"][0] and
+              "如果钱不是问题" in dig["flips"][1] and "只能选一条" in dig["flips"][2], dig["flips"])
+        check("深挖面板无横向溢出", not dig["overflow"])
+
+        # 320px 小屏检查新面板不横向溢出
+        await page.set_viewport_size({"width": 320, "height": 640})
+        await page.wait_for_timeout(200)
+        ov320 = await page.evaluate("() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1")
+        check("320px 宽：深挖四块面板无横向溢出", not ov320, ov320)
+        await page.set_viewport_size({"width": 390, "height": 844})
+        await page.wait_for_timeout(150)
+
+        # 改草稿数字 → 当场重算
+        await page.evaluate("""() => {
+          const el = document.querySelector('#deepDig .math-in[data-key="daily"]');
+          el.value = '1000';
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        }""")
+        await page.wait_for_timeout(150)
+        recalc = await page.evaluate("() => (document.querySelector('#deepDig .paper__final') || {}).textContent || ''")
+        check("算草稿：改日流水 800→1000，月利润重算为 10,000", "10,000" in recalc, recalc)
+
+        # 假设打勾 → 计数
+        await page.click('#deepDig .assume__cb')
+        await page.wait_for_timeout(150)
+        assumed = await page.evaluate("""() => ({
+          foot: (document.querySelector('#deepDig .assume__foot') || {}).textContent || '',
+          checked: document.querySelectorAll('#deepDig .assume__row.is-checked').length,
+          kept: document.querySelectorAll('#deepDig .moe__row').length
+        })""")
+        check("假设清单：打勾后计数 1/4 且结果保持", "1 / 4" in assumed["foot"] and assumed["checked"] == 1 and assumed["kept"] == 4, assumed)
+
+        # 拆我的理由
+        await page.click('[data-action="reasonOpen"]')
+        await page.wait_for_selector('#reasonInput', timeout=5000)
+        await page.fill('#reasonInput', '不想再看老板脸色；手上有 8 万；朋友说能介绍客户')
+        await page.click('[data-action="reasonRun"]')
+        await page.wait_for_function("() => document.querySelectorAll('#reasonOut .reason__item').length === 3", timeout=15000)
+        rj = await page.evaluate("""() => ({
+          verdicts: [...document.querySelectorAll('#reasonOut .reason__v')].map(x => x.textContent),
+          sum: (document.querySelector('#reasonOut .reason__sum') || {}).textContent || '',
+          weak: (document.querySelector('#reasonOut .reason__sum--weak') || {}).textContent || '',
+          note: (document.querySelector('#reasonOut .deep-note') || {}).textContent || ''
+        })""")
+        check("拆我的理由：逐条标站得住/半站/站不住并点出最强最弱",
+              rj["verdicts"] == ["半站", "站得住", "站不住"] and "8 万存款" in rj["sum"] and
+              "朋友说能介绍客户" in rj["weak"] and "有缓冲" in rj["note"], rj)
+
+        # 排练：三句开场 → 三轮对练 → 复盘
+        await page.click('[data-action="drillOpen"]')
+        await page.wait_for_function("() => document.querySelectorAll('#drillBox .drill__chip').length === 3", timeout=15000)
+        op = await page.evaluate("""() => ({
+          role: (document.querySelector('#drillBox .drill__role') || {}).textContent || '',
+          chips: [...document.querySelectorAll('#drillBox .drill__chip')].map(x => x.textContent)
+        })""")
+        check("排练：推断对方角色并给出三句开场", "你老婆" in op["role"] and "亏了怎么办？" in op["chips"], op)
+        await page.click('#drillBox .drill__chip')
+        await page.wait_for_selector('#drillInput', timeout=5000)
+        replies = ["我想先拿三个月试单，亏了从我这部分出。", "我把账算给你听，每天卖多少保本。", "三个月没起色我就停。"]
+        for i, reply in enumerate(replies):
+            await page.fill('#drillInput', reply)
+            await page.click('#drillBox [data-action="drillSend"]')
+            if i < 2:
+                await page.wait_for_function(
+                    "() => document.querySelectorAll('#drillBox .drill__msg--them').length >= %d" % (i + 2), timeout=15000)
+                await page.wait_for_timeout(120)
+            else:
+                await page.wait_for_function("() => !!document.querySelector('#drillBox .drill__review')", timeout=15000)
+        dr = await page.evaluate("""() => ({
+          msgs: document.querySelectorAll('#drillBox .drill__msg').length,
+          review: (document.querySelector('#drillBox .drill__review') || {}).textContent || '',
+          typing: !!document.querySelector('#drillBox .drill__msg--typing')
+        })""")
+        check("排练：三轮对练后给复盘（最稳/最容易被抓/推荐开场）",
+              "复盘 · 72 分" in dr["review"] and "最稳的一句" in dr["review"] and "推荐开场" in dr["review"] and
+              "三个月试单" in dr["review"], dr["review"][:80])
+        await page.click('#drillBox [data-action="drillClose"]')
+        await page.wait_for_timeout(150)
+
+        # 决策小票（canvas 生成 PNG）
+        await page.click('[data-action="ticketOpen"]')
+        await page.wait_for_function("() => document.getElementById('ticketSheet').classList.contains('is-open') && document.getElementById('ticketImg').naturalWidth > 0", timeout=8000)
+        tk = await page.evaluate("""() => {
+          const img = document.getElementById('ticketImg');
+          return { ok: img.src.indexOf('data:image/png') === 0, w: img.naturalWidth, h: img.naturalHeight,
+                   dl: document.getElementById('ticketDownload').getAttribute('download'),
+                   href: (document.getElementById('ticketDownload').getAttribute('href') || '').slice(0, 22) };
+        }""")
+        check("决策小票：canvas 生成 720 宽 PNG 并可保存", tk["ok"] and tk["w"] == 720 and tk["h"] > 700 and tk["dl"] == "nailiang-ticket.png", tk)
+        await page.click('#ticketSheet [data-action="closeTicket"]')
+        await page.wait_for_timeout(150)
+        closed = await page.evaluate("() => document.getElementById('ticketSheet').classList.contains('is-open')")
+        check("决策小票关闭", closed is False)
+
+        # 钉住 + 押注
+        await page.click('[data-action="journalOpen"]')
+        await page.wait_for_timeout(250)
+        bet0 = await page.evaluate("""() => ({
+          paths: [...document.querySelectorAll('#journalBetPaths .bet-path')].map(x => x.textContent),
+          ai: (document.getElementById('journalBetAi') || {}).textContent || '',
+          val: (document.getElementById('journalBetVal') || {}).textContent || ''
+        })""")
+        check("钉住面板出现押注：四条路可选，默认跟 AI", bet0["paths"] == ["A", "B", "C", "D"] and "AI 押 B · 44%" in bet0["ai"], bet0)
+        await page.click('#journalBetPaths .bet-path[data-id="C"]')
+        await page.evaluate("""() => {
+          const el = document.getElementById('journalBetP');
+          el.value = '85'; el.dispatchEvent(new Event('input', { bubbles: true }));
+        }""")
+        await page.wait_for_timeout(100)
+        bet1 = await page.evaluate("() => document.getElementById('journalBetVal').textContent")
+        check("押注：选 C 并拖到 85%", bet1 == "85%", bet1)
+        await page.click('[data-action="journalSave"]')
+        await page.wait_for_timeout(300)
+        jr = await page.evaluate("""() => {
+          const a = JSON.parse(localStorage.getItem('nailiang_decisions_v1') || '[]');
+          return { n: a.length, myPick: a[0] && a[0].myPick, myP: a[0] && a[0].myP, bestP: a[0] && a[0].bestP };
+        }""")
+        check("钉住：押注（C / 85%）与 AI 的 44% 一起写入日志", jr["n"] == 1 and jr["myPick"] == "C" and jr["myP"] == 85 and jr["bestP"] == 44, jr)
+
+        # 花费账本（设置面板）
+        await page.click('#view-result [data-action="settings"]')
+        await page.wait_for_timeout(300)
+        led = await page.evaluate("""() => ({
+          box: (document.getElementById('ledgerBox') || {}).innerText || '',
+          total: JSON.parse(localStorage.getItem('nailiang_ledger_v1') || 'null')
+        })""")
+        check("花费透明：按 usage 计入 token 与人民币（多次调用累计）",
+              "累计" in led["box"] and "¥" in led["box"] and led["total"] and led["total"]["calls"] >= 8 and
+              led["total"]["reason"] > 0 and led["total"]["cost"] > 0, (led["box"][:60], led["total"]))
+        await page.click('#settingsSheet [data-action="closeSettings"]')
+        await page.wait_for_timeout(200)
+
+        # 对赌记分牌（档案）
+        await page.evaluate("""() => {
+          const a = JSON.parse(localStorage.getItem('nailiang_decisions_v1') || '[]');
+          const now = Date.now();
+          a.push({ id:'d1', q:'对赌一', ts:now, due:now, plan:'', verdict:'', bestId:'B', bestP:60, myPick:'B', myP:80, outcome:'good', note:'', closedAt:now });
+          a.push({ id:'d2', q:'对赌二', ts:now, due:now, plan:'', verdict:'', bestId:'B', bestP:70, myPick:'A', myP:50, outcome:'bad', note:'', closedAt:now });
+          a.push({ id:'d3', q:'对赌三', ts:now, due:now, plan:'', verdict:'', bestId:'B', bestP:80, myPick:'B', myP:90, outcome:'bad', note:'', closedAt:now });
+          localStorage.setItem('nailiang_decisions_v1', JSON.stringify(a));
+        }""")
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(500)
+        await page.click('[data-action="openCloud"]')
+        await page.wait_for_function("() => ((document.querySelector('#journalArchive .duel') || {}).innerText || '').length > 10", timeout=8000)
+        duel = await page.evaluate("() => document.querySelector('#journalArchive .duel').innerText")
+        check("人机对赌记分牌：按 Brier 误差算你 2 胜 AI 1 胜",
+              "人机对赌记分牌" in duel and "你 2" in duel and "AI 1" in duel and "Brier" in duel, duel[:80])
+        check("档案无横向溢出 / 无 CSP 违规", await page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1") and len(await page.evaluate("() => window.__csp")) == 0)
+        check("深挖全程无控制台错误", len(logs) == 0, logs[:3])
+        await ctx.close()
+
         # ---------- F. 静态资源 ----------
         print("\n[F] 静态资源")
         import urllib.request

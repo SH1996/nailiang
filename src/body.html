@@ -43,6 +43,12 @@
           <span class="field__hint">越具体越好</span>
         </label>
         <textarea id="promptInput" class="textarea" maxlength="600" placeholder="比如：我该不该现在辞职，去做那个自由职业的机会？"></textarea>
+        <div class="voice-row" id="voiceRow" hidden>
+          <button type="button" class="voice-btn" id="voiceBtn" aria-label="按住说话，松开结束">
+            <span class="voice-btn__dot" aria-hidden="true"></span>按住说话
+          </button>
+          <span class="voice-hint" id="voiceHint">说完填进上面的框，可改了再推演</span>
+        </div>
         <p class="input-error" id="promptError" hidden>先写下你的问题，或点上面的示例，再开始推演。</p>
       </div>
 
@@ -115,6 +121,7 @@
         <button type="button" class="btn btn--ghost btn--sm" data-action="back">← 返回</button>
         <div class="result-row__actions">
           <span class="badge badge--gold" id="modeBadge">本地内核</span>
+          <span class="think-chip" id="thinkChip" hidden>DeepSeek 思考中…</span>
           <button type="button" class="btn btn--ghost btn--sm" id="stopBtn" data-action="stop" hidden>停止</button>
           <button type="button" class="btn btn--ghost btn--sm" data-action="openChess" title="把这个问题下一盘">对弈</button>
           <button type="button" class="btn btn--ghost btn--sm" data-action="settings">设置</button>
@@ -247,9 +254,24 @@
         <div id="pane-insight"></div>
       </section>
 
+      <!-- 08.5 DeepSeek 深挖（仅 AI 模式显示） -->
+      <section class="rsec" id="secDeep" hidden>
+        <div class="rsec__head">
+          <h2 class="rsec__title">让 DeepSeek 再往深想</h2>
+          <p class="rsec__sub">慢想看它自己拆台；深挖一次给出专家会诊、算草稿、假设清单和约束翻转。</p>
+        </div>
+        <div id="pane-deep"></div>
+      </section>
+
       <!-- AI 追问（AI 模式显示，留在文末） -->
       <div class="followup" id="followupZone" hidden>
         <div class="followup__label">针对刚才的分析追问</div>
+        <div class="followup__tools" id="followupTools">
+          <button type="button" class="followup-tool" data-action="reasonOpen">拆我的理由</button>
+          <button type="button" class="followup-tool" data-action="drillOpen">排练怎么说</button>
+        </div>
+        <div class="reason-box" id="reasonBox" hidden></div>
+        <div class="drill-box" id="drillBox" hidden></div>
         <div class="followup__suggest" id="followupSuggest" hidden></div>
         <div class="followup__thread" id="followupThread"></div>
         <div class="followup__row">
@@ -334,6 +356,13 @@
     <textarea class="textarea" id="journalPlan" maxlength="120" rows="2"></textarea>
   </label>
   <div class="field">
+    <span class="field__label">你也押一注（到期和 AI 比一比）</span>
+    <div class="bet-paths" id="journalBetPaths" role="group" aria-label="你押哪条路"></div>
+    <input type="range" id="journalBetP" class="bet-range" min="10" max="95" step="5" value="60" aria-label="你对这件事会成的把握">
+    <p class="bet-val">你押 <b id="journalBetVal">60%</b> 会成 · <span id="journalBetAi">AI 的估计</span></p>
+    <p class="field__hint">回访时按 Brier 误差（预测离实际有多远）和 AI 分胜负，越低越准。</p>
+  </div>
+  <div class="field">
     <span class="field__label">什么时候回访</span>
     <div class="segmented" id="journalDue" role="tablist" aria-label="回访时间">
       <button type="button" class="segmented__item" data-action="journalDue" data-days="7" role="tab" aria-selected="false">7 天后</button>
@@ -347,6 +376,21 @@
   <div class="sheet__actions">
     <button type="button" class="btn btn--ghost" data-action="closeJournal">取消</button>
     <button type="button" class="btn btn--primary" data-action="journalSave">钉住</button>
+  </div>
+</div>
+
+<!-- ============ 决策小票 ============ -->
+<div class="overlay" id="ticketOverlay" data-action="closeTicket"></div>
+<div class="sheet ticket-sheet" id="ticketSheet" role="dialog" aria-modal="true" aria-label="决策小票">
+  <div class="sheet__handle" aria-hidden="true"></div>
+  <div class="sheet__head">
+    <h2 class="sheet__title">决策小票</h2>
+    <p class="sheet__desc">存下这张图，贴冰箱或发到家庭群；30 天后回来记一句「成了没」。</p>
+  </div>
+  <div class="ticket-wrap"><img id="ticketImg" alt="决策小票"></div>
+  <div class="sheet__actions">
+    <button type="button" class="btn btn--ghost" data-action="closeTicket">关闭</button>
+    <a class="btn btn--primary" id="ticketDownload" download="nailiang-ticket.png" href="#">保存图片</a>
   </div>
 </div>
 
@@ -383,6 +427,17 @@
   <label class="field" for="cfgModel">
     <span class="field__label">模型</span>
     <input class="input input--mono" type="text" id="cfgModel" placeholder="deepseek-flash" autocomplete="off" spellcheck="false">
+    <p class="field__hint">DeepSeek 最新版（V4 Flash / V4.1 Flash 1217 等）统一填 <b>deepseek-flash</b>，旧的 deepseek-chat 已停用。</p>
+  </label>
+
+  <label class="field" for="cfgEffort">
+    <span class="field__label">思考强度</span>
+    <select class="input" id="cfgEffort">
+      <option value="max">最大 · reasoning_effort: max</option>
+      <option value="high">高 · reasoning_effort: high</option>
+      <option value="off">关闭 · 非思考模式，最快</option>
+    </select>
+    <p class="field__hint">只对 DeepSeek 接口生效：请求带 thinking 与 reasoning_effort，思考过程会流式显示在「慢想」里。默认最大，慢一点但想得最透。</p>
   </label>
 
   <div class="zh-block">
@@ -417,6 +472,8 @@
     <input type="checkbox" id="cfgPrefetch" class="switch__input">
     <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
   </label>
+
+  <div class="ledger-box" id="ledgerBox"></div>
 
   <div class="settings-extras">
     <button type="button" class="settings-extra" data-action="audit">

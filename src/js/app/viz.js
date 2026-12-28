@@ -142,6 +142,9 @@ function Viz(){
 
     h += '<div class="verdict__actbar">' +
          '<button type="button" class="btn btn--ghost btn--sm verdict__pin" data-action="journalOpen">钉住这个决定</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm" data-action="ticketOpen">存一张小票</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm" data-action="speak">朗读结论</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm" data-action="deepGo" data-ai-only>DeepSeek 深挖 ↓</button>' +
          '<button type="button" class="btn btn--ghost btn--sm verdict__only" data-action="onlyVerdict" aria-pressed="false">收起长报告 · 只看结论</button>' +
          '</div>';
     h += '</div>';

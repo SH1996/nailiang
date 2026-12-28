@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-Qjua3tr4QNza20TMY7Py9mLNMofOJFy/WZWkmvKucMg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http:; manifest-src 'self'; worker-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-1pcWWTPZ2y92CNhr5HxKTFfZzZgGXXAnim9S78Tl2aY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http:; manifest-src 'self'; worker-src 'self'; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="耐良">
@@ -5181,6 +5181,363 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
 [data-theme="paper"] .due-btn--bad,
 [data-theme="paper"] .shop-line--bad b,
 [data-theme="paper"] .shop-out--warn{ color:#b3362f; }
+
+/* ===== 21-deep.css ===== */
+/* ===== 21-deep.css · DeepSeek 慢想 / 深挖 / 拆理由 / 排练 / 小票 / 押注 / 账本 / 语音 ===== */
+
+/* ---------- 思考中提示（结果页顶栏） ---------- */
+.think-chip{
+  display:inline-flex; align-items:center; max-width:150px;
+  padding:3px 9px; border-radius:var(--r-full);
+  border:1px solid var(--border-gold); background:rgba(223,181,113,.08);
+  color:var(--gold-200); font-size:11px; font-weight:600; letter-spacing:.02em;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  animation:thinkPulse 1.4s ease-in-out infinite;
+}
+@keyframes thinkPulse{ 0%,100%{ opacity:.6; } 50%{ opacity:1; } }
+@media (prefers-reduced-motion: reduce){ .think-chip{ animation:none; } }
+
+/* ---------- 首页：按住说话 ---------- */
+.voice-row{ display:flex; align-items:center; gap:10px; margin-top:8px; flex-wrap:wrap; }
+.voice-btn{
+  display:inline-flex; align-items:center; gap:7px;
+  font:inherit; font-size:var(--fs-xs); color:var(--text-2);
+  padding:8px 14px; border-radius:var(--r-full);
+  border:1px solid var(--border-2); background:var(--surface-2);
+  cursor:pointer; user-select:none; -webkit-user-select:none; touch-action:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.voice-btn__dot{ width:7px; height:7px; border-radius:50%; background:var(--gold-400); flex:0 0 auto; }
+.voice-btn.is-live{ border-color:var(--gold-400); color:var(--gold-200); background:rgba(223,181,113,.12); }
+.voice-btn.is-live .voice-btn__dot{ animation:voiceDot 1s ease-in-out infinite; }
+@keyframes voiceDot{ 0%,100%{ transform:scale(1); opacity:1; } 50%{ transform:scale(1.5); opacity:.5; } }
+.voice-hint{ font-size:11px; color:var(--text-3); line-height:1.4; }
+
+/* ---------- 深挖大卡 ---------- */
+.deep-card{
+  padding:16px; border-radius:var(--r-lg);
+  border:1px solid var(--border-1); background:var(--surface-1);
+}
+.deep-card + .deep-card{ margin-top:12px; }
+.deep-card__head{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+.deep-tag{
+  display:inline-flex; align-items:center; padding:2px 9px; border-radius:var(--r-full);
+  font-size:10.5px; font-weight:700; letter-spacing:.05em; white-space:nowrap;
+}
+.deep-tag--ds{ color:var(--gold-200); border:1px solid var(--border-gold); background:rgba(223,181,113,.08); }
+.deep-card__sub{ font-size:11.5px; color:var(--text-3); line-height:1.4; }
+.deep-lead{ margin:10px 0 12px; font-size:var(--fs-sm); color:var(--text-2); line-height:var(--lh-snug); }
+.deep-wait{ margin:10px 0; font-size:var(--fs-sm); color:var(--text-3); line-height:var(--lh-snug); animation:ai-pending-pulse 1.6s ease-in-out infinite; }
+.deep-err{ margin:10px 0; font-size:var(--fs-sm); color:var(--danger-400); line-height:var(--lh-snug); }
+.deep-err span{ color:var(--text-3); }
+.deep-note{ margin:10px 0 0; font-size:var(--fs-xs); color:var(--text-3); line-height:1.6; }
+.deep-card__foot{ margin-top:14px; display:flex; justify-content:flex-end; gap:8px; }
+.deep-ledger{ margin-top:10px; text-align:center; font-size:11px; color:var(--text-4); line-height:1.5; }
+
+/* ---------- 思考过程（reasoning_content） ---------- */
+.thinklog{
+  margin:10px 0 12px; border:1px solid var(--border-1); border-radius:var(--r-md);
+  background:var(--surface-2); overflow:hidden;
+}
+.thinklog > summary{
+  list-style:none; cursor:pointer; padding:9px 12px;
+  font-size:var(--fs-xs); color:var(--text-2); user-select:none;
+  display:flex; align-items:center; gap:8px;
+}
+.thinklog > summary::-webkit-details-marker{ display:none; }
+.thinklog > summary::after{ content:'展开'; margin-left:auto; font-size:10.5px; color:var(--text-3); }
+.thinklog[open] > summary::after{ content:'收起'; }
+.thinklog__sum{ display:flex; align-items:center; gap:8px; padding:9px 12px; font-size:var(--fs-xs); color:var(--gold-200); font-weight:600; border-bottom:1px solid var(--border-1); }
+.thinklog__dot{ width:6px; height:6px; border-radius:50%; background:var(--gold-300); animation:voiceDot 1s ease-in-out infinite; flex:0 0 auto; }
+.thinklog__body{
+  margin:0; padding:10px 12px; max-height:210px; overflow-y:auto;
+  font-family:var(--font-sans); font-size:11.5px; line-height:1.75;
+  color:var(--text-3); white-space:pre-wrap; word-break:break-word;
+}
+
+/* ---------- 慢想：初判 → 修正 ---------- */
+.slow{ display:flex; align-items:stretch; gap:8px; margin-top:10px; }
+.slow__card{
+  flex:1 1 0; min-width:0; padding:12px;
+  border:1px solid var(--border-1); border-radius:var(--r-md); background:var(--surface-2);
+}
+.slow__card--final{ border-color:var(--border-gold); background:rgba(223,181,113,.07); }
+.slow__k{ font-size:10.5px; letter-spacing:.08em; color:var(--text-3); }
+.slow__p{ margin-top:4px; font-size:24px; font-weight:700; color:var(--text-1); line-height:1.15; font-variant-numeric:tabular-nums; }
+.slow__p b{ color:var(--text-1); }
+.slow__card--final .slow__p b{ color:var(--gold-200); }
+.slow__p small{ font-size:12px; font-weight:500; color:var(--text-3); margin-left:1px; }
+.slow__t{ margin-top:3px; font-size:11px; color:var(--text-3); line-height:1.4; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+.slow__why{ margin-top:6px; font-size:var(--fs-xs); color:var(--text-2); line-height:1.55; word-break:break-word; }
+.slow__arrow{ flex:0 0 auto; display:flex; align-items:center; color:var(--gold-300); font-size:18px; }
+.slow__shift{
+  margin-top:10px; display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;
+  font-size:var(--fs-xs); font-weight:600; color:var(--gold-200);
+  padding:5px 11px; border-radius:var(--r-full); border:1px solid var(--border-gold); background:rgba(223,181,113,.07);
+}
+.slow__shift span{ font-weight:500; color:var(--text-3); }
+.slow__rebut{ list-style:none; margin:12px 0 0; padding:0; }
+.slow__item{ padding:10px 0; border-top:1px dashed var(--border-1); }
+.slow__claim{ display:flex; align-items:flex-start; gap:7px; flex-wrap:wrap; font-size:var(--fs-sm); font-weight:600; color:var(--text-1); line-height:1.55; word-break:break-word; }
+.slow__holds{ flex:0 0 auto; font-size:10px; font-weight:700; padding:2px 7px; border-radius:var(--r-full); border:1px solid; margin-top:1px; white-space:nowrap; }
+.slow__holds--ok{ color:var(--ok-400); border-color:rgba(123,214,160,.45); }
+.slow__holds--mid{ color:var(--warn-400); border-color:rgba(240,184,102,.45); }
+.slow__holds--bad{ color:var(--danger-400); border-color:rgba(255,128,128,.45); }
+.slow__resp{ margin-top:5px; font-size:var(--fs-xs); color:var(--text-2); line-height:1.6; word-break:break-word; }
+
+/* ---------- 深挖分块 ---------- */
+.deep-sub{ margin-top:18px; padding-top:16px; border-top:1px dashed var(--border-1); }
+.deep-sub__title{ font-size:11.5px; font-weight:700; letter-spacing:.05em; color:var(--gold-200); margin-bottom:10px; }
+
+/* 专家会诊（MoE 加权路由） */
+.moe__list{ display:flex; flex-direction:column; gap:8px; }
+.moe__row{
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px;
+  grid-template-areas:"who vote" "w w" "gist gist";
+  padding:10px 12px; border:1px solid var(--border-1); border-radius:var(--r-sm); background:var(--surface-2);
+}
+.moe__who{ grid-area:who; min-width:0; }
+.moe__who b{ font-size:var(--fs-sm); color:var(--text-1); }
+.moe__who small{ display:block; margin-top:2px; font-size:10.5px; color:var(--text-3); line-height:1.4; }
+.moe__vote{ grid-area:vote; align-self:start; text-align:right; font-size:var(--fs-xs); color:var(--text-2); line-height:1.5; max-width:56%; }
+.moe__vote b{ color:var(--gold-200); }
+.moe__w{ grid-area:w; display:flex; align-items:center; gap:7px; font-size:10.5px; color:var(--text-3); }
+.moe__wbar{ flex:1 1 auto; height:5px; border-radius:3px; background:var(--surface-3); overflow:hidden; }
+.moe__wbar i{ display:block; height:100%; border-radius:3px; background:var(--gold-400); }
+.moe__gist{ grid-area:gist; font-size:var(--fs-sm); color:var(--text-2); line-height:1.5; word-break:break-word; }
+.moe__gist small{ display:block; margin-top:2px; font-size:11.5px; color:var(--text-3); line-height:1.5; }
+.moe__route{
+  margin-top:10px; padding:9px 11px; border-radius:var(--r-sm);
+  background:var(--surface-2); border:1px solid var(--border-1);
+  font-family:var(--font-mono); font-size:12.5px; color:var(--text-2); word-break:break-word;
+}
+.moe__route b{ color:var(--gold-200); font-size:14px; }
+.moe__route-sub{ margin-top:6px; font-size:11.5px; color:var(--text-3); line-height:1.55; }
+
+/* 算草稿 */
+.paper{
+  padding:14px; border-radius:var(--r-md); border:1px dashed var(--border-gold);
+  background:var(--surface-2);
+}
+.paper__inputs{ display:flex; flex-direction:column; gap:8px; }
+.paper__row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.paper__label{ flex:0 0 auto; min-width:58px; font-size:var(--fs-xs); color:var(--text-2); }
+.paper__in{
+  width:96px; min-height:36px; height:36px; padding:4px 8px; text-align:right;
+  font-size:var(--fs-sm); font-variant-numeric:tabular-nums; border-radius:8px;
+}
+.paper__unit{ font-size:11px; color:var(--text-3); }
+.paper__src{ font-size:10px; font-weight:600; padding:1px 7px; border-radius:var(--r-full); border:1px solid; white-space:nowrap; }
+.paper__src--you{ color:var(--gold-200); border-color:var(--border-gold); }
+.paper__src--guess{ color:var(--warn-400); border-color:rgba(240,184,102,.4); }
+.paper__src--exp{ color:var(--info-400); border-color:rgba(122,184,232,.4); }
+.paper__hint{ flex:1 1 100%; font-size:10.5px; color:var(--text-4); line-height:1.45; padding-left:66px; }
+.paper__out{ margin-top:12px; padding-top:10px; border-top:1px dashed var(--border-1); display:flex; flex-direction:column; gap:6px; }
+.paper__step{ display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; font-size:12.5px; color:var(--text-2); line-height:1.5; }
+.paper__slabel{ color:var(--text-2); }
+.paper__expr{ font-family:var(--font-mono); font-size:11px; color:var(--text-4); word-break:break-all; }
+.paper__step .paper__val{ margin-left:auto; color:var(--text-1); font-size:14px; font-variant-numeric:tabular-nums; }
+.paper__step.is-focus{ display:none; }
+.paper__step.is-bad .paper__val{ color:var(--danger-400); }
+.paper__final{
+  margin-top:6px; padding:10px 12px; border-radius:var(--r-sm);
+  border:1px solid var(--border-gold); background:rgba(223,181,113,.08);
+  display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px;
+}
+.paper__final-k{ font-size:var(--fs-xs); color:var(--text-2); }
+.paper__final-v{ font-size:24px; font-weight:700; color:var(--gold-200); font-variant-numeric:tabular-nums; line-height:1.2; }
+.paper__final .paper__unit{ font-size:12px; }
+
+/* 假设清单 */
+.assume{ display:flex; flex-direction:column; gap:8px; }
+.assume__row{
+  display:flex; align-items:flex-start; gap:10px; padding:10px 12px;
+  border:1px solid var(--border-1); border-radius:var(--r-sm); background:var(--surface-2);
+}
+.assume__cb{
+  flex:0 0 22px; width:22px; height:22px; margin-top:1px; padding:0;
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:13px; font-weight:700; color:var(--text-inverse);
+  border:1px solid var(--border-2); border-radius:6px; background:transparent; cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.assume__row.is-checked .assume__cb{ background:var(--gold-300); border-color:var(--gold-300); }
+.assume__tx{ flex:1 1 auto; min-width:0; }
+.assume__tx b{ display:block; font-size:var(--fs-sm); font-weight:600; color:var(--text-1); line-height:1.5; word-break:break-word; }
+.assume__tx small{ display:block; margin-top:3px; font-size:11.5px; color:var(--text-3); line-height:1.5; word-break:break-word; }
+.assume__check{ color:var(--text-2) !important; }
+.assume__row.is-checked .assume__tx b{ color:var(--text-2); }
+.assume__imp{ flex:0 0 auto; font-size:10px; font-weight:700; padding:2px 7px; border-radius:var(--r-full); border:1px solid var(--border-2); color:var(--text-3); white-space:nowrap; }
+.assume__imp--high{ color:var(--danger-400); border-color:rgba(255,128,128,.4); }
+.assume__imp--mid{ color:var(--warn-400); border-color:rgba(240,184,102,.4); }
+.assume__foot{ margin-top:9px; font-size:var(--fs-xs); color:var(--text-3); line-height:1.55; }
+.assume__foot b{ color:var(--gold-200); }
+
+/* 约束翻转 */
+.flip{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.flip__card{ padding:12px; border:1px solid var(--border-1); border-radius:var(--r-md); background:var(--surface-2); min-width:0; }
+.flip__k{ font-size:11px; color:var(--text-3); line-height:1.45; }
+.flip__pick{ margin-top:6px; font-size:var(--fs-sm); color:var(--text-2); line-height:1.4; }
+.flip__pick b{ font-size:19px; color:var(--gold-200); margin:0 3px; }
+.flip__pick small{ display:block; margin-top:2px; font-size:11px; color:var(--text-3); }
+.flip__line{ margin-top:6px; font-size:var(--fs-xs); color:var(--text-2); line-height:1.55; word-break:break-word; }
+
+/* ---------- 追问区：工具按钮 / 拆理由 / 排练 ---------- */
+.followup__tools{ display:flex; flex-wrap:wrap; gap:8px; margin:2px 0 10px; }
+.followup-tool{
+  font:inherit; font-size:var(--fs-xs); color:var(--text-2);
+  padding:7px 12px; border-radius:var(--r-full);
+  border:1px solid var(--border-2); background:var(--surface-2); cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.followup-tool:hover{ color:var(--text-1); border-color:var(--border-gold); }
+.reason-box, .drill-box{
+  margin:0 0 12px; padding:14px; border-radius:var(--r-md);
+  border:1px solid var(--border-1); background:var(--surface-1);
+}
+.reason__head, .drill__head{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.reason__head .btn, .drill__head .btn{ margin-left:auto; }
+.reason__input{ width:100%; margin-top:8px; font-size:var(--fs-sm); }
+.reason__row{ margin-top:8px; display:flex; gap:8px; }
+.reason__out{ margin-top:12px; }
+.reason__list{ display:flex; flex-direction:column; gap:8px; }
+.reason__item{
+  display:grid; grid-template-columns:auto minmax(0,1fr); gap:3px 8px; align-items:start;
+  padding:10px 12px; border:1px solid var(--border-1); border-radius:var(--r-sm); background:var(--surface-2);
+}
+.reason__v{ font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:var(--r-full); border:1px solid; white-space:nowrap; }
+.reason__v--ok{ color:var(--ok-400); border-color:rgba(123,214,160,.45); }
+.reason__v--mid{ color:var(--warn-400); border-color:rgba(240,184,102,.45); }
+.reason__v--bad{ color:var(--danger-400); border-color:rgba(255,128,128,.45); }
+.reason__t{ font-size:var(--fs-sm); font-weight:600; color:var(--text-1); line-height:1.5; word-break:break-word; }
+.reason__why{ grid-column:2; font-size:var(--fs-xs); color:var(--text-2); line-height:1.55; word-break:break-word; }
+.reason__sum{ margin-top:8px; font-size:var(--fs-xs); color:var(--text-2); line-height:1.55; }
+.reason__sum b{ color:var(--text-1); }
+.reason__sum--weak b{ color:var(--warn-400); }
+
+/* 排练 */
+.drill__role{ font-size:11.5px; color:var(--text-2); }
+.drill__chips{ display:flex; flex-direction:column; gap:8px; }
+.drill__chip{
+  font:inherit; font-size:var(--fs-sm); line-height:1.5; text-align:left;
+  color:var(--text-1); padding:10px 12px; border-radius:10px;
+  border:1px solid var(--border-gold); background:rgba(223,181,113,.06); cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.drill__chip:hover{ background:rgba(223,181,113,.13); }
+.drill__hint{ margin:8px 0 0; font-size:11px; color:var(--text-3); line-height:1.5; }
+.drill__thread{ display:flex; flex-direction:column; gap:8px; margin:10px 0 8px; max-height:260px; overflow-y:auto; }
+.drill__msg{ max-width:88%; padding:9px 12px; border-radius:12px; font-size:var(--fs-sm); line-height:1.55; word-break:break-word; }
+.drill__msg--them{ align-self:flex-start; background:var(--surface-2); border:1px solid var(--border-1); color:var(--text-1); }
+.drill__msg--me{ align-self:flex-end; background:rgba(223,181,113,.13); border:1px solid var(--border-gold); color:var(--text-1); }
+.drill__msg--typing, .drill__msg--coach{ align-self:flex-start; color:var(--text-3); border:1px dashed var(--border-2); background:transparent; font-size:var(--fs-xs); }
+.drill__who{ display:block; margin-bottom:2px; font-size:10px; color:var(--text-3); }
+.drill__round{ font-size:11px; color:var(--text-3); margin-bottom:4px; }
+.drill__row{ display:flex; align-items:flex-end; gap:8px; }
+.drill__row .drill__input{ flex:1 1 auto; min-height:38px; max-height:110px; resize:none; }
+.drill__row .followup__send{ flex:0 0 auto; }
+.drill__foot{ margin-top:8px; text-align:right; }
+.drill__review{ margin-top:12px; padding:12px; border:1px solid var(--border-gold); border-radius:var(--r-md); background:var(--surface-2); }
+.drill__review-title{ font-size:var(--fs-sm); font-weight:700; color:var(--gold-200); margin-bottom:6px; }
+.drill__rv{ margin-top:7px; font-size:var(--fs-xs); color:var(--text-2); line-height:1.55; word-break:break-word; }
+.drill__rv b{ display:block; font-size:10.5px; color:var(--text-3); font-weight:600; margin-bottom:1px; }
+.drill__rv--key{ color:var(--text-1); font-weight:600; }
+
+/* ---------- 钉住面板：押注 ---------- */
+.bet-paths{ display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+.bet-path{
+  width:46px; height:40px; font:inherit; font-size:var(--fs-base); font-weight:700;
+  color:var(--text-2); border:1px solid var(--border-2); border-radius:10px;
+  background:var(--surface-2); cursor:pointer; -webkit-tap-highlight-color:transparent;
+}
+.bet-path.is-on{ color:var(--text-inverse); background:var(--gold-300); border-color:var(--gold-300); }
+.bet-range{ width:100%; margin-top:10px; accent-color:var(--gold-400); }
+.bet-val{ margin:6px 0 0; font-size:var(--fs-xs); color:var(--text-2); line-height:1.5; }
+.bet-val b{ color:var(--gold-200); }
+.due-card__bet{ margin:6px 0 0; font-size:var(--fs-xs); color:var(--text-3); line-height:1.5; }
+
+/* ---------- 档案：人机对赌记分牌 ---------- */
+.duel{
+  margin:4px 0 12px; padding:12px 14px; border-radius:var(--r-md);
+  border:1px solid var(--border-gold); background:rgba(223,181,113,.06);
+}
+.duel__title{ font-size:10.5px; font-weight:700; letter-spacing:.08em; color:var(--gold-200); }
+.duel__score{ margin:5px 0 4px; font-size:21px; font-weight:700; color:var(--text-1); font-variant-numeric:tabular-nums; }
+.duel__score b{ color:var(--gold-200); }
+.duel__score span{ font-size:11px; font-weight:500; color:var(--text-3); }
+.duel__line{ font-size:var(--fs-xs); color:var(--text-2); line-height:1.55; }
+
+/* ---------- 决策小票 ---------- */
+.ticket-sheet{ max-height:92dvh; overflow-y:auto; }
+.ticket-wrap{ margin:6px 0 12px; text-align:center; }
+.ticket-wrap img{ display:block; max-width:100%; height:auto; margin:0 auto; border-radius:8px; box-shadow:var(--shadow-2); }
+a.btn{ text-decoration:none; }
+a.btn--primary{ display:inline-flex; align-items:center; justify-content:center; }
+
+/* ---------- 设置：账本 ---------- */
+.ledger-box{
+  margin:2px 0 14px; padding:12px; border-radius:var(--r-md);
+  border:1px solid var(--border-1); background:var(--surface-1);
+}
+.ledger-box__top{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; font-size:var(--fs-sm); font-weight:600; color:var(--text-1); }
+.ledger-box__line{ font-size:var(--fs-xs); color:var(--text-2); line-height:1.55; word-break:break-word; }
+.ledger-box__hint{ margin-top:4px; font-size:10.5px; color:var(--text-4); line-height:1.5; }
+select.input{ height:auto; min-height:var(--touch-min); padding:10px 12px; }
+
+/* ---------- 响应式 ---------- */
+@media (max-width:560px){
+  .flip{ grid-template-columns:1fr; }
+}
+@media (max-width:359px){
+  .slow{ flex-direction:column; }
+  .slow__arrow{ justify-content:center; transform:rotate(90deg); }
+  .moe__vote{ max-width:100%; }
+  .think-chip{ max-width:96px; }
+  .paper__hint{ padding-left:0; }
+}
+@media (prefers-reduced-motion: reduce){
+  .thinklog__dot, .deep-wait, .voice-btn.is-live .voice-btn__dot{ animation:none; }
+}
+
+/* ---------- 素纸主题下的可读性 ---------- */
+[data-theme="paper"] .think-chip,
+[data-theme="paper"] .deep-tag--ds,
+[data-theme="paper"] .thinklog__sum,
+[data-theme="paper"] .slow__card--final .slow__p b,
+[data-theme="paper"] .slow__shift,
+[data-theme="paper"] .slow__holds--ok,
+[data-theme="paper"] .moe__vote b,
+[data-theme="paper"] .moe__route b,
+[data-theme="paper"] .paper__src--you,
+[data-theme="paper"] .paper__final-v,
+[data-theme="paper"] .assume__foot b,
+[data-theme="paper"] .flip__pick b,
+[data-theme="paper"] .drill__review-title,
+[data-theme="paper"] .bet-val b,
+[data-theme="paper"] .duel__title,
+[data-theme="paper"] .duel__score b,
+[data-theme="paper"] .voice-btn.is-live,
+[data-theme="paper"] .deep-sub__title{ color:var(--gold-600); }
+[data-theme="paper"] .slow__holds--mid,
+[data-theme="paper"] .assume__imp--mid,
+[data-theme="paper"] .reason__v--mid,
+[data-theme="paper"] .paper__src--guess,
+[data-theme="paper"] .reason__sum--weak b{ color:#94621a; }
+[data-theme="paper"] .slow__holds--bad,
+[data-theme="paper"] .assume__imp--high,
+[data-theme="paper"] .reason__v--bad{ color:#b3362f; }
+[data-theme="paper"] .slow__holds--ok,
+[data-theme="paper"] .reason__v--ok,
+[data-theme="paper"] .paper__src--exp{ color:#1f7a4a; }
+[data-theme="paper"] .paper__final,
+[data-theme="paper"] .slow__card--final,
+[data-theme="paper"] .drill__chip,
+[data-theme="paper"] .drill__msg--me,
+[data-theme="paper"] .duel,
+[data-theme="paper"] .slow__shift,
+[data-theme="paper"] .think-chip,
+[data-theme="paper"] .deep-tag--ds{ background:rgba(154,109,34,.08); }
+[data-theme="paper"] .moe__wbar i{ background:var(--gold-500); }
 </style>
 </head>
 <body>
@@ -5228,6 +5585,12 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
           <span class="field__hint">越具体越好</span>
         </label>
         <textarea id="promptInput" class="textarea" maxlength="600" placeholder="比如：我该不该现在辞职，去做那个自由职业的机会？"></textarea>
+        <div class="voice-row" id="voiceRow" hidden>
+          <button type="button" class="voice-btn" id="voiceBtn" aria-label="按住说话，松开结束">
+            <span class="voice-btn__dot" aria-hidden="true"></span>按住说话
+          </button>
+          <span class="voice-hint" id="voiceHint">说完填进上面的框，可改了再推演</span>
+        </div>
         <p class="input-error" id="promptError" hidden>先写下你的问题，或点上面的示例，再开始推演。</p>
       </div>
 
@@ -5300,6 +5663,7 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
         <button type="button" class="btn btn--ghost btn--sm" data-action="back">← 返回</button>
         <div class="result-row__actions">
           <span class="badge badge--gold" id="modeBadge">本地内核</span>
+          <span class="think-chip" id="thinkChip" hidden>DeepSeek 思考中…</span>
           <button type="button" class="btn btn--ghost btn--sm" id="stopBtn" data-action="stop" hidden>停止</button>
           <button type="button" class="btn btn--ghost btn--sm" data-action="openChess" title="把这个问题下一盘">对弈</button>
           <button type="button" class="btn btn--ghost btn--sm" data-action="settings">设置</button>
@@ -5432,9 +5796,24 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
         <div id="pane-insight"></div>
       </section>
 
+      <!-- 08.5 DeepSeek 深挖（仅 AI 模式显示） -->
+      <section class="rsec" id="secDeep" hidden>
+        <div class="rsec__head">
+          <h2 class="rsec__title">让 DeepSeek 再往深想</h2>
+          <p class="rsec__sub">慢想看它自己拆台；深挖一次给出专家会诊、算草稿、假设清单和约束翻转。</p>
+        </div>
+        <div id="pane-deep"></div>
+      </section>
+
       <!-- AI 追问（AI 模式显示，留在文末） -->
       <div class="followup" id="followupZone" hidden>
         <div class="followup__label">针对刚才的分析追问</div>
+        <div class="followup__tools" id="followupTools">
+          <button type="button" class="followup-tool" data-action="reasonOpen">拆我的理由</button>
+          <button type="button" class="followup-tool" data-action="drillOpen">排练怎么说</button>
+        </div>
+        <div class="reason-box" id="reasonBox" hidden></div>
+        <div class="drill-box" id="drillBox" hidden></div>
         <div class="followup__suggest" id="followupSuggest" hidden></div>
         <div class="followup__thread" id="followupThread"></div>
         <div class="followup__row">
@@ -5519,6 +5898,13 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
     <textarea class="textarea" id="journalPlan" maxlength="120" rows="2"></textarea>
   </label>
   <div class="field">
+    <span class="field__label">你也押一注（到期和 AI 比一比）</span>
+    <div class="bet-paths" id="journalBetPaths" role="group" aria-label="你押哪条路"></div>
+    <input type="range" id="journalBetP" class="bet-range" min="10" max="95" step="5" value="60" aria-label="你对这件事会成的把握">
+    <p class="bet-val">你押 <b id="journalBetVal">60%</b> 会成 · <span id="journalBetAi">AI 的估计</span></p>
+    <p class="field__hint">回访时按 Brier 误差（预测离实际有多远）和 AI 分胜负，越低越准。</p>
+  </div>
+  <div class="field">
     <span class="field__label">什么时候回访</span>
     <div class="segmented" id="journalDue" role="tablist" aria-label="回访时间">
       <button type="button" class="segmented__item" data-action="journalDue" data-days="7" role="tab" aria-selected="false">7 天后</button>
@@ -5532,6 +5918,21 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
   <div class="sheet__actions">
     <button type="button" class="btn btn--ghost" data-action="closeJournal">取消</button>
     <button type="button" class="btn btn--primary" data-action="journalSave">钉住</button>
+  </div>
+</div>
+
+<!-- ============ 决策小票 ============ -->
+<div class="overlay" id="ticketOverlay" data-action="closeTicket"></div>
+<div class="sheet ticket-sheet" id="ticketSheet" role="dialog" aria-modal="true" aria-label="决策小票">
+  <div class="sheet__handle" aria-hidden="true"></div>
+  <div class="sheet__head">
+    <h2 class="sheet__title">决策小票</h2>
+    <p class="sheet__desc">存下这张图，贴冰箱或发到家庭群；30 天后回来记一句「成了没」。</p>
+  </div>
+  <div class="ticket-wrap"><img id="ticketImg" alt="决策小票"></div>
+  <div class="sheet__actions">
+    <button type="button" class="btn btn--ghost" data-action="closeTicket">关闭</button>
+    <a class="btn btn--primary" id="ticketDownload" download="nailiang-ticket.png" href="#">保存图片</a>
   </div>
 </div>
 
@@ -5568,6 +5969,17 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
   <label class="field" for="cfgModel">
     <span class="field__label">模型</span>
     <input class="input input--mono" type="text" id="cfgModel" placeholder="deepseek-flash" autocomplete="off" spellcheck="false">
+    <p class="field__hint">DeepSeek 最新版（V4 Flash / V4.1 Flash 1217 等）统一填 <b>deepseek-flash</b>，旧的 deepseek-chat 已停用。</p>
+  </label>
+
+  <label class="field" for="cfgEffort">
+    <span class="field__label">思考强度</span>
+    <select class="input" id="cfgEffort">
+      <option value="max">最大 · reasoning_effort: max</option>
+      <option value="high">高 · reasoning_effort: high</option>
+      <option value="off">关闭 · 非思考模式，最快</option>
+    </select>
+    <p class="field__hint">只对 DeepSeek 接口生效：请求带 thinking 与 reasoning_effort，思考过程会流式显示在「慢想」里。默认最大，慢一点但想得最透。</p>
   </label>
 
   <div class="zh-block">
@@ -5602,6 +6014,8 @@ body.only-verdict-mode .fab-catcher{ display:none !important; }
     <input type="checkbox" id="cfgPrefetch" class="switch__input">
     <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
   </label>
+
+  <div class="ledger-box" id="ledgerBox"></div>
 
   <div class="settings-extras">
     <button type="button" class="settings-extra" data-action="audit">
@@ -8473,6 +8887,96 @@ function Markdown(){
   };
 }
 
+/* ===== scripts/ledger.js ===== */
+/* ============================================================
+   耐良 · 花费账本（token / 思考 token / 估算 RMB）
+   - 流式响应的最后一个分片带 usage（已请求 stream_options.include_usage）
+   - DeepSeek 按官网峰时价估：命中缓存 $0.006/M、未命中 $0.30/M、输出 $1.20/M
+   - 非 DeepSeek 模型只记 token，不估钱（返回 cost=0 且 money=false）
+   - 本次（页面会话）记在内存；累计写 localStorage
+   ============================================================ */
+
+function Ledger(){
+  var KEY = 'nailiang_ledger_v1';
+  var PRICE = { hit:0.006, miss:0.30, out:1.20, fx:7.1 };
+  var session = blank();
+
+  function blank(){ return { calls:0, in:0, out:0, reason:0, cost:0 }; }
+  function load(){
+    try {
+      var o = JSON.parse(localStorage.getItem(KEY) || 'null');
+      var b = blank();
+      if (o && typeof o === 'object'){
+        b.calls = Number(o.calls) || 0;
+        b['in'] = Number(o['in']) || 0;
+        b.out = Number(o.out) || 0;
+        b.reason = Number(o.reason) || 0;
+        b.cost = Number(o.cost) || 0;
+      }
+      return b;
+    } catch (e){ return blank(); }
+  }
+  function save(o){
+    try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e){}
+  }
+  function fire(){
+    try { document.dispatchEvent(new CustomEvent('nl-ledger')); } catch (e){}
+  }
+
+  this.record = function(usage, model){
+    if (!usage || typeof usage !== 'object') return null;
+    var p = Number(usage.prompt_tokens) || 0;
+    var c = Number(usage.completion_tokens) || 0;
+    var detail = usage.completion_tokens_details || {};
+    var reason = Number(detail.reasoning_tokens) || 0;
+    var hit = Number(usage.prompt_cache_hit_tokens);
+    var miss = Number(usage.prompt_cache_miss_tokens);
+    if (!isFinite(hit)) hit = 0;
+    if (!isFinite(miss)) miss = Math.max(0, p - hit);
+    var deep = /deepseek/i.test(String(model || ''));
+    var cost = deep ? ((hit * PRICE.hit + miss * PRICE.miss + c * PRICE.out) / 1000000 * PRICE.fx) : 0;
+
+    session.calls++; session['in'] += p; session.out += c; session.reason += reason; session.cost += cost;
+    var d = load();
+    d.calls++; d['in'] += p; d.out += c; d.reason += reason; d.cost += cost;
+    save(d);
+    fire();
+    return { tokens:p + c, reasoning:reason, cost:cost, deep:deep };
+  };
+
+  this.session = function(){ return session; };
+  this.total = function(){ return load(); };
+
+  this.reset = function(){
+    try { localStorage.removeItem(KEY); } catch (e){}
+    session = blank();
+    fire();
+  };
+
+  this.money = function(cost){
+    cost = Number(cost) || 0;
+    if (cost <= 0) return '¥0';
+    if (cost < 0.0005) return '<¥0.001';
+    if (cost < 0.1) return '¥' + cost.toFixed(3);
+    return '¥' + cost.toFixed(2);
+  };
+  this.tokens = function(n){
+    n = Number(n) || 0;
+    if (n >= 10000) return (Math.round(n / 100) / 10) + '万';
+    if (n >= 1000) return (Math.round(n / 100) / 10) + 'k';
+    return String(Math.round(n));
+  };
+  this.line = function(){
+    var s = session;
+    if (!s.calls) return '本次还没花 token';
+    var t = '本次 ' + s.calls + ' 次调用 · 约 ' + this.money(s.cost) + '（输入 ' + this.tokens(s['in']) + ' / 输出 ' + this.tokens(s.out);
+    if (s.reason) t += '，其中思考 ' + this.tokens(s.reason);
+    return t + '）';
+  };
+}
+
+var NLLedger = new Ledger();
+
 /* ===== scripts/api.js ===== */
 /* ============================================================
    耐良 · AI 增强桥接层
@@ -8510,15 +9014,17 @@ function AIBridge(){
     return { type:'unknown', title:'推演中断', lines:[msg || '发生未知错误，请稍后重试。'] };
   }
 
-  // 读取 SSE 流：按行解析 data:，累加 delta.content，遇 [DONE] 结束
-  function readStream(body, onDelta){
+  // 读取 SSE 流：按行解析 data:，累加 delta.content 与 delta.reasoning_content
+  // 遇 [DONE] 或连接结束返回 usage（DeepSeek 在最后一个分片带 usage）
+  function readStream(body, onDelta, onReasoning){
     var reader = body.getReader();
     var decoder = new TextDecoder('utf-8');
     var buffer = '';
+    var usage = null;
 
     function pump(){
       return reader.read().then(function(result){
-        if (result.done) return;
+        if (result.done) return usage;
         buffer += decoder.decode(result.value, { stream:true });
         var lines = buffer.split('\n');
         buffer = lines.pop() || '';
@@ -8532,13 +9038,17 @@ function AIBridge(){
           if (data === '[DONE]'){ finished = true; break; }
           try {
             var json = JSON.parse(data);
+            if (json.usage && typeof json.usage === 'object') usage = json.usage;
             var delta = json.choices && json.choices[0] && json.choices[0].delta;
+            if (delta && typeof delta.reasoning_content === 'string' && delta.reasoning_content){
+              if (onReasoning) onReasoning(delta.reasoning_content);
+            }
             if (delta && typeof delta.content === 'string' && delta.content){
               onDelta(delta.content);
             }
           } catch (e) { /* 忽略不完整或非法分片 */ }
         }
-        if (finished) return;
+        if (finished) return usage;
         return pump();
       });
     }
@@ -8547,7 +9057,7 @@ function AIBridge(){
 
   this.stream = function(opts){
     // opts: baseUrl, apiKey, model, question, systemPrompt,
-    //       onDelta, onDone, onError, onStatus
+    //       onDelta, onReasoning, onDone, onError, onStatus, effort
     if (controller) this.abort();
     controller = new AbortController();
     var self = this;
@@ -8561,12 +9071,29 @@ function AIBridge(){
         { role:'user', content: opts.question }
       ];
     }
+    /* DeepSeek V4 Flash：默认开思考模式并打满 reasoning_effort（max）
+       - thinking / reasoning_effort 为 DeepSeek 扩展字段，仅在命中 DeepSeek 接口时携带
+       - stream_options.include_usage 让最后一个分片带回 usage（用于「本次花了多少」）
+       - 思考模式下 temperature 不生效，不再发送 */
+    var deep = /deepseek/i.test(String(opts.model || '')) || /deepseek\.com/i.test(String(opts.baseUrl || ''));
+    var effort = opts.effort || 'max';
     var payload = {
       model: opts.model,
       messages: messages,
-      stream: true,
-      temperature: 0.4
+      stream: true
     };
+    if (deep){
+      payload.stream_options = { include_usage: true };
+      if (effort === 'off'){
+        payload.thinking = { type: 'disabled' };
+        payload.temperature = 0.4;
+      } else {
+        payload.thinking = { type: 'enabled' };
+        payload.reasoning_effort = (effort === 'high' ? 'high' : 'max');
+      }
+    } else {
+      payload.temperature = 0.4;
+    }
 
     fetch(url, {
       method:'POST',
@@ -8577,10 +9104,13 @@ function AIBridge(){
       if (!res.ok) throw { __status: res.status };
       if (!res.body) return Promise.reject({ message:'当前环境不支持流式读取' });
       if (opts.onStatus) opts.onStatus('AI 正在落子…');
-      return readStream(res.body, opts.onDelta);
-    }).then(function(){
+      return readStream(res.body, opts.onDelta, opts.onReasoning);
+    }).then(function(usage){
       controller = null;
-      if (opts.onDone) opts.onDone();
+      if (usage && window.NLLedger){
+        try { NLLedger.record(usage, opts.model); } catch (e) {}
+      }
+      if (opts.onDone) opts.onDone(usage || null);
     }).catch(function(err){
       var isAbort = (err && err.name === 'AbortError');
       controller = null;
@@ -9375,8 +9905,9 @@ function AiFull(){
    耐良 · 决策日志（本机 localStorage）
    推演完只是「想过」；钉住、到期回访、记下结果，才算「做过」。
    数据结构：
-     { id, q, ts, due, plan, verdict, bestId, bestP, domain, domainName,
-       mode, outcome: null|'good'|'bad'|'pending', note, closedAt }
+     { id, q, ts, due, plan, verdict, bestId, bestP, myPick, myP,
+       domain, domainName, mode, outcome: null|'good'|'bad'|'pending', note, closedAt }
+   myPick / myP = 钉住时用户自己押的那条路与把握（和 AI 的 bestId / bestP 对赌）
    ============================================================ */
 
 function Journal(){
@@ -9414,6 +9945,8 @@ function Journal(){
       verdict: String(rec.verdict || '').slice(0, 140),
       bestId: String(rec.bestId || ''),
       bestP: num(rec.bestP),
+      myPick: rec.myPick ? String(rec.myPick).slice(0, 4) : '',
+      myP: num(rec.myP),
       domain: String(rec.domain || ''),
       domainName: String(rec.domainName || ''),
       mode: rec.mode === 'ai' ? 'ai' : 'local',
@@ -9497,6 +10030,996 @@ function Journal(){
       text = '你当时平均押 ' + Math.round(avgPred) + '%，实际成了 ' + Math.round(rate) + '%——校准得不错。';
     }
     return { n:c.length, hit:hit, avgPred: avgPred === null ? null : Math.round(avgPred), rate: Math.round(rate), gap: gap, text: text };
+  };
+
+  /* 人机对赌记分牌：钉住时你押的把握 vs AI 的 bestP，回访结果出来后按 Brier 误差（越低越准）分胜负 */
+  this.duel = function(){
+    var c = this.closed().filter(function(x){
+      return x.myP !== null && x.myP !== undefined && x.bestP !== null && x.bestP !== undefined;
+    });
+    if (!c.length) return null;
+    var aiB = 0, myB = 0, aiWins = 0, myWins = 0, ties = 0, aiSum = 0, mySum = 0, hit = 0;
+    c.forEach(function(x){
+      var y = x.outcome === 'good' ? 1 : 0;
+      var ae = Math.pow(x.bestP / 100 - y, 2);
+      var me = Math.pow(x.myP / 100 - y, 2);
+      aiB += ae; myB += me; aiSum += x.bestP; mySum += x.myP; hit += y;
+      if (Math.abs(ae - me) < 1e-9) ties++;
+      else if (ae < me) aiWins++;
+      else myWins++;
+    });
+    var n = c.length;
+    var aiBrier = Math.round(aiB / n * 1000) / 1000;
+    var myBrier = Math.round(myB / n * 1000) / 1000;
+    var rate = Math.round(hit / n * 100);
+    var aiAvg = Math.round(aiSum / n), myAvg = Math.round(mySum / n);
+    var who;
+    if (n < 3){
+      who = '已经攒了 ' + n + ' 条对赌记录，满 3 条出正式记分牌。';
+    } else if (Math.abs(aiBrier - myBrier) < 0.02){
+      who = '这轮你和 AI 打平：两边都押在 ' + ((aiAvg + myAvg) / 2).toFixed(0) + '% 左右，实际成了 ' + rate + '%。';
+    } else if (myBrier < aiBrier){
+      who = '这轮你比 AI 准：你平均押 ' + myAvg + '%，AI 押 ' + aiAvg + '%，实际成了 ' + rate + '%——下次可以更信自己的判断。';
+    } else {
+      who = '这轮 AI 比你准：你平均押 ' + myAvg + '%，AI 押 ' + aiAvg + '%，实际成了 ' + rate + '%——下次押注前把把握往下收 10 个点。';
+    }
+    return {
+      n:n, aiWins:aiWins, myWins:myWins, ties:ties,
+      aiBrier:aiBrier, myBrier:myBrier,
+      aiAvg:aiAvg, myAvg:myAvg, rate:rate, text: who
+    };
+  };
+}
+
+/* ===== scripts/deep.js ===== */
+/* ============================================================
+   耐良 · DeepSeek 深挖引擎（纯提示词 / 解析 / 渲染，不碰网络）
+   - 慢想：初判 → 三条自我反驳 → 修正（配 reasoning_content 思考过程）
+   - 深挖：专家会诊（MoE 加权路由）+ 算草稿 + 假设清单 + 约束翻转
+   - 拆理由：逐条审「站得住 / 半站 / 站不住」
+   - 排练：对方最可能的三句开场 + 三轮对练 + 教练复盘
+   所有文字由 AI 返回，逐字段校验，坏掉就返回 null 由界面提示重试
+   ============================================================ */
+
+function Deep(){
+  var esc = function(s){
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+  function clean(v, max){
+    var s = (v == null ? '' : String(v)).replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+    if (max && s.length > max) s = s.slice(0, max);
+    return s;
+  }
+  function num(v){
+    if (v === null || v === undefined || v === '') return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+  function clampP(v){
+    v = num(v);
+    if (v === null) return null;
+    return Math.max(0, Math.min(100, Math.round(v)));
+  }
+  function comma(n){
+    if (n === null || n === undefined || !isFinite(n)) return '—';
+    var s = String(n), neg = s.charAt(0) === '-';
+    if (neg) s = s.slice(1);
+    s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return neg ? '-' + s : s;
+  }
+  function fmtNum(v){
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    var a = Math.abs(v);
+    if (a >= 1000) return String(Math.round(v));
+    if (a >= 100) return String(Math.round(v * 10) / 10);
+    if (a === 0) return '0';
+    return String(Math.round(v * 100) / 100);
+  }
+
+  /* ---------- 公共：背景简报 ---------- */
+  this.brief = function(q, result){
+    result = result || {};
+    var p = result.prob || {}, paths = result.paths || [];
+    var best = paths[p.bestIdx] || paths[0] || {};
+    var aiV = (result.__ai && result.__ai.verdict) || {};
+    var lines = [];
+    lines.push('用户原话：' + q);
+    if (paths.length){
+      lines.push('四条路：' + paths.map(function(x){ return x.id + '｜' + x.t + '｜' + x.p + '%'; }).join('；'));
+      lines.push('当前最可能：' + (best.id || '—') + '（' + (best.p != null ? best.p + '%' : '—') + '）' + (best.t ? ' · ' + best.t : ''));
+    }
+    if (aiV.headline) lines.push('当前结论一句话：' + aiV.headline);
+    if (aiV.note) lines.push('当前结论说明：' + aiV.note);
+    if (result.__extra && result.__extra.items && result.__extra.items.length){
+      lines.push('用户补充：' + result.__extra.items.join('；'));
+    }
+    if (result.analysis && result.analysis.emotion && result.analysis.emotion.tone){
+      lines.push('情绪基调：' + result.analysis.emotion.tone);
+    }
+    return lines.join('\n');
+  };
+
+  /* ---------- JSON 解析（容错代码块围栏与尾逗号） ---------- */
+  this.parse = function(text){
+    var t = String(text || '').replace(/```[a-zA-Z]*\s*/g, '').replace(/```/g, '');
+    var s = t.indexOf('{'), e = t.lastIndexOf('}');
+    if (s < 0 || e <= s) return null;
+    var body = t.slice(s, e + 1);
+    try { return JSON.parse(body); } catch (err1) {}
+    try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); } catch (err2) {}
+    return null;
+  };
+
+  /* ============================================================
+     1. 慢想
+     ============================================================ */
+  var SYS_SLOW = [
+    '你是「耐良」的慢想引擎。用户已经在页面上拿到一份决策初判，现在请你在 DeepSeek 深度思考模式下，把这个初判当作别人的判断来挑刺：先亮出初判，再列出三条最强的反驳并逐条回应，最后给出修正后的判断。',
+    '只输出一个 JSON 对象，不要 markdown 代码块，不要任何解释，不要 JSON 之外的字符：',
+    '{',
+    '"first":{"best":"B","p":44,"why":"一句话初判理由，≤28字"},',
+    '"rebuttals":[{"claim":"最强的一条反驳，≤36字","response":"你顶回去还是认了，≤46字","holds":"成立|部分成立|不成立"},{"claim":"…","response":"…","holds":"…"},{"claim":"…","response":"…","holds":"…"}],',
+    '"final":{"best":"B","p":52,"why":"一句话说明最后为什么改或没改，≤28字"},',
+    '"shift":"修正后更该干|修正后更不该干|基本没变",',
+    '"note":"一句提醒：这个修正最怕什么，≤36字"',
+    '}',
+    '硬性要求：',
+    '1. rebuttals 正好 3 条，必须真的能戳到这次判断的痛处，三条角度不同（钱、人、时间/信息），不许是「信息不足」「要谨慎」这类放之四海皆准的废话。',
+    '2. holds 只能是 成立、部分成立、不成立 三者之一：成立=反驳戳中了、你认；部分成立=只对一半；不成立=你顶回去了。',
+    '3. first.best 与 final.best 都必须是四条路之一（A~D）；p 是 0~100 的整数。若 final 与 first 不同，why 必须说清为什么换了。',
+    '4. first 可以等于或接近页面上的当前判断，也可以按你读到的原话修正；final 是反省后的值。数字要有区分度，别四处敷衍。',
+    '5. 简体中文，口语、具体，落到用户原话里的钱、时间、人、事；不要「一定」「必然」「注定」「百分百」。'
+  ].join('\n');
+
+  this.slowPrompt = function(q, result){
+    return {
+      system: SYS_SLOW,
+      user: this.brief(q, result) + '\n\n请严格按结构输出慢想 JSON（first.best 与 final.best 用四条路编号 A~D）。'
+    };
+  };
+
+  this.cleanSlow = function(obj, result){
+    if (!obj || typeof obj !== 'object') return null;
+    var paths = (result && result.paths) || [], ids = paths.map(function(p){ return p.id; });
+    function pick(v){
+      v = String(v || '').trim().toUpperCase();
+      return ids.indexOf(v) >= 0 ? v : null;
+    }
+    var f = obj.first || {}, fn = obj.final || {};
+    var first = { best: pick(f.best), p: clampP(f.p), why: clean(f.why, 60) };
+    var fin = { best: pick(fn.best), p: clampP(fn.p), why: clean(fn.why, 60) };
+    if (!first.best || first.p === null || !fin.best || fin.p === null) return null;
+    var rb = [];
+    if (Array.isArray(obj.rebuttals)){
+      obj.rebuttals.slice(0, 3).forEach(function(x){
+        if (!x) return;
+        var claim = clean(x.claim, 70), resp = clean(x.response, 90);
+        var holds = clean(x.holds, 4);
+        if (holds !== '成立' && holds !== '部分成立' && holds !== '不成立') holds = '部分成立';
+        if (claim) rb.push({ claim: claim, response: resp, holds: holds });
+      });
+    }
+    if (rb.length < 3) return null;
+    var shift = clean(obj.shift, 12);
+    if (shift !== '修正后更该干' && shift !== '修正后更不该干' && shift !== '基本没变'){
+      shift = fin.p > first.p + 3 ? '修正后更该干' : (fin.p < first.p - 3 ? '修正后更不该干' : '基本没变');
+    }
+    return {
+      first: first, final: fin, rebuttals: rb, shift: shift,
+      note: clean(obj.note, 60)
+    };
+  };
+
+  this.slowHTML = function(st, result){
+    st = st || { state:'idle' };
+    var h = '<div class="deep-card deep-card--slow" id="deepSlow">';
+    h += '<div class="deep-card__head"><span class="deep-tag deep-tag--ds">DeepSeek 慢想</span>' +
+         '<span class="deep-card__sub">先给初判，再自己拆台，最后修正</span></div>';
+    if (st.state === 'run'){
+      h += '<div class="thinklog thinklog--live">' +
+           '<div class="thinklog__sum"><span class="thinklog__dot" aria-hidden="true"></span>正在深度思考… 已想 <span class="thinklog__count">' + (st.reason ? st.reason.length : 0) + '</span> 字</div>' +
+           '<pre class="thinklog__body">' + esc(st.reason || '') + '</pre></div>' +
+           '<div class="deep-wait">正在用力反驳自己的初判…</div>';
+    } else if (st.state === 'done' && st.data){
+      var d = st.data;
+      var up = d.final.p - d.first.p;
+      var firstT = pathTitle(result, d.first.best), finT = pathTitle(result, d.final.best);
+      if (st.reason){
+        h += '<details class="thinklog"><summary>看它的思考过程（' + st.reason.length + ' 字）</summary>' +
+             '<pre class="thinklog__body">' + esc(st.reason) + '</pre></details>';
+      }
+      h += '<div class="slow">' +
+        '<div class="slow__card"><div class="slow__k">初判</div>' +
+        '<div class="slow__p"><b>' + esc(d.first.best) + '</b> ' + d.first.p + '<small>%</small></div>' +
+        (firstT ? '<div class="slow__t">' + esc(firstT) + '</div>' : '') +
+        '<div class="slow__why">' + esc(d.first.why) + '</div></div>' +
+        '<div class="slow__arrow" aria-hidden="true">→</div>' +
+        '<div class="slow__card slow__card--final"><div class="slow__k">慢想之后</div>' +
+        '<div class="slow__p"><b>' + esc(d.final.best) + '</b> ' + d.final.p + '<small>%</small></div>' +
+        (finT ? '<div class="slow__t">' + esc(finT) + '</div>' : '') +
+        '<div class="slow__why">' + esc(d.final.why) + '</div></div>' +
+        '</div>';
+      h += '<div class="slow__shift">' + esc(d.shift) +
+           '<span>' + (up > 0 ? '+' : '') + up + ' 点' +
+           (d.final.best !== d.first.best ? ' · 换了路' : '') + '</span></div>';
+      h += '<ol class="slow__rebut">';
+      d.rebuttals.forEach(function(r){
+        var cls = r.holds === '成立' ? 'ok' : (r.holds === '不成立' ? 'bad' : 'mid');
+        h += '<li class="slow__item">' +
+             '<div class="slow__claim"><span class="slow__holds slow__holds--' + cls + '">' + esc(r.holds) + '</span>' + esc(r.claim) + '</div>' +
+             '<div class="slow__resp">' + esc(r.response) + '</div></li>';
+      });
+      h += '</ol>';
+      if (d.note) h += '<p class="deep-note">' + esc(d.note) + '</p>';
+      h += '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepSlow">再想一遍</button></div>';
+    } else if (st.state === 'error'){
+      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '慢想没成功') + '<br><span>' +
+           esc((st.err && st.err.lines && st.err.lines[0]) || '再试一次。') + '</span></div>' +
+           '<button type="button" class="btn btn--ghost btn--sm" data-action="deepSlow">重试</button>';
+    } else {
+      h += '<p class="deep-lead">让 DeepSeek 先亮出初判，再列出三条最强反驳，最后给修正后的概率——看它会不会推翻自己。</p>' +
+           '<button type="button" class="btn btn--primary btn--sm" data-action="deepSlow">再深想一层</button>';
+    }
+    h += '</div>';
+    return h;
+  };
+
+  function pathTitle(result, id){
+    var ps = (result && result.paths) || [];
+    for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i].t || '';
+    return '';
+  }
+
+  /* ============================================================
+     2. 深挖：专家会诊 / 算草稿 / 假设清单 / 约束翻转
+     ============================================================ */
+  var SYS_DIG = [
+    '你是「耐良」的深挖引擎。用户已经拿到一份决策结论，现在请你一次交出四样东西：专家会诊（带权重的路由）、算草稿、假设清单、约束翻转。',
+    '只输出一个 JSON 对象，不要 markdown 代码块，不要任何解释，不要 JSON 之外的字符：',
+    '{',
+    '"experts":[',
+    '  {"name":"摆摊老手","role":"一句话身份，≤12字","pick":"B","p":58,"weight":0.35,"gist":"≤22字判断","why":"≤44字理由"},',
+    '  {"name":"算账的会计","role":"…","pick":"B","p":52,"weight":0.25,"gist":"…","why":"…"},',
+    '  {"name":"你家里人","role":"…","pick":"A","p":30,"weight":0.25,"gist":"…","why":"…"},',
+    '  {"name":"两年后的你","role":"…","pick":"B","p":70,"weight":0.15,"gist":"…","why":"…"}',
+    '],',
+    '"math":{"title":"这笔账的名字，≤12字","inputs":[',
+    '  {"key":"daily","label":"日流水","value":800,"unit":"元","src":"你补充|假设|经验","hint":"这个数哪来的，≤18字"}',
+    '],"steps":[',
+    '  {"key":"rev","label":"月流水","expr":"daily * 30","unit":"元"},',
+    '  {"key":"profit","label":"月利润","expr":"rev * 0.55 - rent","unit":"元"}',
+    '],"focus":"profit","note":"≤36字：这页草稿说明了什么"},',
+    '"assumptions":[',
+    '  {"text":"前提，≤26字","ifWrong":"这条错了结论会怎样，≤28字","check":"怎么验证，≤18字","impact":"high|mid|low"}',
+    '],',
+    '"constraints":[',
+    '  {"id":"tomorrow","label":"如果明天必须决定","pick":"B","line":"≤24字为什么"},',
+    '  {"id":"money","label":"如果钱不是问题","pick":"B","line":"…"},',
+    '  {"id":"single","label":"如果只能选一条且不能反悔","pick":"B","line":"…"}',
+    ']',
+    '}',
+    '硬性要求：',
+    '1. experts 正好 4 位，视角必须明显不同：一位懂行的实操者、一位管账的、一位受这事影响的人（结合用户提到的家人/伴侣/合伙人等）、一位多年后的用户自己；name 用具体身份（如「摆摊老手」「你老婆」「两年后的你」）；weight 保留两位小数且四个相加等于 1；pick 必须是四条路之一；p 是 0~100 整数，指这位专家认为「当前最可能的那条路」最终能走通的概率，不是他自己推荐那条的概率；gist 和 why 都要落到用户这件事的具体信息上。',
+    '2. math 是给普通人看的草稿：inputs 2~4 个（key 只能小写字母，如 daily、rent、price），steps 1~4 个（按顺序算，key 只能小写字母且不能和 inputs 重名）；expr 只能出现前面定义过的 key、数字、+ - * / ( )，不能有中文、等号、单位或函数；每条 step 的 label 用大白话（月流水、月利润、回本天数…），unit 写单位；focus 必须是某个 step 的 key；inputs 的 src 只能是「你补充」「假设」「经验」三者之一。若问题不涉及钱（如感情、去留），也要凑一个能算的粗账（例如「每月攒下的钱 × 多久 = 换城市的底气」或「情绪消耗 分/周」），把 unit 写清。',
+    '3. assumptions 正好 4 条，impact 只能是 high、mid、low；必须是真的「错了结论就变」的前提下，不是注意事项。',
+    '4. constraints 正好 3 条，id 固定为 tomorrow、money、single，pick 是 A~D，label 用上面给的原话；line 要说清在这种极端约束下为什么选它。',
+    '5. 简体中文，口语、具体，像一个懂行的朋友把算盘摊在桌上；不用「一定」「必然」「注定」「百分百」。'
+  ].join('\n');
+
+  this.digPrompt = function(q, result){
+    var paths = (result && result.paths) || [];
+    var ids = paths.map(function(p){ return p.id; }).join('/');
+    var best = paths[(result && result.prob && result.prob.bestIdx) || 0] || {};
+    return {
+      system: SYS_DIG,
+      user: this.brief(q, result) + '\n\n（四条路编号固定为 ' + ids + '；当前最可能路径 id：' + (best.id || 'A') + '。请一次输出深挖 JSON。）'
+    };
+  };
+
+  function cleanKey(k){
+    k = String(k == null ? '' : k).trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+    if (/^[0-9]/.test(k)) k = 'v' + k;
+    return k.slice(0, 16);
+  }
+  function cleanExpr(e){
+    e = String(e == null ? '' : e).trim();
+    if (!e || e.length > 120) return '';
+    if (!/^[a-zA-Z0-9_.\s+\-*/()]+$/.test(e)) return '';
+    return e;
+  }
+
+  this.cleanDig = function(obj, result){
+    if (!obj || typeof obj !== 'object') return null;
+    var paths = (result && result.paths) || [], ids = paths.map(function(p){ return p.id; });
+    var out = { experts:null, math:null, assumes:null, constraints:null };
+
+    /* 专家会诊 */
+    if (Array.isArray(obj.experts) && obj.experts.length >= 3){
+      var ex = [];
+      obj.experts.slice(0, 4).forEach(function(x){
+        if (!x) return;
+        var name = clean(x.name, 14), pick = String(x.pick || '').trim().toUpperCase();
+        var p = clampP(x.p), w = num(x.weight);
+        if (!name || ids.indexOf(pick) < 0 || p === null) return;
+        if (w === null || w <= 0) w = 1;
+        ex.push({ name:name, role: clean(x.role, 22), pick:pick, p:p, weight:w, gist: clean(x.gist, 40), why: clean(x.why, 70) });
+      });
+      if (ex.length >= 3){
+        var sum = ex.reduce(function(t, e){ return t + e.weight; }, 0);
+        var wsum = 0;
+        ex.forEach(function(e){ e.weight = Math.round(e.weight / sum * 100) / 100; wsum += e.weight; });
+        var diff = Math.round((1 - wsum) * 100) / 100;
+        if (diff){ ex[0].weight = Math.round((ex[0].weight + diff) * 100) / 100; }
+        out.experts = ex;
+      }
+    }
+
+    /* 算草稿 */
+    if (obj.math && typeof obj.math === 'object'){
+      var inputs = [], used = {};
+      if (Array.isArray(obj.math.inputs)){
+        obj.math.inputs.slice(0, 4).forEach(function(x){
+          if (!x) return;
+          var key = cleanKey(x.key), val = num(x.value);
+          if (!key || used[key] || val === null) return;
+          used[key] = true;
+          inputs.push({
+            key:key, label: clean(x.label, 16) || key, value: val,
+            unit: clean(x.unit, 6), src: clean(x.src, 6), hint: clean(x.hint, 30)
+          });
+        });
+      }
+      var steps = [];
+      if (Array.isArray(obj.math.steps)){
+        obj.math.steps.slice(0, 4).forEach(function(s, idx){
+          if (!s) return;
+          var sk = cleanKey(s.key), expr = cleanExpr(s.expr);
+          if (!sk || !expr || used[sk]) return;
+          used[sk] = true;
+          steps.push({ key:sk, label: clean(s.label, 16) || ('第 ' + (idx + 1) + ' 步'), expr: expr, unit: clean(s.unit, 6) });
+        });
+      }
+      var focus = cleanKey(obj.math.focus);
+      if (inputs.length >= 1 && steps.length >= 1){
+        if (!focus || !used[focus] || inputs.some(function(i){ return i.key === focus; })) focus = steps[steps.length - 1].key;
+        out.math = { title: clean(obj.math.title, 24), inputs: inputs, steps: steps, focus: focus, note: clean(obj.math.note, 70) };
+      }
+    }
+
+    /* 假设清单 */
+    if (Array.isArray(obj.assumptions)){
+      var as = [];
+      obj.assumptions.slice(0, 5).forEach(function(x){
+        if (!x) return;
+        var text = clean(x.text, 44);
+        if (!text) return;
+        var im = clean(x.impact, 6).toLowerCase();
+        if (im !== 'high' && im !== 'low') im = 'mid';
+        as.push({ text:text, ifWrong: clean(x.ifWrong, 50), check: clean(x.check, 30), impact: im });
+      });
+      if (as.length >= 2) out.assumes = as;
+    }
+
+    /* 约束翻转 */
+    if (Array.isArray(obj.constraints)){
+      var order = ['tomorrow', 'money', 'single'], map = {};
+      obj.constraints.forEach(function(c, i){
+        if (!c) return;
+        var id = String(c.id || '').trim();
+        if (order.indexOf(id) < 0) id = order[i] || '';
+        var pick = String(c.pick || '').trim().toUpperCase();
+        if (!id || ids.indexOf(pick) < 0 || map[id]) return;
+        map[id] = { id:id, label: clean(c.label, 20), pick: pick, line: clean(c.line, 60) };
+      });
+      if (map.tomorrow && map.money && map.single){
+        var defaults = { tomorrow:'如果明天必须决定', money:'如果钱不是问题', single:'如果只能选一条且不能反悔' };
+        out.constraints = order.map(function(id){
+          var c = map[id];
+          return { id:id, label: c.label || defaults[id], pick: c.pick, t: pathTitle(result, c.pick), line: c.line };
+        });
+      }
+    }
+
+    if (!out.experts && !out.math && !out.assumes && !out.constraints) return null;
+    return out;
+  };
+
+  /* ---------- 算草稿：安全的四则运算求值（不用 eval） ---------- */
+  function tokenize(expr){
+    var t = [], i = 0, s = String(expr || '');
+    while (i < s.length){
+      var ch = s.charAt(i);
+      if (/\s/.test(ch)){ i++; continue; }
+      if (/[0-9.]/.test(ch)){
+        var j = i;
+        while (j < s.length && /[0-9.]/.test(s.charAt(j))) j++;
+        var n = Number(s.slice(i, j));
+        if (!isFinite(n)) return null;
+        t.push({ t:'num', v:n }); i = j; continue;
+      }
+      if (/[a-zA-Z_]/.test(ch)){
+        var k = i;
+        while (k < s.length && /[a-zA-Z0-9_]/.test(s.charAt(k))) k++;
+        t.push({ t:'var', v: s.slice(i, k).toLowerCase() }); i = k; continue;
+      }
+      if ('+-*/()'.indexOf(ch) >= 0){ t.push({ t:'op', v:ch }); i++; continue; }
+      return null;
+    }
+    return t;
+  }
+
+  this.evalExpr = function(expr, env){
+    var toks = tokenize(expr);
+    if (!toks || !toks.length) return null;
+    var pos = 0;
+    function peek(){ return toks[pos]; }
+    function addP(){
+      var v = mulP(); if (v === null) return null;
+      while (peek() && peek().t === 'op' && (peek().v === '+' || peek().v === '-')){
+        var op = toks[pos++].v, r = mulP(); if (r === null) return null;
+        v = op === '+' ? v + r : v - r;
+      }
+      return v;
+    }
+    function mulP(){
+      var v = unaryP(); if (v === null) return null;
+      while (peek() && peek().t === 'op' && (peek().v === '*' || peek().v === '/')){
+        var op = toks[pos++].v, r = unaryP(); if (r === null) return null;
+        if (op === '/'){ if (r === 0) return null; v = v / r; } else v = v * r;
+      }
+      return v;
+    }
+    function unaryP(){
+      var tk = peek();
+      if (tk && tk.t === 'op' && (tk.v === '+' || tk.v === '-')){
+        pos++; var u = unaryP(); if (u === null) return null;
+        return tk.v === '-' ? -u : u;
+      }
+      return atomP();
+    }
+    function atomP(){
+      var tk = peek();
+      if (!tk) return null;
+      if (tk.t === 'num'){ pos++; return tk.v; }
+      if (tk.t === 'var'){
+        pos++;
+        if (Object.prototype.hasOwnProperty.call(env, tk.v)){
+          var val = env[tk.v];
+          return (typeof val === 'number' && isFinite(val)) ? val : null;
+        }
+        return null;
+      }
+      if (tk.t === 'op' && tk.v === '('){
+        pos++; var v = addP(); if (v === null) return null;
+        var close = peek();
+        if (!close || close.t !== 'op' || close.v !== ')') return null;
+        pos++; return v;
+      }
+      return null;
+    }
+    var out = addP();
+    if (out === null || pos !== toks.length || !isFinite(out)) return null;
+    return out;
+  };
+
+  this.mathResult = function(math, vals){
+    var env = {};
+    (math.inputs || []).forEach(function(inp){
+      var raw = (vals && vals[inp.key] !== undefined && vals[inp.key] !== '') ? Number(vals[inp.key]) : inp.value;
+      env[inp.key] = isFinite(raw) ? raw : 0;
+    });
+    var steps = [];
+    (math.steps || []).forEach(function(s){
+      var v = this.evalExpr(s.expr, env);
+      var ok = v !== null;
+      if (ok) env[s.key] = v; else env[s.key] = null;
+      steps.push({ key:s.key, label:s.label, expr:s.expr, unit:s.unit, ok: ok, value: ok ? v : null });
+    }, this);
+    var focusStep = null;
+    for (var i = 0; i < steps.length; i++) if (steps[i].key === math.focus) focusStep = steps[i];
+    if (!focusStep) focusStep = steps[steps.length - 1] || null;
+    return { env: env, steps: steps, focusStep: focusStep };
+  };
+
+  this.mathOutHTML = function(math, vals){
+    var r = this.mathResult(math, vals);
+    var h = '';
+    r.steps.forEach(function(s){
+      h += '<div class="paper__step' + (s.key === math.focus ? ' is-focus' : '') + (s.ok ? '' : ' is-bad') + '">' +
+           '<span class="paper__slabel">' + esc(s.label) + '</span>' +
+           '<span class="paper__expr">' + esc(s.expr) + '</span>' +
+           '<b class="paper__val">' + (s.ok ? comma(fmtNum(s.value)) : '—') + '</b>' +
+           '<span class="paper__unit">' + esc(s.unit || '') + '</span></div>';
+    });
+    if (r.focusStep){
+      var f = r.focusStep;
+      h += '<div class="paper__final"><span class="paper__final-k">' + esc(f.label) + '</span>' +
+           '<b class="paper__final-v">' + (f.ok ? comma(fmtNum(f.value)) : '—') + '</b>' +
+           '<span class="paper__unit">' + esc(f.unit || '') + '</span></div>';
+    }
+    return h;
+  };
+
+  this.expertsHTML = function(experts, result){
+    var bestId = '', bestP = null, ps = (result && result.paths) || [];
+    if (result && result.prob){ var b = ps[result.prob.bestIdx]; if (b){ bestId = b.id; bestP = b.p; } }
+    var route = 0, picks = {};
+    experts.forEach(function(e){ route += e.weight * e.p; picks[e.pick] = (picks[e.pick] || 0) + 1; });
+    var h = '<div class="deep-sub deep-sub--moe"><div class="deep-sub__title">专家会诊 · 带权重的路由（MoE）</div>';
+    h += '<div class="moe__list">';
+    experts.forEach(function(e){
+      var t = pathTitle(result, e.pick);
+      h += '<div class="moe__row">' +
+           '<div class="moe__who"><b>' + esc(e.name) + '</b>' + (e.role ? '<small>' + esc(e.role) + '</small>' : '') + '</div>' +
+           '<div class="moe__w"><span class="moe__wbar"><i style="width:' + Math.round(e.weight * 100) + '%"></i></span><small>权重 ' + e.weight.toFixed(2) + '</small></div>' +
+           '<div class="moe__vote">押 <b>' + esc(e.pick) + '</b>' + (t ? ' ' + esc(t) : '') + ' · ' + e.p + '%</div>' +
+           '<div class="moe__gist">' + esc(e.gist) + (e.why ? '<small>' + esc(e.why) + '</small>' : '') + '</div>' +
+           '</div>';
+    });
+    h += '</div>';
+    h += '<div class="moe__route">' +
+         experts.map(function(e){ return e.weight.toFixed(2) + '×' + e.p; }).join(' + ') +
+         ' = <b>' + Math.round(route) + '%</b></div>';
+    h += '<div class="moe__route-sub">路由后：对「' + esc(bestId || '最可能那条路') + '」的加权把握 ' + Math.round(route) + '%' +
+         (bestP != null ? '，主结论 ' + bestP + '%（差 ' + (Math.round(route) - bestP > 0 ? '+' : '') + (Math.round(route) - bestP) + ' 点）' : '') +
+         ' · 投票 ' + Object.keys(picks).sort().map(function(k){ return k + '×' + picks[k]; }).join(' / ') + '</div>';
+    h += '</div>';
+    return h;
+  };
+
+  this.mathHTML = function(math, vals){
+    var h = '<div class="deep-sub deep-sub--math"><div class="deep-sub__title">算草稿 · ' + esc(math.title || '这笔账') + '</div>';
+    h += '<div class="paper">';
+    h += '<div class="paper__inputs">';
+    math.inputs.forEach(function(inp){
+      var v = (vals && vals[inp.key] !== undefined && vals[inp.key] !== '') ? vals[inp.key] : inp.value;
+      var srcCls = inp.src === '你补充' ? 'you' : (inp.src === '经验' ? 'exp' : 'guess');
+      h += '<label class="paper__row">' +
+           '<span class="paper__label">' + esc(inp.label) + '</span>' +
+           '<input class="input paper__in math-in" type="number" inputmode="decimal" step="any" data-key="' + esc(inp.key) + '" value="' + esc(v) + '" aria-label="' + esc(inp.label) + '">' +
+           '<span class="paper__unit">' + esc(inp.unit || '') + '</span>' +
+           '<span class="paper__src paper__src--' + srcCls + '">' + esc(inp.src || '假设') + '</span>' +
+           (inp.hint ? '<span class="paper__hint">' + esc(inp.hint) + '</span>' : '') +
+           '</label>';
+    });
+    h += '</div>';
+    h += '<div class="paper__out" id="mathOut">' + this.mathOutHTML(math, vals) + '</div>';
+    h += '</div>';
+    if (math.note) h += '<p class="deep-note">' + esc(math.note) + '</p>';
+    h += '</div>';
+    return h;
+  };
+
+  this.assumeHTML = function(assumes, checked){
+    checked = checked || {};
+    var h = '<div class="deep-sub deep-sub--assume"><div class="deep-sub__title">假设清单 · 结论靠这几条撑着</div><div class="assume">';
+    var done = 0;
+    assumes.forEach(function(a, i){
+      var on = !!checked[i];
+      if (on) done++;
+      var imp = a.impact === 'high' ? '关键' : (a.impact === 'low' ? '次要' : '重要');
+      h += '<div class="assume__row' + (on ? ' is-checked' : '') + '">' +
+           '<button type="button" class="assume__cb" role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '" data-action="assumeCheck" data-i="' + i + '">' + (on ? '✓' : '') + '</button>' +
+           '<div class="assume__tx"><b>' + esc(a.text) + '</b>' +
+           '<small>错了会怎样：' + esc(a.ifWrong || '—') + '</small>' +
+           '<small class="assume__check">怎么验证：' + esc(a.check || '—') + '</small></div>' +
+           '<span class="assume__imp assume__imp--' + esc(a.impact) + '">' + imp + '</span>' +
+           '</div>';
+    });
+    h += '</div><div class="assume__foot">已确认 <b>' + done + ' / ' + assumes.length + '</b> 条前提' +
+         (done === assumes.length ? ' · 前提都核过了，这个结论才算站得住' : ' · 没打勾的，先去验证一条再决定') + '</div>';
+    h += '</div>';
+    return h;
+  };
+
+  this.constraintsHTML = function(cons){
+    var h = '<div class="deep-sub deep-sub--cons"><div class="deep-sub__title">约束翻转 · 换三种极端再看</div><div class="flip">';
+    cons.forEach(function(c){
+      h += '<div class="flip__card">' +
+           '<div class="flip__k">' + esc(c.label) + '</div>' +
+           '<div class="flip__pick">选 <b>' + esc(c.pick) + '</b>' + (c.t ? '<small>' + esc(c.t) + '</small>' : '') + '</div>' +
+           '<div class="flip__line">' + esc(c.line) + '</div></div>';
+    });
+    h += '</div></div>';
+    return h;
+  };
+
+  this.digHTML = function(st, assumed, result){
+    st = st || { state:'idle' };
+    var h = '<div class="deep-card deep-card--dig" id="deepDig">';
+    h += '<div class="deep-card__head"><span class="deep-tag deep-tag--ds">DeepSeek 深挖</span>' +
+         '<span class="deep-card__sub">专家会诊 · 算草稿 · 假设清单 · 约束翻转</span></div>';
+    if (st.state === 'run'){
+      h += '<div class="deep-wait">正在会诊、列假设、算草稿…</div>' +
+           '<div class="skel"><span></span><span></span><span></span></div>';
+    } else if (st.state === 'error'){
+      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '深挖没成功') + '<br><span>' +
+           esc((st.err && st.err.lines && st.err.lines[0]) || '再试一次。') + '</span></div>' +
+           '<button type="button" class="btn btn--ghost btn--sm" data-action="deepDig">重试</button>';
+    } else if (st.state === 'done' && st.data){
+      var d = st.data;
+      if (d.experts) h += this.expertsHTML(d.experts, result);
+      if (d.math) h += this.mathHTML(d.math, st.vals || {});
+      if (d.assumes) h += this.assumeHTML(d.assumes, assumed || {});
+      if (d.constraints) h += this.constraintsHTML(d.constraints);
+      h += '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepDig">重新深挖</button></div>';
+    } else {
+      h += '<p class="deep-lead">一次生成四样：四个专家带权重投票、把账摊开算、结论靠哪几条前提撑着、换三种极端约束再看。数字可以当场改。</p>' +
+           '<button type="button" class="btn btn--primary btn--sm" data-action="deepDig">开始深挖</button>';
+    }
+    h += '</div>';
+    return h;
+  };
+
+  /* ============================================================
+     3. 拆理由
+     ============================================================ */
+  var SYS_REASON = [
+    '你是「耐良」的「拆理由」审稿人。用户把自己的理由原话写给你，你要逐条审：哪条站得住、哪条只对一半、哪条站不住。不客气，也不刻薄。',
+    '只输出一个 JSON 对象，不要 markdown 代码块，不要解释：',
+    '{',
+    '"items":[{"text":"复述这条理由，≤24字","verdict":"站得住|半站|站不住","why":"为什么，≤36字"}],',
+    '"strongest":"最靠得住的一条，≤28字","weakest":"最像自我安慰的一条，≤28字",',
+    '"summary":"一句总评，≤36字"',
+    '}',
+    '硬性要求：',
+    '1. items 按用户写的条数来（2~5 条），不漏也不编；verdict 只能是「站得住」「半站」「站不住」三者之一。',
+    '2. 判断要有依据：站得住的要说它硬在哪，站不住的要说破它软在哪（是事实缺失、是把愿望当证据，还是把别人的看法当理由），不要空喊。',
+    '3. 口语、具体、克制，不用「一定」「必然」；简体中文。'
+  ].join('\n');
+
+  this.reasonPrompt = function(q, result, text){
+    return {
+      system: SYS_REASON,
+      user: this.brief(q, result) + '\n我的理由：' + String(text || '') + '\n\n请严格输出拆理由 JSON。'
+    };
+  };
+
+  this.cleanReason = function(obj){
+    if (!obj || typeof obj !== 'object') return null;
+    var items = [];
+    if (Array.isArray(obj.items)){
+      obj.items.slice(0, 5).forEach(function(x){
+        if (!x) return;
+        var text = clean(x.text, 46), why = clean(x.why, 60);
+        var v = clean(x.verdict, 4);
+        if (v !== '站得住' && v !== '站不住' && v !== '半站') v = '半站';
+        if (text) items.push({ text:text, verdict:v, why:why });
+      });
+    }
+    if (!items.length) return null;
+    return {
+      items: items,
+      strongest: clean(obj.strongest, 44),
+      weakest: clean(obj.weakest, 44),
+      summary: clean(obj.summary, 50)
+    };
+  };
+
+  this.reasonHTML = function(st){
+    st = st || {};
+    var h = '<div class="reason">';
+    h += '<div class="reason__head"><span class="deep-tag deep-tag--ds">拆我的理由</span>' +
+         '<button type="button" class="btn btn--ghost btn--sm" data-action="reasonClose">收起</button></div>';
+    h += '<p class="deep-lead">把心里那几条理由原话写进去，让 AI 逐条标：站得住 / 半站 / 站不住。</p>';
+    h += '<textarea class="textarea reason__input" id="reasonInput" rows="2" maxlength="400" placeholder="比如：我想干，因为不想再看老板脸色；手上有 8 万；朋友说能帮我介绍客户">' + esc(st.text || '') + '</textarea>';
+    h += '<div class="reason__row"><button type="button" class="btn btn--primary btn--sm" data-action="reasonRun">' + (st.state === 'run' ? '正在审…' : '审一审') + '</button></div>';
+    h += '<div class="reason__out" id="reasonOut">';
+    if (st.state === 'run'){
+      h += '<div class="deep-wait">正在逐条拆…</div>';
+    } else if (st.state === 'error'){
+      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '没审出来') + '<br><span>' +
+           esc((st.err && st.err.lines && st.err.lines[0]) || '再试一次。') + '</span></div>';
+    } else if (st.state === 'done' && st.data){
+      var d = st.data;
+      h += '<div class="reason__list">';
+      d.items.forEach(function(it){
+        var cls = it.verdict === '站得住' ? 'ok' : (it.verdict === '站不住' ? 'bad' : 'mid');
+        h += '<div class="reason__item">' +
+             '<span class="reason__v reason__v--' + cls + '">' + esc(it.verdict) + '</span>' +
+             '<span class="reason__t">' + esc(it.text) + '</span>' +
+             '<span class="reason__why">' + esc(it.why) + '</span></div>';
+      });
+      h += '</div>';
+      if (d.strongest) h += '<div class="reason__sum"><b>最靠得住：</b>' + esc(d.strongest) + '</div>';
+      if (d.weakest) h += '<div class="reason__sum reason__sum--weak"><b>最像自我安慰：</b>' + esc(d.weakest) + '</div>';
+      if (d.summary) h += '<p class="deep-note">' + esc(d.summary) + '</p>';
+    }
+    h += '</div></div>';
+    return h;
+  };
+
+  /* ============================================================
+     4. 排练（怎么谈）
+     ============================================================ */
+  this.roleGuess = function(q){
+    var m = String(q || '').match(/(老婆子|老婆|老公|媳妇|丈夫|妻子|伴侣|男朋友|女朋友|对象|爸妈|父母|妈|爸|家里人|家人|房东|老板|领导|合伙人|表哥|表姐|闺蜜|同事|朋友)/);
+    return m ? m[1] : '';
+  };
+
+  this.drillOpenersPrompt = function(q, result){
+    var who = this.roleGuess(q);
+    return {
+      system: [
+        '你是「耐良」的排练教练。用户要去跟一个具体的人开口谈一个决定，你先帮 TA 把对方最可能先甩出来的话摆出来。',
+        '只输出一个 JSON 对象，不要 markdown 代码块，不要解释：',
+        '{"role":"对方是谁（如：你老婆 / 房东 / 合伙人，≤8字）","openers":["对方最可能先说的第一句","第二句","第三句"],"tip":"一句提醒：开口前先想好什么，≤30字"}',
+        '硬性：openers 正好 3 句，每句 ≤28 字，口语、带点情绪或质疑，要具体到用户这件事，不要客套；三句角度不同（钱/风险/情绪），全部从对方立场说，不要替用户说话。'
+      ].join('\n'),
+      user: this.brief(q, result) + (who ? '\n（从内容看，对方可能是：' + who + '，请据此确定 role）' : '') + '\n\n请输出排练开场 JSON。'
+    };
+  };
+
+  this.drillRoleSystem = function(role, q){
+    return [
+      '你在「耐良」的排练里扮演对方：' + (role || '对方') + '。',
+      '用户正在跟你谈这件事：' + q,
+      '你要像真实的人那样回应：先顶回去或追问最扎心的一点，最多两句、口语、不超过 50 字；',
+      '不要给建议，不要跳出角色，不要写旁白，不要加引号；可以有情绪，但别骂人。',
+      '只输出对方说的那句话。'
+    ].join('\n');
+  };
+
+  this.drillReviewPrompt = function(){
+    return [
+      '你是「耐良」的排练教练。刚才用户和对方（角色扮演）完成了一场谈话，现在请你跳出角色做复盘。',
+      '只输出一个 JSON 对象，不要 markdown 代码块，不要解释：',
+      '{"best":"用户哪一句回应得最稳（概括或引用原话），≤30字","risk":"哪一句最容易被对方抓住，≤36字","opener":"最推荐用户开口的第一句，≤36字","score":0到100的整数,"summary":"一句总评，≤36字"}',
+      '硬性：score 是 0~100 的整数；best/risk/opener/summary 必须落到刚才对话的具体内容，不要套话；不刻薄也不灌鸡汤；简体中文。'
+    ].join('\n');
+  };
+
+  this.cleanOpeners = function(obj){
+    if (!obj || typeof obj !== 'object') return null;
+    var role = clean(obj.role, 12) || '对方';
+    var ops = [];
+    if (Array.isArray(obj.openers)){
+      obj.openers.forEach(function(x){
+        var t = clean(x, 40);
+        if (t && ops.length < 3) ops.push(t);
+      });
+    }
+    if (ops.length < 3) return null;
+    return { role: role, openers: ops, tip: clean(obj.tip, 40) };
+  };
+
+  this.cleanReview = function(obj){
+    if (!obj || typeof obj !== 'object') return null;
+    var score = Math.round(Number(obj.score));
+    if (!isFinite(score)) score = 60;
+    score = Math.max(0, Math.min(100, score));
+    var best = clean(obj.best, 50), opener = clean(obj.opener, 56);
+    if (!best || !opener) return null;
+    return {
+      score: score, best: best,
+      risk: clean(obj.risk, 56), opener: opener,
+      summary: clean(obj.summary, 50)
+    };
+  };
+
+  this.drillHTML = function(st){
+    st = st || {};
+    var h = '<div class="drill">';
+    h += '<div class="drill__head"><span class="deep-tag deep-tag--ds">排练一下 · 怎么说</span>' +
+         (st.role ? '<span class="drill__role">对方：' + esc(st.role) + '</span>' : '') +
+         '<button type="button" class="btn btn--ghost btn--sm" data-action="drillClose">收起</button></div>';
+    if (st.state === 'loading'){
+      h += '<div class="deep-wait">正在想对方最可能先说什么…</div>';
+    } else if (st.state === 'error'){
+      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '排练卡住了') + '<br><span>' +
+           esc((st.err && st.err.lines && st.err.lines[0]) || '再试一次。') + '</span></div>' +
+           '<button type="button" class="btn btn--ghost btn--sm" data-action="drillRetry">重试</button>';
+    } else if (st.state === 'pick'){
+      h += '<p class="deep-lead">' + esc(st.tip || '对方可能会先甩这几句。挑一句最像 TA 的，当开场。') + '</p>';
+      h += '<div class="drill__chips">';
+      (st.openers || []).forEach(function(o, i){
+        h += '<button type="button" class="drill__chip" data-action="drillPick" data-i="' + i + '">' + esc(o) + '</button>';
+      });
+      h += '</div><p class="drill__hint">选中后，你用一句话回 TA；三轮后给你复盘。</p>';
+    } else if (st.state === 'sending' || st.state === 'chat' || st.state === 'reviewrun' || st.state === 'review'){
+      h += '<div class="drill__thread">';
+      (st.history || []).forEach(function(m){
+        var mine = m.role !== 'assistant';
+        h += '<div class="drill__msg drill__msg--' + (mine ? 'me' : 'them') + '">' +
+             '<span class="drill__who">' + (mine ? '你' : esc(st.role || '对方')) + '</span>' + esc(m.content) + '</div>';
+      });
+      if (st.state === 'sending') h += '<div class="drill__msg drill__msg--them drill__msg--typing">' + esc(st.role || '对方') + ' 正在回…</div>';
+      if (st.state === 'reviewrun') h += '<div class="drill__msg drill__msg--coach">教练正在复盘…</div>';
+      h += '</div>';
+      if (st.state === 'chat'){
+        h += '<div class="drill__round">第 ' + Math.min((st.round || 0) + 1, 3) + ' / 3 轮</div>';
+        h += '<div class="drill__row"><textarea class="followup__input drill__input" id="drillInput" rows="1" maxlength="140" placeholder="你用一句话回 ' + esc(st.role || '对方') + '…">' + esc(st.draft || '') + '</textarea>' +
+             '<button type="button" class="btn btn--primary followup__send" data-action="drillSend">回一句</button></div>';
+        if ((st.round || 0) >= 1) h += '<div class="drill__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="drillReview">提前复盘</button></div>';
+      }
+      if (st.state === 'review' && st.review){
+        var r = st.review;
+        h += '<div class="drill__review">' +
+             '<div class="drill__review-title">复盘 · ' + r.score + ' 分</div>' +
+             '<div class="drill__rv"><b>最稳的一句</b>' + esc(r.best) + '</div>' +
+             (r.risk ? '<div class="drill__rv"><b>最容易被抓</b>' + esc(r.risk) + '</div>' : '') +
+             '<div class="drill__rv drill__rv--key"><b>推荐开场</b>' + esc(r.opener) + '</div>' +
+             (r.summary ? '<p class="deep-note">' + esc(r.summary) + '</p>' : '') +
+             '<button type="button" class="btn btn--ghost btn--sm" data-action="drillOpen">再练一遍</button></div>';
+      }
+    }
+    h += '</div>';
+    return h;
+  };
+}
+
+/* ===== scripts/ticket.js ===== */
+/* ============================================================
+   耐良 · 决策小票
+   纯 canvas 手绘一张可保存/转发的水单式小票，不依赖任何库
+   返回 dataURL（PNG）；手机端展示成 <img> 长按即可保存
+   ============================================================ */
+
+function Ticket(){
+  var W = 720, PAD = 46;
+  var C = {
+    bg:'#f4ecd9', ink:'#2b2419', sub:'#6f6350', line:'#b9ab90',
+    gold:'#a4742a', goldBg:'#e8d9b8', red:'#a63d33'
+  };
+
+  function pad2(n){ return (n < 10 ? '0' : '') + n; }
+  function hash(s){
+    var h = 2166136261; s = String(s || '');
+    for (var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return ('0000' + (h >>> 0).toString(16)).slice(-4);
+  }
+  function wrap(ctx, text, maxW){
+    var lines = [], cur = '';
+    text = String(text || '').replace(/\s+/g, ' ').trim();
+    for (var i = 0; i < text.length; i++){
+      var ch = text.charAt(i), test = cur + ch;
+      if (ctx.measureText(test).width > maxW && cur){ lines.push(cur); cur = ch; }
+      else cur = test;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  function short(s, n){ s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+  function dashed(ctx, y, H){
+    ctx.save();
+    ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.setLineDash([9, 9]);
+    ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(W - PAD, y); ctx.stroke();
+    ctx.restore();
+  }
+  function font(ctx, px, bold, mono){
+    ctx.font = (bold ? '600 ' : '400 ') + px + 'px ' +
+      (mono ? 'ui-monospace, Menlo, Consolas, monospace' : '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif');
+  }
+
+  this.draw = function(result, opts){
+    opts = opts || {};
+    result = result || {};
+    var p = result.prob || {}, paths = result.paths || [];
+    var aiV = (result.__ai && result.__ai.verdict) || {};
+    var best = paths[p.bestIdx] || paths[0] || { id:'—', p:0, t:'' };
+    var q = String(opts.question || '').trim();
+    var now = new Date(opts.now || Date.now());
+    var stamp = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate()) + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+    var no = hash(q + stamp);
+    var headline = aiV.headline || (best.t ? ('更可能是：' + best.t) : '');
+    var note = aiV.note || '';
+    var honest = aiV.honest || '这些百分比是按你的描述估的，换个说法就会变。';
+
+    function paint(ctx, H){
+      var y = 0;
+      ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H || 3200);
+      ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+
+      /* 票头 */
+      y = 62;
+      font(ctx, 15, false, true); ctx.fillStyle = C.sub; ctx.fillText('NAILIANG · DECISION SLIP', PAD, y);
+      y = 100;
+      font(ctx, 31, true); ctx.fillStyle = C.ink; ctx.fillText('耐良 · 决策小票', PAD, y);
+      y = 130;
+      font(ctx, 15, false, true); ctx.fillStyle = C.sub; ctx.fillText('NO.' + no + '  ·  ' + stamp, PAD, y);
+      y += 26; dashed(ctx, y, H);
+
+      /* 问题 */
+      y += 36;
+      font(ctx, 14, false); ctx.fillStyle = C.sub; ctx.fillText('问题', PAD, y);
+      y += 30;
+      font(ctx, 22, true); ctx.fillStyle = C.ink;
+      var ql = wrap(ctx, q || '（未记录问题）', W - PAD * 2);
+      if (ql.length > 4){ ql = ql.slice(0, 4); ql[3] = short(ql[3], Math.max(4, ql[3].length - 1)) + '…'; }
+      ql.forEach(function(ln){ ctx.fillText(ln, PAD, y); y += 32; });
+      y += 8; dashed(ctx, y, H);
+
+      /* 结论大字 */
+      y += 50;
+      font(ctx, 14, false); ctx.fillStyle = C.sub; ctx.fillText('结论', PAD, y);
+      y += 22;
+      font(ctx, 74, true); ctx.fillStyle = C.gold;
+      var idText = String(best.id);
+      ctx.fillText(idText, PAD, y + 52);
+      var idW = ctx.measureText(idText).width;
+      font(ctx, 54, true); ctx.fillStyle = C.ink;
+      ctx.fillText(String(best.p) + '%', PAD + idW + 18, y + 50);
+      font(ctx, 17, false); ctx.fillStyle = C.sub;
+      ctx.fillText('最可能', PAD + idW + 18, y + 18);
+      y += 74;
+      font(ctx, 23, true); ctx.fillStyle = C.ink;
+      wrap(ctx, best.t || '', W - PAD * 2).slice(0, 2).forEach(function(ln){ ctx.fillText(ln, PAD, y); y += 32; });
+      if (headline){
+        y += 10;
+        font(ctx, 21, false); ctx.fillStyle = C.gold;
+        wrap(ctx, '“' + headline + '”', W - PAD * 2).slice(0, 3).forEach(function(ln){ ctx.fillText(ln, PAD, y); y += 30; });
+      }
+      y += 14;
+
+      /* 四条路 */
+      paths.forEach(function(pa){
+        var y0 = y;
+        font(ctx, 17, true); ctx.fillStyle = C.ink;
+        ctx.fillText(String(pa.id), PAD, y + 20);
+        font(ctx, 18, false); ctx.fillStyle = pa.id === best.id ? C.ink : C.sub;
+        ctx.fillText(short(pa.t || '', 18), PAD + 32, y + 20);
+        font(ctx, 18, true); ctx.fillStyle = pa.id === best.id ? C.gold : C.sub;
+        ctx.textAlign = 'right'; ctx.fillText(String(pa.p) + '%', W - PAD, y + 20); ctx.textAlign = 'left';
+        /* 条 */
+        var bx = PAD + 32, bw = W - PAD * 2 - 32 - 62;
+        ctx.fillStyle = C.goldBg; ctx.fillRect(bx, y + 28, bw, 6);
+        ctx.fillStyle = pa.id === best.id ? C.gold : C.line;
+        ctx.fillRect(bx, y + 28, Math.max(4, bw * Math.max(0, Math.min(100, pa.p)) / 100), 6);
+        y = y0 + 48;
+      });
+
+      /* 押注 */
+      if (opts.myP){
+        y += 8;
+        font(ctx, 18, false); ctx.fillStyle = C.ink;
+        ctx.fillText('AI 押 ' + best.id + ' ' + best.p + '%  ·  你押 ' + (opts.myPick || best.id) + ' ' + opts.myP + '%', PAD, y);
+        y += 10;
+      }
+      y += 22; dashed(ctx, y, H);
+
+      /* 一句话 */
+      if (note){
+        y += 36;
+        font(ctx, 17, false); ctx.fillStyle = C.ink;
+        wrap(ctx, note, W - PAD * 2).slice(0, 4).forEach(function(ln){ ctx.fillText(ln, PAD, y); y += 28; });
+      }
+      y += 18;
+      font(ctx, 14, false); ctx.fillStyle = C.sub;
+      wrap(ctx, honest, W - PAD * 2).slice(0, 2).forEach(function(ln){ ctx.fillText(ln, PAD, y); y += 22; });
+      y += 16; dashed(ctx, y, H);
+
+      /* 票尾 */
+      y += 40;
+      font(ctx, 21, true); ctx.fillStyle = C.ink;
+      ctx.fillText('30 天后回来问你一句：成了没？', PAD, y);
+      y += 28;
+      font(ctx, 14, false, true); ctx.fillStyle = C.sub;
+      ctx.fillText('nailiang · 把问题摆上棋盘 · 把账记下来', PAD, y);
+      y += 38;
+
+      /* 齿孔边 */
+      ctx.fillStyle = C.bg;
+      for (var sx = 0; sx < W; sx += 24){
+        ctx.beginPath(); ctx.arc(sx, y, 8, 0, Math.PI * 2); ctx.fill();
+      }
+      return y;
+    }
+
+    var m = document.createElement('canvas');
+    m.width = W; m.height = 100;
+    var mctx = m.getContext('2d');
+    var needH = Math.ceil(paint(mctx, 3600)) + 2;
+
+    var cv = document.createElement('canvas');
+    cv.width = W; cv.height = needH;
+    var ctx = cv.getContext('2d');
+    paint(ctx, needH);
+
+    /* 外框 */
+    ctx.strokeStyle = C.line; ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, W - 2, needH - 2);
+    return cv.toDataURL('image/png');
   };
 }
 
@@ -9644,6 +11167,9 @@ function Viz(){
 
     h += '<div class="verdict__actbar">' +
          '<button type="button" class="btn btn--ghost btn--sm verdict__pin" data-action="journalOpen">钉住这个决定</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm" data-action="ticketOpen">存一张小票</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm" data-action="speak">朗读结论</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm" data-action="deepGo" data-ai-only>DeepSeek 深挖 ↓</button>' +
          '<button type="button" class="btn btn--ghost btn--sm verdict__only" data-action="onlyVerdict" aria-pressed="false">收起长报告 · 只看结论</button>' +
          '</div>';
     h += '</div>';
@@ -10206,7 +11732,7 @@ function Viz(){
     if (dictState === 'loading') return;
     dictState = 'loading';
     var s = document.createElement('script');
-    s.src = './dict.js?v=14e207f589';
+    s.src = './dict.js?v=c4a5dfabbb';
     s.async = true;
     s.onload = function(){
       dictState = dictReady() ? 'ready' : 'error';
@@ -10232,6 +11758,9 @@ function Viz(){
   var lenses = new LensManager();
   var aiFull = new AiFull();
   var journal = new Journal();
+  var deep = new Deep();
+  var ledger = window.NLLedger;
+  var ticket = new Ticket();
 
   function $(id){ return document.getElementById(id); }
   var views = { home:$('view-home'), transition:$('view-transition'), result:$('view-result'), chess:$('view-chess') };
@@ -10258,6 +11787,9 @@ function Viz(){
   var followupInput = $('followupInput'), followupThread = $('followupThread');
   var followupSuggest = $('followupSuggest');
   var paneReport = $('pane-report');
+  var paneDeep = $('pane-deep'), secDeep = $('secDeep');
+  var reasonBox = $('reasonBox'), drillBox = $('drillBox');
+  var cfgEffort = $('cfgEffort');
 
   /* ---------- 状态 ---------- */
   var mode = 'local';
@@ -10282,6 +11814,16 @@ function Viz(){
   var chatHistory = [];       // [{role, content}] 追问上下文（跟随当前视角）
   var signalKeyForQuestion = '';
 
+  /* DeepSeek 深挖状态：慢想 / 深挖（专家·草稿·假设·约束）/ 拆理由 / 排练 */
+  var deepSlow = { state:'idle', reason:'', data:null, err:null };
+  var deepDig = { state:'idle', data:null, err:null, vals:{} };
+  var deepAssumed = {};
+  var deepSlowBridge = null, deepDigBridge = null, reasonBridge = null, drillBridge = null;
+  var reasonSt = { open:false, state:'idle', text:'', data:null, err:null };
+  var drill = { open:false, state:'idle', role:'', openers:[], tip:'', history:[], round:0, review:null, err:null, draft:'', retry:'' };
+  var journalBetId = '';
+  var speaking = false;
+
   /* 四个视角的独立状态：text 是流式累积的正文，chat 是各自独立的追问上下文 */
   var lensStore = {};
   var lensQueue = [];
@@ -10290,8 +11832,19 @@ function Viz(){
   var primaryBridge = null;   // 当前主请求，供「停止」中断
 
   /* ---------- 配置 ---------- */
+  /* DeepSeek 官方接口的模型名统一用 deepseek-flash（始终指向最新 V4.x Flash）；
+     用户把「V4 Flash 1217」「deepseek-v4-flash」这类写法填进来时，落到官方接口就归一 */
+  function normalizeModel(m, baseUrl){
+    m = String(m == null ? '' : m).trim();
+    if (!m) return DEFAULT_MODEL;
+    if (/deepseek\.com/i.test(String(baseUrl || ''))){
+      if (/^deepseek[\s._-]*v?4(\.\d+)?[\s._-]*flash([\s._-]*\d{2,4})?$/i.test(m)) return 'deepseek-flash';
+      if (/^deepseek[\s._-]*flash([\s._-]*\d{2,4})?$/i.test(m)) return 'deepseek-flash';
+    }
+    return m;
+  }
   function loadConfig(){
-    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, theme:'ink', prefetch:false, mode:'local', ghToken:'', ghRepo:'SH1996/nailiang-history' };
+    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, effort:'max', theme:'ink', prefetch:false, mode:'local', ghToken:'', ghRepo:'SH1996/nailiang-history' };
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (raw){
@@ -10300,6 +11853,7 @@ function Viz(){
           if (typeof o.baseUrl === 'string' && o.baseUrl.trim()) cfg.baseUrl = o.baseUrl.trim();
           if (typeof o.apiKey === 'string') cfg.apiKey = o.apiKey.trim();
           if (typeof o.model === 'string' && o.model.trim()) cfg.model = o.model.trim();
+          if (typeof o.effort === 'string' && /^(max|high|off)$/.test(o.effort)) cfg.effort = o.effort;
           if (typeof o.theme === 'string') cfg.theme = o.theme;
           if (typeof o.prefetch === 'boolean') cfg.prefetch = o.prefetch;
           if (o.mode === 'local' || o.mode === 'ai') cfg.mode = o.mode;
@@ -10308,15 +11862,21 @@ function Viz(){
         }
       }
     } catch (e) {}
+    /* 2026-07 起 deepseek-chat / deepseek-reasoner 已停用：旧的默认值自动迁到最新模型名 */
+    if (cfg.model === 'deepseek-chat' || cfg.model === 'deepseek-reasoner') cfg.model = 'deepseek-flash';
+    cfg.model = normalizeModel(cfg.model, cfg.baseUrl);
     return cfg;
   }
 
   function persistConfig(){
     try {
+      var modelNorm = normalizeModel(cfgModel.value.trim(), cfgBase.value.trim() || DEFAULT_BASE);
+      if (cfgModel) cfgModel.value = modelNorm;
       localStorage.setItem(STORE_KEY, JSON.stringify({
         baseUrl: cfgBase.value.trim() || DEFAULT_BASE,
         apiKey: cfgKey.value.trim(),
-        model: cfgModel.value.trim() || DEFAULT_MODEL,
+        model: modelNorm,
+        effort: (cfgEffort && cfgEffort.value) ? cfgEffort.value : 'max',
         theme: loadConfig().theme,
         prefetch: !!(cfgPrefetch && cfgPrefetch.checked),
         mode: settingsMode,
@@ -10333,11 +11893,13 @@ function Viz(){
     cfgBase.value = c.baseUrl;
     cfgKey.value = c.apiKey;
     cfgModel.value = c.model;
+    if (cfgEffort) cfgEffort.value = c.effort || 'max';
     if (zhToken) zhToken.value = c.ghToken;
     if (zhRepo) zhRepo.value = c.ghRepo;
     if (cfgPrefetch) cfgPrefetch.checked = c.prefetch === true;
     syncModeButtons(settingsMode);
     applyTheme(c.theme, false);
+    renderLedger();
   }
 
   /* 同步所有模式按钮的选中态；modeSwitch 已在首页删除，只剩设置面板与结果页两处 */
@@ -10575,7 +12137,16 @@ function Viz(){
     var list = journal.list();
     if (!list.length) return '';
     var cal = journal.calibration();
+    var duel = journal.duel();
     var h = '<div class="cloud-empty">— 决策日志' + (cal ? ' · ' + esc(cal.text) : ' · 还没钉过决定，在结论卡点「钉住这个决定」') + ' —</div>';
+    if (duel){
+      h += '<div class="duel">' +
+        '<div class="duel__title">人机对赌记分牌</div>' +
+        '<div class="duel__score"><b>你 ' + duel.myWins + '</b> : <b>AI ' + duel.aiWins + '</b>' +
+        (duel.ties ? '<span> · 平 ' + duel.ties + '</span>' : '') + '</div>' +
+        '<div class="duel__line">Brier 误差（越低越准）：你 ' + duel.myBrier.toFixed(2) + ' · AI ' + duel.aiBrier.toFixed(2) + '（共 ' + duel.n + ' 局）</div>' +
+        '<div class="duel__line">' + esc(duel.text) + '</div></div>';
+    }
     list.forEach(function(it){
       var state = it.outcome === 'good' ? '成了' : it.outcome === 'bad' ? '没成'
                 : it.outcome === 'pending' ? '还在等'
@@ -10586,6 +12157,9 @@ function Viz(){
         '<button type="button" class="btn btn--ghost btn--sm" data-action="journalDel" data-id="' + esc(it.id) + '">删除</button></div>' +
         '<div class="cloud-item__q">' + esc(it.q) + '</div>' +
         '<div class="cloud-item__v">' + esc(it.plan || it.verdict || '') + (it.note ? '（' + esc(it.note) + '）' : '') + '</div>' +
+        (it.myP ? '<div class="cloud-item__v">对赌：你押 ' + esc(it.myPick || '') + ' ' + it.myP + '% · AI 押 ' +
+          (it.bestP !== null && it.bestP !== undefined ? it.bestP + '%' : '—') +
+          (it.outcome === 'good' ? ' · 成了' : it.outcome === 'bad' ? ' · 没成' : '') + '</div>' : '') +
       '</div>';
     });
     return h;
@@ -10894,9 +12468,10 @@ function Viz(){
       return;
     }
     disarmClear();
-    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, journal.key].forEach(function(k){
+    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, journal.key, 'nailiang_ledger_v1'].forEach(function(k){
       try { localStorage.removeItem(k); } catch (e) {}
     });
+    if (ledger && ledger.reset) ledger.reset();
     /* 配置恢复默认并同步表单（fillConfigForm 内部会重新 loadConfig） */
     fillConfigForm();
     setMode(settingsMode, false);   // 模式也恢复到默认值（本地内核）
@@ -11086,6 +12661,7 @@ function Viz(){
     lensWorkers = 0;
     primaryBridge = null;
     resetAiFull();
+    resetDeep();
   }
 
   /* ---------- 一次结果可渲染 ---------- */
@@ -11114,6 +12690,13 @@ function Viz(){
         pin.textContent = '已钉住 · 约 ' + left + ' 天后回访';
         pin.classList.add('is-pinned');
       }
+    }
+    if (mode !== 'ai'){
+      verdictCard.querySelectorAll('[data-ai-only]').forEach(function(el){ el.hidden = true; });
+    }
+    if (!window.speechSynthesis){
+      var sp = verdictCard.querySelector('[data-action="speak"]');
+      if (sp) sp.hidden = true;
     }
   }
 
@@ -11198,9 +12781,19 @@ function Viz(){
       baseUrl: cfg.baseUrl,
       apiKey: cfg.apiKey,
       model: cfg.model,
+      effort: cfg.effort,
       question: currentQuestion,
       systemPrompt: system,
       onStatus: function(t){ if (isPrimary && running) setStatus(t); },
+      onReasoning: function(t){
+        if (!isPrimary || !running) return;
+        st.rlen = (st.rlen || 0) + t.length;
+        var now = Date.now();
+        if (now - (st.tick || 0) > 150){
+          st.tick = now;
+          setThinkChip((isDeepCfg(cfg) ? 'DeepSeek 思考中 · ' : 'AI 思考中 · ') + (st.rlen / 1000).toFixed(1) + 'k 字');
+        }
+      },
       onDelta: function(t){
         st.text += t;
         if (id === lens) scheduleRender();
@@ -11208,6 +12801,7 @@ function Viz(){
       onDone: function(){
         st.state = 'done';
         st.bridge = null;
+        if (isPrimary && !(aiState && !aiState.settled)) setThinkChip('');
         if (!st.chat) st.chat = [];
         st.chat.push({ role:'assistant', content:st.text });
         if (isPrimary){
@@ -11231,6 +12825,7 @@ function Viz(){
           stopBtn.hidden = true;
           topProgress.classList.add('u-hidden');
           primaryBridge = null;
+          if (isPrimary) setThinkChip('');
           st.state = st.text.trim() ? 'done' : 'idle';
           if (st.text.trim() && !st.chat.some(function(m){ return m.role === 'assistant' && m.content === st.text; })){
             st.chat.push({ role:'assistant', content:st.text });
@@ -11242,6 +12837,7 @@ function Viz(){
         }
         st.state = 'error';
         st.err = info;
+        if (isPrimary) setThinkChip('');
         if (id === lens){
           paneReport.innerHTML = '<div class="report-err">这个视角没生成成功：' + esc(info.title) +
             '<br><span>点一下上面的「' + esc(meta ? meta.label : '') + '」可以重试；也可以先看别的视角。</span></div>';
@@ -11334,10 +12930,10 @@ function Viz(){
     return (h >>> 0).toString(36);
   }
   function aiFullCacheGet(q){
-    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:14e207f589:' + aiFullHash(q)) || 'null'); } catch (e){ return null; }
+    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:c4a5dfabbb:' + aiFullHash(q)) || 'null'); } catch (e){ return null; }
   }
   function aiFullCacheSet(q, data){
-    try { sessionStorage.setItem('nailiang_aifull_v2:14e207f589:' + aiFullHash(q), JSON.stringify(data)); } catch (e){}
+    try { sessionStorage.setItem('nailiang_aifull_v2:c4a5dfabbb:' + aiFullHash(q), JSON.stringify(data)); } catch (e){}
   }
   function resetAiFull(){
     if (aiState && aiState.bridges){
@@ -11378,12 +12974,24 @@ function Viz(){
     if (followupSuggest){ followupSuggest.hidden = true; followupSuggest.innerHTML = ''; }
   }
 
+  function isDeepCfg(cfg){
+    return !!(cfg && (/deepseek/i.test(String(cfg.model || '')) || /deepseek\.com/i.test(String(cfg.baseUrl || ''))));
+  }
+  function setThinkChip(text){
+    var el = $('thinkChip');
+    if (!el) return;
+    if (!text){ el.hidden = true; el.textContent = ''; return; }
+    el.hidden = false;
+    el.textContent = text;
+  }
+
   function startAiFull(question, cfg){
     var parts = aiFull.prompts(question, aiBase);
-    var st = { q: question, pending: 2, bridges: [], A: null, B: null, settled: false };
+    var st = { q: question, pending: 2, bridges: [], A: null, B: null, settled: false, rlen: 0, tick: 0, deep: isDeepCfg(cfg) };
     aiState = st;
     stopBtn.hidden = false;
-    setStatus('AI 正在生成 10 个环节…');
+    setStatus(st.deep ? 'DeepSeek 深度思考中（reasoning_effort: ' + (cfg.effort || 'max') + '）…' : 'AI 正在生成 10 个环节…');
+    setThinkChip(st.deep ? ('DeepSeek 思考中 · ' + (cfg.effort || 'max')) : 'AI 正在生成…');
     function settle(){
       st.pending--;
       if (st.pending > 0 || st.settled) return;
@@ -11396,8 +13004,17 @@ function Viz(){
       st.bridges.push(bridge);
       var acc = '';
       bridge.stream({
-        baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model,
+        baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
         systemPrompt: system, question: user,
+        onReasoning: function(t){
+          if (aiState !== st) return;
+          st.rlen += t.length;
+          var now = Date.now();
+          if (now - st.tick > 150){
+            st.tick = now;
+            setThinkChip((st.deep ? 'DeepSeek 思考中 · ' : 'AI 思考中 · ') + (st.rlen / 1000).toFixed(1) + 'k 字');
+          }
+        },
         onDelta: function(t){ if (aiState === st) acc += t; },
         onDone: function(){
           if (aiState !== st) return;
@@ -11431,6 +13048,8 @@ function Viz(){
       }
       aiFullCacheSet(st.q, { A: st.A, B: st.B });
     }
+    var lst = lensStore[lens];
+    if (!(lst && lst.state === 'streaming')) setThinkChip('');
   }
 
   function applyAiMerge(m){
@@ -11512,6 +13131,8 @@ function Viz(){
         '<p class="due-card__q">' + esc(it.q) + '</p>' +
         '<p class="due-card__v">当时的结论：' + esc(it.verdict || '—') + '</p>' +
         (it.plan ? '<p class="due-card__plan">你当时打算：' + esc(it.plan) + '</p>' : '') +
+        (it.myP ? '<p class="due-card__bet">你当时押 ' + esc(it.myPick || it.bestId || '') + ' · ' + it.myP + '% 会成' +
+          (it.bestP !== null && it.bestP !== undefined ? ' ｜ AI 押 ' + it.bestP + '%' : '') + '</p>' : '') +
         '<div class="due-card__ask">现在怎么样了？</div>' +
         '<div class="due-card__btns">' +
           '<button type="button" class="due-btn due-btn--good" data-action="dueMark" data-id="' + esc(it.id) + '" data-outcome="good">成了</button>' +
@@ -11538,9 +13159,31 @@ function Viz(){
     if (planEl) planEl.value = best ? (best.id + ' · ' + best.t) : '';
     journalDays = 30;
     markJournalDays();
+    renderJournalBet();
     var err = $('journalErr'); if (err) err.hidden = true;
     $('journalOverlay').classList.add('is-open');
     $('journalSheet').classList.add('is-open');
+  }
+  /* 押注：你押哪条路、几成把握（默认跟 AI 的最可能路与概率，可改） */
+  function clampBet(p){
+    p = Number(p);
+    if (!isFinite(p)) p = 60;
+    return Math.max(10, Math.min(95, Math.round(p / 5) * 5));
+  }
+  function renderJournalBet(){
+    var box = $('journalBetPaths');
+    if (!box || !lastResult) return;
+    var paths = lastResult.paths || [], best = paths[lastResult.prob.bestIdx] || paths[0];
+    if (!journalBetId || !paths.some(function(x){ return x.id === journalBetId; })) journalBetId = best ? best.id : '';
+    box.innerHTML = paths.map(function(x){
+      return '<button type="button" class="bet-path' + (x.id === journalBetId ? ' is-on' : '') +
+        '" data-action="journalBetPick" data-id="' + esc(x.id) + '" aria-pressed="' + (x.id === journalBetId ? 'true' : 'false') + '">' +
+        esc(x.id) + '</button>';
+    }).join('');
+    var ai = $('journalBetAi'), pv = $('journalBetP'), val = $('journalBetVal');
+    if (ai) ai.textContent = best ? ('AI 押 ' + best.id + ' · ' + best.p + '%') : 'AI 没给估计';
+    if (pv) pv.value = String(clampBet(best ? best.p : 60));
+    if (val) val.textContent = (pv ? pv.value : '60') + '%';
   }
   function closeJournal(){
     var o = $('journalOverlay'), sh = $('journalSheet');
@@ -11561,6 +13204,8 @@ function Viz(){
       verdict: best ? (best.id + ' · ' + best.t + '（' + best.p + '%）') : '',
       bestId: best ? best.id : '',
       bestP: best ? best.p : null,
+      myPick: journalBetId || (best ? best.id : ''),
+      myP: (function(){ var el = $('journalBetP'); return el ? parseInt(el.value, 10) : null; })(),
       domain: a.domain || '',
       domainName: a.domainName || '',
       mode: mode
@@ -11655,6 +13300,7 @@ function Viz(){
     if (cached && (cached.A || cached.B)){
       var m = aiFull.merge(cached.A, cached.B, aiBase);
       applyAiMerge(m);
+      setThinkChip('');
       setStatus('AI 已生成全部环节（沿用本次会话的缓存）', 'done');
     } else {
       /* 报告镜头需要一份上下文（本地骨架即可），等 AI 全量回来再整体替换 */
@@ -11713,6 +13359,7 @@ function Viz(){
       baseUrl: cfg.baseUrl,
       apiKey: cfg.apiKey,
       model: cfg.model,
+      effort: cfg.effort,
       messages: chatHistory.slice(),
       systemPrompt: system,
       onStatus: function(t){ setStatus(t); },
@@ -11782,6 +13429,13 @@ function Viz(){
     followupZone.hidden = !show;
     if (followupSuggest && !show){ followupSuggest.hidden = true; followupSuggest.innerHTML = ''; }
     var jf = $('jumpFollowup'); if (jf) jf.hidden = !show;
+    if (secDeep) secDeep.hidden = !show;
+    if (!show){
+      if (reasonBox) reasonBox.hidden = true;
+      if (drillBox) drillBox.hidden = true;
+    } else {
+      renderDeep();
+    }
   }
 
   function renderLensGrid(){
@@ -11922,6 +13576,8 @@ function Viz(){
     $('pane-insight').innerHTML = viz.insightCards(lastResult);
     // 维度分诊：哪些节这次值得先看
     applyTriage();
+    // DeepSeek 深挖（仅 AI 模式）
+    renderDeep();
   }
 
   /* ---------- 维度分诊：按需出场 ----------
@@ -12039,6 +13695,416 @@ function Viz(){
         if (newLive) live.replaceWith(newLive);
       }
     }
+  }
+
+  /* ============================================================
+     DeepSeek 深挖（界面层）
+     慢想 / 深挖（专家会诊·算草稿·假设清单·约束翻转）/ 拆理由 / 排练
+     ============================================================ */
+  function resetDeep(){
+    [deepSlowBridge, deepDigBridge, reasonBridge, drillBridge].forEach(function(b){
+      if (b){ try { b.abort(); } catch (e) {} }
+    });
+    deepSlowBridge = null; deepDigBridge = null; reasonBridge = null; drillBridge = null;
+    deepSlow = { state:'idle', reason:'', data:null, err:null };
+    deepDig = { state:'idle', data:null, err:null, vals:{} };
+    deepAssumed = {};
+    reasonSt = { open:false, state:'idle', text:'', data:null, err:null };
+    drill = { open:false, state:'idle', role:'', openers:[], tip:'', history:[], round:0, review:null, err:null, draft:'', retry:'' };
+    if (paneDeep) paneDeep.innerHTML = '';
+    if (reasonBox){ reasonBox.hidden = true; reasonBox.innerHTML = ''; }
+    if (drillBox){ drillBox.hidden = true; drillBox.innerHTML = ''; }
+    setThinkChip('');
+  }
+
+  function renderDeep(){
+    if (!paneDeep || mode !== 'ai' || !lastResult) return;
+    if (aiState && !aiState.settled){
+      paneDeep.innerHTML = '<div class="deep-card"><div class="deep-wait">等主推演落地后，就能让 DeepSeek 再往深想…</div></div>';
+      return;
+    }
+    paneDeep.innerHTML = deep.slowHTML(deepSlow, lastResult) +
+      deep.digHTML(deepDig, deepAssumed, lastResult) +
+      '<div class="deep-ledger" id="deepLedger">' + esc(ledger.line()) + '</div>';
+  }
+
+  /* 花费账本：设置面板 + 深挖区脚的同一行字 */
+  function renderLedger(){
+    var box = $('ledgerBox');
+    if (box){
+      var t = ledger.total();
+      box.innerHTML = '<div class="ledger-box__top"><span>花费账本</span>' +
+        '<button type="button" class="btn btn--ghost btn--sm" data-action="ledgerReset">清零</button></div>' +
+        '<div class="ledger-box__line">' + esc(ledger.line()) + '</div>' +
+        '<div class="ledger-box__line">累计 ' + (t.calls || 0) + ' 次调用 · 约 ' + ledger.money(t.cost) +
+        ' · 输入 ' + ledger.tokens(t['in']) + ' / 输出 ' + ledger.tokens(t.out) + ' tokens' +
+        (t.reason ? '（其中思考 ' + ledger.tokens(t.reason) + '）' : '') + '</div>' +
+        '<div class="ledger-box__hint">按 DeepSeek 峰时价估算（缓存命中 $0.006 / 未命中 $0.30 / 输出 $1.20 每百万 token，汇率 7.1），不是官方账单。</div>';
+    }
+    var dl = $('deepLedger');
+    if (dl) dl.textContent = ledger.line();
+  }
+  document.addEventListener('nl-ledger', renderLedger);
+
+  /* ---------- 慢想：初判 → 自我反驳 → 修正 ---------- */
+  function deepSlowRun(){
+    if (mode !== 'ai' || !lastResult) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    if (deepSlowBridge){ try { deepSlowBridge.abort(); } catch (e) {} deepSlowBridge = null; }
+    deepSlow = { state:'run', reason:'', data:null, err:null };
+    renderDeep();
+    var pr = deep.slowPrompt(currentQuestion, lastResult);
+    var bridge = new AIBridge(); deepSlowBridge = bridge;
+    var acc = '', rlen = 0, lastPaint = 0;
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      systemPrompt: pr.system, question: pr.user,
+      onReasoning: function(t){
+        rlen += t.length;
+        deepSlow.reason += t;
+        var now = Date.now();
+        if (now - lastPaint > 120){
+          lastPaint = now;
+          var bodyEl = document.querySelector('#deepSlow .thinklog__body');
+          var cntEl = document.querySelector('#deepSlow .thinklog__count');
+          if (bodyEl){ bodyEl.textContent = deepSlow.reason; bodyEl.scrollTop = bodyEl.scrollHeight; }
+          if (cntEl) cntEl.textContent = String(rlen);
+        }
+      },
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        deepSlowBridge = null;
+        var data = deep.cleanSlow(deep.parse(acc), lastResult);
+        if (!data){
+          deepSlow = { state:'error', reason: deepSlow.reason, data:null, err:{ title:'慢想没返回可用结果', lines:['可以再点一次「重试」。'] } };
+          renderDeep(); return;
+        }
+        deepSlow = { state:'done', reason: deepSlow.reason, data:data, err:null };
+        renderDeep();
+      },
+      onError: function(info){
+        deepSlowBridge = null;
+        if (info.type === 'abort'){ deepSlow = { state:'idle', reason:'', data:null, err:null }; renderDeep(); return; }
+        deepSlow = { state:'error', reason: deepSlow.reason, data:null, err:info };
+        renderDeep();
+      }
+    });
+  }
+
+  /* ---------- 深挖：专家会诊 + 算草稿 + 假设清单 + 约束翻转 ---------- */
+  function deepDigRun(){
+    if (mode !== 'ai' || !lastResult) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    if (deepDigBridge){ try { deepDigBridge.abort(); } catch (e) {} deepDigBridge = null; }
+    deepDig = { state:'run', data:null, err:null, vals:{} };
+    deepAssumed = {};
+    renderDeep();
+    var pr = deep.digPrompt(currentQuestion, lastResult);
+    var bridge = new AIBridge(); deepDigBridge = bridge;
+    var acc = '';
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      systemPrompt: pr.system, question: pr.user,
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        deepDigBridge = null;
+        var data = deep.cleanDig(deep.parse(acc), lastResult);
+        if (!data){
+          deepDig = { state:'error', data:null, err:{ title:'深挖没返回可用结果', lines:['可以再点一次「重试」。'] }, vals:{} };
+          renderDeep(); return;
+        }
+        deepDig = { state:'done', data:data, err:null, vals:{} };
+        renderDeep();
+      },
+      onError: function(info){
+        deepDigBridge = null;
+        if (info.type === 'abort'){ deepDig = { state:'idle', data:null, err:null, vals:{} }; renderDeep(); return; }
+        deepDig = { state:'error', data:null, err:info, vals:{} };
+        renderDeep();
+      }
+    });
+  }
+
+  /* ---------- 拆我的理由 ---------- */
+  function renderReasonBox(){
+    if (!reasonBox) return;
+    reasonBox.hidden = !(mode === 'ai' && reasonSt.open);
+    if (!reasonBox.hidden) reasonBox.innerHTML = deep.reasonHTML(reasonSt);
+  }
+  function reasonOpenFn(){
+    if (mode !== 'ai') return;
+    reasonSt.open = true;
+    renderReasonBox();
+    var el = $('reasonInput');
+    if (el){ el.focus(); try { el.scrollIntoView({ block:'nearest' }); } catch (e) {} }
+  }
+  function reasonRun(){
+    if (mode !== 'ai' || !lastResult) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    var inp = $('reasonInput');
+    var txt = inp ? String(inp.value || '').trim() : String(reasonSt.text || '').trim();
+    if (!txt){
+      reasonSt.state = 'error'; reasonSt.text = txt;
+      reasonSt.err = { title:'先写下你的理由', lines:['比如：我想干，因为不想再看老板脸色。'] };
+      renderReasonBox(); return;
+    }
+    if (reasonBridge){ try { reasonBridge.abort(); } catch (e) {} reasonBridge = null; }
+    reasonSt = { open:true, state:'run', text:txt, data:null, err:null };
+    renderReasonBox();
+    var pr = deep.reasonPrompt(currentQuestion, lastResult, txt);
+    var bridge = new AIBridge(); reasonBridge = bridge;
+    var acc = '';
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      systemPrompt: pr.system, question: pr.user,
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        reasonBridge = null;
+        var data = deep.cleanReason(deep.parse(acc));
+        if (!data){
+          reasonSt.state = 'error'; reasonSt.err = { title:'没审出可用结果', lines:['可以再点一次「审一审」。'] };
+          renderReasonBox(); return;
+        }
+        reasonSt.state = 'done'; reasonSt.data = data; renderReasonBox();
+      },
+      onError: function(info){
+        reasonBridge = null;
+        if (info.type === 'abort'){ reasonSt.state = 'idle'; renderReasonBox(); return; }
+        reasonSt.state = 'error'; reasonSt.err = info; renderReasonBox();
+      }
+    });
+  }
+
+  /* ---------- 排练：怎么谈（三轮对练 + 复盘） ---------- */
+  function renderDrill(){
+    if (!drillBox) return;
+    drillBox.hidden = !(mode === 'ai' && drill.open);
+    if (!drillBox.hidden) drillBox.innerHTML = deep.drillHTML(drill);
+  }
+  function drillOpenFn(){
+    if (mode !== 'ai' || !lastResult) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    if (drillBridge){ try { drillBridge.abort(); } catch (e) {} drillBridge = null; }
+    drill = { open:true, state:'loading', role:'', openers:[], tip:'', history:[], round:0, review:null, err:null, draft:'', retry:'open' };
+    renderDrill();
+    var pr = deep.drillOpenersPrompt(currentQuestion, lastResult);
+    var bridge = new AIBridge(); drillBridge = bridge;
+    var acc = '';
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      systemPrompt: pr.system, question: pr.user,
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        drillBridge = null;
+        var o = deep.cleanOpeners(deep.parse(acc));
+        if (!o){
+          drill.state = 'error'; drill.retry = 'open';
+          drill.err = { title:'排练开场没返回可用结果', lines:['可以再点一次「重试」。'] };
+          renderDrill(); return;
+        }
+        drill.state = 'pick'; drill.role = o.role; drill.openers = o.openers; drill.tip = o.tip;
+        renderDrill();
+      },
+      onError: function(info){
+        drillBridge = null;
+        if (info.type === 'abort'){ drill.state = 'idle'; renderDrill(); return; }
+        drill.state = 'error'; drill.retry = 'open'; drill.err = info; renderDrill();
+      }
+    });
+  }
+  function drillPickFn(i){
+    if (drill.state !== 'pick') return;
+    var line = drill.openers[i];
+    if (!line) return;
+    drill.history = [{ role:'assistant', content: line }];
+    drill.state = 'chat'; drill.round = 0; drill.draft = '';
+    renderDrill();
+    var inp = $('drillInput'); if (inp) inp.focus();
+  }
+  function drillSendFn(){
+    if (drill.state !== 'chat') return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    var inp = $('drillInput');
+    var txt = String(inp ? inp.value : (drill.draft || '')).trim();
+    if (!txt){ return; }
+    drill.history.push({ role:'user', content: txt });
+    drill.round = (drill.round || 0) + 1;
+    drill.draft = '';
+    if (drill.round >= 3){ drillReviewFn(); return; }
+    drill.state = 'sending';
+    renderDrill();
+    var sys = deep.drillRoleSystem(drill.role, currentQuestion);
+    var msgs = [{ role:'system', content: sys }];
+    drill.history.forEach(function(m){ msgs.push({ role: m.role, content: m.content }); });
+    var bridge = new AIBridge(); drillBridge = bridge;
+    var acc = '';
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      messages: msgs, systemPrompt: sys,
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        drillBridge = null;
+        var reply = String(acc || '').replace(/\s+/g, ' ').trim();
+        if (!reply) reply = '……';
+        drill.history.push({ role:'assistant', content: reply.slice(0, 120) });
+        drill.state = 'chat';
+        renderDrill();
+      },
+      onError: function(info){
+        drillBridge = null;
+        if (info.type === 'abort'){ drill.history.pop(); drill.round = Math.max(0, drill.round - 1); drill.draft = txt; drill.state = 'chat'; renderDrill(); return; }
+        /* 失败了：把这条退回去，用户改一改再发，避免重复计轮 */
+        drill.history.pop(); drill.round = Math.max(0, drill.round - 1);
+        drill.draft = txt; drill.state = 'chat';
+        drill.err = info;
+        renderDrill();
+        var inp2 = $('drillInput'); if (inp2) inp2.focus();
+      }
+    });
+  }
+  function drillReviewFn(){
+    if (mode !== 'ai' || !lastResult) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+    if (drillBridge){ try { drillBridge.abort(); } catch (e) {} drillBridge = null; }
+    drill.state = 'reviewrun'; drill.err = null; drill.retry = 'review';
+    renderDrill();
+    var sys = deep.drillReviewPrompt();
+    var msgs = [{ role:'system', content: sys }];
+    drill.history.forEach(function(m){ msgs.push({ role: m.role, content: m.content }); });
+    msgs.push({ role:'user', content:'（先停一下，按教练身份复盘刚才这场对话，严格输出复盘 JSON。）' });
+    var bridge = new AIBridge(); drillBridge = bridge;
+    var acc = '';
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+      messages: msgs, systemPrompt: sys,
+      onDelta: function(t){ acc += t; },
+      onDone: function(){
+        drillBridge = null;
+        var rv = deep.cleanReview(deep.parse(acc));
+        if (!rv){
+          drill.state = 'error'; drill.retry = 'review';
+          drill.err = { title:'复盘没返回可用结果', lines:['可以再点一次「重试」。'] };
+          renderDrill(); return;
+        }
+        drill.state = 'review'; drill.review = rv;
+        renderDrill();
+      },
+      onError: function(info){
+        drillBridge = null;
+        if (info.type === 'abort'){ drill.state = 'chat'; renderDrill(); return; }
+        drill.state = 'error'; drill.retry = 'review'; drill.err = info;
+        renderDrill();
+      }
+    });
+  }
+  function drillCloseFn(){
+    if (drillBridge){ try { drillBridge.abort(); } catch (e) {} drillBridge = null; }
+    drill = { open:false, state:'idle', role:'', openers:[], tip:'', history:[], round:0, review:null, err:null, draft:'', retry:'' };
+    renderDrill();
+  }
+
+  /* ---------- 决策小票 ---------- */
+  function openTicket(){
+    if (!lastResult) return;
+    var rec = journal.list().filter(function(x){ return x.q === currentQuestion; })[0];
+    try {
+      var url = ticket.draw(lastResult, {
+        question: currentQuestion,
+        myPick: rec && rec.myP ? rec.myPick : '',
+        myP: rec && rec.myP ? rec.myP : null
+      });
+      var img = $('ticketImg'), dl = $('ticketDownload');
+      if (img) img.src = url;
+      if (dl) dl.href = url;
+      var ov = $('ticketOverlay'), sh = $('ticketSheet');
+      if (ov) ov.classList.add('is-open');
+      if (sh) sh.classList.add('is-open');
+    } catch (e){ setStatus('小票生成失败', 'error'); }
+  }
+  function closeTicket(){
+    var ov = $('ticketOverlay'), sh = $('ticketSheet');
+    if (ov) ov.classList.remove('is-open');
+    if (sh) sh.classList.remove('is-open');
+  }
+
+  /* ---------- 朗读结论（30 秒口播） ---------- */
+  function speakVerdict(){
+    if (!window.speechSynthesis || !lastResult) return;
+    var synth = window.speechSynthesis;
+    if (speaking){ try { synth.cancel(); } catch (e) {} speaking = false; return; }
+    var p = lastResult.prob, paths = lastResult.paths || [], best = paths[p.bestIdx] || paths[0];
+    if (!best) return;
+    var aiV = (lastResult.__ai && lastResult.__ai.verdict) || {};
+    var txt = (aiV.headline ? aiV.headline + '。' : '') +
+      '最可能是 ' + best.id + '，' + best.p + '%。' + (best.t || '') + '。' +
+      (aiV.note || aiV.honest || '这些数字是估计，补一条新信息就会变。');
+    try {
+      var u = new SpeechSynthesisUtterance(txt);
+      u.lang = 'zh-CN'; u.rate = 1.02;
+      u.onend = function(){ speaking = false; };
+      u.onerror = function(){ speaking = false; };
+      speaking = true;
+      synth.cancel();
+      synth.speak(u);
+    } catch (e){ speaking = false; }
+  }
+
+  /* ---------- 按住说话（Web Speech API，支持才显示） ---------- */
+  function initVoice(){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var row = $('voiceRow'), btn = $('voiceBtn'), hint = $('voiceHint');
+    if (!SR || !row || !btn || !promptInput) return;
+    row.hidden = false;
+    var rec = null, on = false, base = '';
+    function setHint(t){ if (hint) hint.textContent = t; }
+    function resetBtn(){ btn.classList.remove('is-live'); btn.innerHTML = '<span class="voice-btn__dot" aria-hidden="true"></span>按住说话'; }
+    function stop(){
+      if (rec){ try { rec.stop(); } catch (e) {} }
+      on = false; resetBtn();
+    }
+    function start(e){
+      if (e && e.preventDefault) e.preventDefault();
+      if (on) return;
+      on = true; base = promptInput.value || '';
+      try {
+        try { if (e && e.pointerId !== undefined) btn.setPointerCapture(e.pointerId); } catch (err) {}
+        rec = new SR();
+        rec.lang = 'zh-CN'; rec.continuous = true; rec.interimResults = true;
+        rec.onresult = function(ev){
+          var txt = '';
+          for (var i = ev.resultIndex; i < ev.results.length; i++){
+            var r = ev.results[i];
+            if (r && r[0]) txt += r[0].transcript || '';
+          }
+          promptInput.value = (base + (base ? ' ' : '') + txt).slice(0, 600);
+          var pe = $('promptError'); if (pe) pe.hidden = true;
+        };
+        rec.onerror = function(ev){
+          setHint(ev && ev.error === 'not-allowed' ? '没拿到麦克风权限，到浏览器里允许一下' : '没听清，再按一次试试');
+        };
+        rec.onend = function(){
+          if (on) setHint('说完了，点「开始推演」');
+          on = false; resetBtn();
+        };
+        rec.start();
+        btn.classList.add('is-live');
+        btn.innerHTML = '<span class="voice-btn__dot" aria-hidden="true"></span>松开结束';
+        setHint('正在听…松开结束');
+      } catch (err){
+        on = false; resetBtn();
+        setHint('这个浏览器暂时用不了语音输入，直接打字吧');
+      }
+    }
+    btn.addEventListener('pointerdown', start);
+    btn.addEventListener('pointerup', stop);
+    btn.addEventListener('pointercancel', stop);
+    btn.addEventListener('contextmenu', function(e){ e.preventDefault(); });
   }
 
   /* ---------- 模式切换 ----------
@@ -12323,6 +14389,7 @@ function Viz(){
         running = false;
         topProgress.classList.add('u-hidden');
         stopBtn.hidden = true;
+        setThinkChip('');
         setStatus('已停止', 'stopped');
         var stStop = lensStore[lens];
         if (stStop && stStop.text.trim()) copyBtn.hidden = false;
@@ -12369,6 +14436,45 @@ function Viz(){
       case 'copy': copyResult(); break;
       case 'export': exportResult(); break;
       case 'onlyVerdict': toggleOnlyVerdict(); break;
+
+      /* ---------- DeepSeek 深挖 ---------- */
+      case 'deepGo':
+        renderDeep();
+        scrollToSection('secDeep');
+        break;
+      case 'deepSlow': deepSlowRun(); break;
+      case 'deepDig': deepDigRun(); break;
+      case 'assumeCheck':
+        var aiIdx = parseInt(el.getAttribute('data-i'), 10) || 0;
+        deepAssumed[aiIdx] = !deepAssumed[aiIdx];
+        renderDeep();
+        break;
+      case 'ticketOpen': openTicket(); break;
+      case 'closeTicket': closeTicket(); break;
+      case 'speak': speakVerdict(); break;
+      case 'reasonOpen': reasonOpenFn(); break;
+      case 'reasonClose': reasonSt.open = false; renderReasonBox(); break;
+      case 'reasonRun': reasonRun(); break;
+      case 'drillOpen': drillOpenFn(); break;
+      case 'drillPick': drillPickFn(parseInt(el.getAttribute('data-i'), 10) || 0); break;
+      case 'drillSend': drillSendFn(); break;
+      case 'drillReview': drillReviewFn(); break;
+      case 'drillClose': drillCloseFn(); break;
+      case 'drillRetry':
+        if (drill.retry === 'review') drillReviewFn(); else drillOpenFn();
+        break;
+      case 'journalBetPick':
+        journalBetId = el.getAttribute('data-id') || '';
+        document.querySelectorAll('#journalBetPaths .bet-path').forEach(function(b){
+          var onB = b.getAttribute('data-id') === journalBetId;
+          b.classList.toggle('is-on', onB);
+          b.setAttribute('aria-pressed', onB ? 'true' : 'false');
+        });
+        break;
+      case 'ledgerReset':
+        ledger.reset();
+        renderLedger();
+        break;
 
       case 'extraWho':
         var wPressed = el.getAttribute('aria-pressed') === 'true';
@@ -12469,6 +14575,25 @@ function Viz(){
       var sOut = $('shopOut');
       if (sOut) sOut.innerHTML = viz.shopResult(readShopInputs());
     }
+    if (e.target && e.target.classList && e.target.classList.contains('math-in')){
+      var mk = e.target.getAttribute('data-key');
+      if (mk && deepDig && deepDig.data && deepDig.data.math){
+        deepDig.vals[mk] = e.target.value;
+        var mo = $('mathOut');
+        if (mo) mo.innerHTML = deep.mathOutHTML(deepDig.data.math, deepDig.vals);
+      }
+    }
+    if (e.target && e.target.id === 'drillInput'){
+      drill.draft = e.target.value;
+      e.target.style.height = 'auto';
+      e.target.style.height = Math.min(e.target.scrollHeight || 40, 110) + 'px';
+    }
+    if (e.target && e.target.id === 'journalBetP'){
+      var bv = $('journalBetVal'); if (bv) bv.textContent = e.target.value + '%';
+    }
+    if (e.target && e.target.id === 'reasonInput'){
+      reasonSt.text = e.target.value;
+    }
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-action') === 'sensSlide'){
       sensLevels[e.target.getAttribute('data-knob')] = parseInt(e.target.value, 10) || 0;
       recomputeSens();
@@ -12477,7 +14602,9 @@ function Viz(){
 
   document.addEventListener('keydown', function(e){
     if (e.key === 'Escape'){
+      var tSheet = $('ticketSheet');
       if (fabNav && fabNav.classList.contains('is-open')) closeNav();
+      else if (tSheet && tSheet.classList.contains('is-open')) closeTicket();
       else if (sheet.classList.contains('is-open')) closeSettings();
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target === fabPill){
@@ -12491,6 +14618,10 @@ function Viz(){
     if (e.key === 'Enter' && e.target && e.target.id === 'chessInput' && !e.shiftKey){
       e.preventDefault();
       chessSend();
+    }
+    if (e.key === 'Enter' && e.target && e.target.id === 'drillInput' && !e.shiftKey){
+      e.preventDefault();
+      drillSendFn();
     }
   });
 
@@ -13213,6 +15344,8 @@ function Viz(){
   fillConfigForm();
   setMode(settingsMode, false);   // 默认方式来自设置，出厂默认本地内核
   setReportShell(null, null);
+  initVoice();
+  renderLedger();
   renderDue();
   renderRecent();
   initRecentSwipe();
@@ -13579,7 +15712,7 @@ function Viz(){
     deepState = 'loading';
     elStatus.textContent = '正在载入深度内核…';
     var s = doc.createElement('script');
-    s.src = './deep-kernels.js?v=14e207f589';
+    s.src = './deep-kernels.js?v=c4a5dfabbb';
     s.async = true;
     s.onload = function(){
       deepState = deepReady() ? 'ready' : 'error';

@@ -3,8 +3,9 @@
    耐良 · 决策日志（本机 localStorage）
    推演完只是「想过」；钉住、到期回访、记下结果，才算「做过」。
    数据结构：
-     { id, q, ts, due, plan, verdict, bestId, bestP, domain, domainName,
-       mode, outcome: null|'good'|'bad'|'pending', note, closedAt }
+     { id, q, ts, due, plan, verdict, bestId, bestP, myPick, myP,
+       domain, domainName, mode, outcome: null|'good'|'bad'|'pending', note, closedAt }
+   myPick / myP = 钉住时用户自己押的那条路与把握（和 AI 的 bestId / bestP 对赌）
    ============================================================ */
 
 function Journal(){
@@ -42,6 +43,8 @@ function Journal(){
       verdict: String(rec.verdict || '').slice(0, 140),
       bestId: String(rec.bestId || ''),
       bestP: num(rec.bestP),
+      myPick: rec.myPick ? String(rec.myPick).slice(0, 4) : '',
+      myP: num(rec.myP),
       domain: String(rec.domain || ''),
       domainName: String(rec.domainName || ''),
       mode: rec.mode === 'ai' ? 'ai' : 'local',
@@ -125,5 +128,43 @@ function Journal(){
       text = '你当时平均押 ' + Math.round(avgPred) + '%，实际成了 ' + Math.round(rate) + '%——校准得不错。';
     }
     return { n:c.length, hit:hit, avgPred: avgPred === null ? null : Math.round(avgPred), rate: Math.round(rate), gap: gap, text: text };
+  };
+
+  /* 人机对赌记分牌：钉住时你押的把握 vs AI 的 bestP，回访结果出来后按 Brier 误差（越低越准）分胜负 */
+  this.duel = function(){
+    var c = this.closed().filter(function(x){
+      return x.myP !== null && x.myP !== undefined && x.bestP !== null && x.bestP !== undefined;
+    });
+    if (!c.length) return null;
+    var aiB = 0, myB = 0, aiWins = 0, myWins = 0, ties = 0, aiSum = 0, mySum = 0, hit = 0;
+    c.forEach(function(x){
+      var y = x.outcome === 'good' ? 1 : 0;
+      var ae = Math.pow(x.bestP / 100 - y, 2);
+      var me = Math.pow(x.myP / 100 - y, 2);
+      aiB += ae; myB += me; aiSum += x.bestP; mySum += x.myP; hit += y;
+      if (Math.abs(ae - me) < 1e-9) ties++;
+      else if (ae < me) aiWins++;
+      else myWins++;
+    });
+    var n = c.length;
+    var aiBrier = Math.round(aiB / n * 1000) / 1000;
+    var myBrier = Math.round(myB / n * 1000) / 1000;
+    var rate = Math.round(hit / n * 100);
+    var aiAvg = Math.round(aiSum / n), myAvg = Math.round(mySum / n);
+    var who;
+    if (n < 3){
+      who = '已经攒了 ' + n + ' 条对赌记录，满 3 条出正式记分牌。';
+    } else if (Math.abs(aiBrier - myBrier) < 0.02){
+      who = '这轮你和 AI 打平：两边都押在 ' + ((aiAvg + myAvg) / 2).toFixed(0) + '% 左右，实际成了 ' + rate + '%。';
+    } else if (myBrier < aiBrier){
+      who = '这轮你比 AI 准：你平均押 ' + myAvg + '%，AI 押 ' + aiAvg + '%，实际成了 ' + rate + '%——下次可以更信自己的判断。';
+    } else {
+      who = '这轮 AI 比你准：你平均押 ' + myAvg + '%，AI 押 ' + aiAvg + '%，实际成了 ' + rate + '%——下次押注前把把握往下收 10 个点。';
+    }
+    return {
+      n:n, aiWins:aiWins, myWins:myWins, ties:ties,
+      aiBrier:aiBrier, myBrier:myBrier,
+      aiAvg:aiAvg, myAvg:myAvg, rate:rate, text: who
+    };
   };
 }
