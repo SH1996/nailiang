@@ -6,15 +6,50 @@
     if (name === 'home'){ renderDue(); renderRecent(); }
   }
 
+  /* ---------- 弹层：统一做焦点进入 / 归还，键盘与读屏用户不会丢焦点 ---------- */
+  var dialogFocus = null;
+  function openDialog(ov, sh){
+    if (!ov || !sh) return;
+    dialogFocus = sh.contains(document.activeElement) ? null : document.activeElement;
+    ov.classList.add('is-open');
+    sh.classList.add('is-open');
+    var first = sh.querySelector('button:not([disabled]), input:not([disabled]), select, textarea, [href], [tabindex]:not([tabindex="-1"])');
+    if (first && first.focus){ try { first.focus({ preventScroll:true }); } catch (e) {} }
+  }
+  function closeDialog(ov, sh){
+    if (ov) ov.classList.remove('is-open');
+    if (sh) sh.classList.remove('is-open');
+    var back = dialogFocus;
+    dialogFocus = null;
+    if (back && back !== document.body && back.focus){ try { back.focus({ preventScroll:true }); } catch (e) {} }
+    /* 焦点不能留在已隐藏的弹层里：body 不可聚焦时直接 blur */
+    var active = document.activeElement;
+    if (active && sh && sh.contains(active) && active.blur){ try { active.blur(); } catch (e) {} }
+  }
+  /* 保存设置：本机存储不可用时给出可见提示，不静默丢配置 */
+  function settingsSave(close){
+    var ok = persistConfig();
+    var err = $('cfgErr');
+    if (!ok){
+      if (err){
+        err.textContent = '本机存储不可用（隐私模式或空间已满），设置只在本次打开期间有效。';
+        err.hidden = false;
+      }
+      setStatus('设置未保存', 'error');
+      return false;
+    }
+    if (err) err.hidden = true;
+    if (close) closeSettings();
+    return true;
+  }
+
   /* ---------- 设置面板 ---------- */
   function openSettings(){
     fillConfigForm();
-    overlay.classList.add('is-open');
-    sheet.classList.add('is-open');
+    openDialog(overlay, sheet);
   }
   function closeSettings(){
-    overlay.classList.remove('is-open');
-    sheet.classList.remove('is-open');
+    closeDialog(overlay, sheet);
     if (pendingStart){
       pendingStart = false;
       var q = promptInput.value.trim();
@@ -39,9 +74,23 @@
       return;
     }
     disarmClear();
-    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, journal.key, 'nailiang_ledger_v1'].forEach(function(k){
+    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, HOT_KEY, journal.key, 'nailiang_ledger_v1'].forEach(function(k){
       try { localStorage.removeItem(k); } catch (e) {}
     });
+    /* 会话内的 AI 结果缓存也一并清掉，避免「清完数据还能秒开旧结论」 */
+    try {
+      Object.keys(sessionStorage).forEach(function(k){
+        if (k.indexOf('nailiang_aifull_v2:') === 0) sessionStorage.removeItem(k);
+      });
+    } catch (e) {}
+    cloudRecords = [];
+    cloudError = '';
+    signalKeyForQuestion = '';
+    hotTimer && clearInterval(hotTimer);
+    hotTimer = 0;
+    scheduleHot();
+    refreshHot(false);
+    renderCloud();
     if (ledger && ledger.reset) ledger.reset();
     /* 配置恢复默认并同步表单（fillConfigForm 内部会重新 loadConfig） */
     fillConfigForm();

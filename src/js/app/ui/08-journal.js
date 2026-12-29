@@ -43,8 +43,7 @@
     markJournalDays();
     renderJournalBet();
     var err = $('journalErr'); if (err) err.hidden = true;
-    $('journalOverlay').classList.add('is-open');
-    $('journalSheet').classList.add('is-open');
+    openDialog($('journalOverlay'), $('journalSheet'));
   }
   /* 押注：你押哪条路、几成把握（默认跟 AI 的最可能路与概率，可改） */
   function clampBet(p){
@@ -68,9 +67,7 @@
     if (val) val.textContent = (pv ? pv.value : '60') + '%';
   }
   function closeJournal(){
-    var o = $('journalOverlay'), sh = $('journalSheet');
-    if (o) o.classList.remove('is-open');
-    if (sh) sh.classList.remove('is-open');
+    closeDialog($('journalOverlay'), $('journalSheet'));
     if (views.home.classList.contains('active')) renderDue();
   }
   function saveJournal(){

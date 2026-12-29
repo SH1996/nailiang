@@ -23,6 +23,7 @@ function Viz(){
   /* ---------- 0. 结论摘要 ----------
      一屏之内回答：最可能是哪条、多少概率、代价多大、这个结论有多稳 */
   this.verdict = function(result){
+    if (!result || !result.prob || !Array.isArray(result.paths) || !result.paths.length) return '';
     var p = result.prob, paths = result.paths;
     var best = paths[p.bestIdx] || paths[0];
     if (!best) return '';
@@ -174,6 +175,7 @@ function Viz(){
   /* ---------- 1. 先验 vs 后验概率对比条 ----------
      展示贝叶斯调整：灰条是先验，金条是后验，直观看到「证据如何改变判断」 */
   this.probChart = function(result){
+    if (!result || !result.prob || !Array.isArray(result.paths)) return '';
     var paths = result.paths, prob = result.prob;
     var priors = prob.priors, posts = prob.posteriors;
     var h = '<div class="viz-card">';
@@ -210,6 +212,7 @@ function Viz(){
   /* ---------- 2. 六维风险雷达图 ----------
      多条路径叠加，点击图例切换高亮；六维 = 财务/情绪/时间/机会/可逆/关系 */
   this.riskRadar = function(result, focusIdx){
+    if (!result || !Array.isArray(result.paths)) return '';
     var paths = result.paths, risks = result.risks;
     if (!risks || !risks.length) return '';
     var dims = NLData.RISK_DIMS;
@@ -291,6 +294,7 @@ function Viz(){
   /* ---------- 3. 往后推几步（可换路） ----------
      先给结论，再摊开四步；标出最便宜的回退点 */
   this.chainTimeline = function(result, focusIdx){
+    if (!result || !Array.isArray(result.paths)) return '';
     var chains = result.chains, paths = result.paths;
     if (!chains || !chains.length) return '';
     focusIdx = Math.max(0, Math.min(chains.length - 1, focusIdx || 0));
@@ -349,7 +353,7 @@ function Viz(){
   /* ---------- 4. 三情景卡片 ----------
      乐观/中性/悲观，概率来自情景引擎基于脆弱度的推导 */
   this.scenarioBoard = function(sc, result){
-    if (!sc) return '';
+    if (!sc || !result || !Array.isArray(result.paths)) return '';
     var h = '<div class="viz-card">';
     h += '<div class="viz-card__head"><span class="viz-card__title">情景压力测试</span>' +
          '<span class="viz-card__badge">条件于已选 ' + esc(sc.baseId) + '</span></div>';
@@ -378,6 +382,7 @@ function Viz(){
 
   /* ---------- 5. 信号看板（可勾选 + 持久化由 UI 层负责） ---------- */
   this.signalBoard = function(result, checkedMap){
+    if (!result || !Array.isArray(result.paths)) return '';
     var signals = result.signals;
     checkedMap = checkedMap || {};
     var h = '<div class="viz-card">';
@@ -413,7 +418,7 @@ function Viz(){
 
   /* ---------- 6. 敏感性：哪个假设一变，结论就变 ---------- */
   this.sensitivityPanel = function(sens, levels, liveResult, result){
-    if (!sens) return '';
+    if (!sens || !result || !Array.isArray(result.paths)) return '';
     levels = levels || {};
     /* 影响力太小（<3 个百分点）的假设不摆滑块：拖了也看不出变化，
        只会让人以为坏了。归到末尾一句话里。 */
@@ -492,6 +497,7 @@ function Viz(){
   /* ---------- 7. 内核透视：结论是怎么算出来的 ----------
      不罗列指标，按「读懂 → 参照 → 计算 → 可信度」四步讲人话 */
   this.insightCards = function(result){
+    if (!result || !Array.isArray(result.paths)) return '';
     var aiI = (result && result.__ai && result.__ai.insight) || null;
     if (aiI && aiI.steps && aiI.steps.length){
       var ah = '<div class="viz-card">';

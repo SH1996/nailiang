@@ -137,18 +137,18 @@
     var s = doc.createElement('script');
     s.src = './deep-kernels.js?v=__BUILD__';
     s.async = true;
-    s.onload = function(){
-      deepState = deepReady() ? 'ready' : 'error';
-      if (deepState !== 'ready') elStatus.textContent = '深度内核加载不完整，请刷新重试';
+    var timer = 0;
+    function settle(ok, msg){
+      clearTimeout(timer);
+      deepState = ok ? 'ready' : 'error';
+      if (!ok){ s.onload = null; s.onerror = null; elStatus.textContent = msg; }
       var ws = deepWaiters; deepWaiters = [];
-      for (var i = 0; i < ws.length; i++) ws[i](deepState === 'ready');
-    };
-    s.onerror = function(){
-      deepState = 'error';
-      elStatus.textContent = '深度内核加载失败，请检查网络后重试';
-      var ws = deepWaiters; deepWaiters = [];
-      for (var i = 0; i < ws.length; i++) ws[i](false);
-    };
+      for (var i = 0; i < ws.length; i++) ws[i](ok);
+    }
+    s.onload = function(){ settle(deepReady(), '深度内核加载不完整，点「重新检测」重试'); };
+    s.onerror = function(){ settle(false, '深度内核加载失败，请检查网络后点「重新检测」'); };
+    /* 弱网时 script 既不 load 也不 error：15 秒后明确报错，不让面板一直转圈 */
+    timer = setTimeout(function(){ settle(false, '深度内核加载超时，请检查网络后点「重新检测」'); }, 15000);
     doc.body.appendChild(s);
   }
 
@@ -184,6 +184,8 @@
     if (setOverlay) setOverlay.classList.remove('is-open');
     sheet.classList.add('is-open');
     if (overlay) overlay.classList.add('is-open');
+    var first = sheet.querySelector('button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])');
+    if (first && first.focus){ try { first.focus({ preventScroll:true }); } catch (e) {} }
     /* 首次打开才拉深度内核；加载完再跑检测（已经检测过则不重复跑） */
     withDeep(function(ok){
       if (ok && !running && !listEl.childElementCount) run();

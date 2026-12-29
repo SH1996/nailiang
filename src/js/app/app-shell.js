@@ -101,7 +101,7 @@
 
   /* ---------- 3. 视图方向 ---------- */
 
-  var ORDER = { 'view-home': 0, 'view-transition': 1, 'view-result': 2 };
+  var ORDER = { 'view-home': 0, 'view-transition': 1, 'view-result': 2, 'view-chess': 3 };
   var lastId = 'view-home';
   var DIR_CLASSES = ['enter-right', 'enter-left', 'enter-fade', 'no-anim'];
 

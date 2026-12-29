@@ -69,6 +69,7 @@ const jsOrder = [
   'app/ledger.js',
   'app/api.js',
   'app/lens.js',
+  'app/json.js',
   'app/ai-full.js',
   'app/journal.js',
   'app/deep.js',

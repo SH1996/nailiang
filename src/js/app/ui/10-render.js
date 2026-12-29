@@ -72,10 +72,12 @@
   }
 
   function renderRadar(){
+    if (!lastResult) return;
     $('pane-radar').innerHTML = viz.riskRadar(lastResult, radarFocus);
   }
 
   function renderSignals(){
+    if (!lastResult) return;
     // 按问题隔离勾选状态
     var key = String(currentQuestion).slice(0, 40);
     if (signalKeyForQuestion !== key){
@@ -87,6 +89,7 @@
   }
 
   function renderSens(){
+    if (!lastResult) return;
     if (sensLive === null){
       // 现状：直接用基线结果
       sensLive = { paths:lastResult.paths, posteriors:lastResult.prob.posteriors.slice(), bestIdx:lastResult.prob.bestIdx };

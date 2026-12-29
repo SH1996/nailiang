@@ -48,3 +48,23 @@
   #cfgModeSwitch.segmented{ display:flex; max-width:100%; }
   #cfgModeSwitch .segmented__item{ padding:0 10px; }
 }
+
+/* ===== 状态提示：设置未保存 / 云端读取失败 ===== */
+.settings-err{
+  margin:0 0 var(--sp-3);
+  padding:10px 12px;
+  border:1px solid var(--danger-400, #d97060);
+  border-radius:var(--r-sm, 8px);
+  background:rgba(217,112,96,.10);
+  color:var(--danger-400, #d97060);
+  font-size:var(--fs-sm, 13px);
+  line-height:1.5;
+}
+.settings-err[hidden]{ display:none; }
+.cloud-empty--warn{
+  color:var(--danger-400, #d97060);
+  border:1px dashed var(--danger-400, #d97060);
+  border-radius:var(--r-sm, 8px);
+  padding:8px 10px;
+  margin-top:6px;
+}

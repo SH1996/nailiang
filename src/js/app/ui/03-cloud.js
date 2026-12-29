@@ -33,10 +33,27 @@
       'X-GitHub-Api-Version': '2022-11-28'
     };
   }
+  var cloudError = '';       // 云端读取/删除失败的可见提示，不覆盖本机存档
+
+  /* 同源之外的 GitHub API 请求统一加超时：离线或网络卡住时不能让档案一直转圈。 */
+  function cloudFetch(url, opts){
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = setTimeout(function(){ if (ctl) { try { ctl.abort(); } catch (e) {} } }, 12000);
+    var o = opts || {};
+    if (ctl) o.signal = ctl.signal;
+    return fetch(url, o).then(function(res){
+      clearTimeout(timer);
+      return res;
+    }, function(err){
+      clearTimeout(timer);
+      throw err;
+    });
+  }
+
   /* 读取 history.json：返回 {records, sha}；不存在返回空数组。
      公开仓库无需 Token 即可读取——这是「换设备也能看存档」的基础。 */
   function cloudRead(cfg){
-    return fetch(cloudApi(cfg, CLOUD_FILE) + '?ref=main&t=' + Date.now(), {
+    return cloudFetch(cloudApi(cfg, CLOUD_FILE) + '?ref=main&t=' + Date.now(), {
       headers: cloudReadHeaders(cfg)
     }).then(function(res){
       if (res.status === 404) return { records:[], sha:null };
@@ -56,7 +73,7 @@
       branch: 'main'
     };
     if (sha) body.sha = sha;
-    return fetch(cloudApi(cfg, CLOUD_FILE), {
+    return cloudFetch(cloudApi(cfg, CLOUD_FILE), {
       method:'PUT', headers:cloudHeaders(cfg), body:JSON.stringify(body)
     }).then(function(res){
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -143,7 +160,8 @@
     if (jbox) jbox.innerHTML = journalArchiveHTML();
     /* 顶部状态条：明确告诉用户云端是否已连通、能否自动写入 */
     var head = '<div class="cloud-empty">☁ 云端存档' +
-      (canWrite ? ' · 自动同步已开启（换设备可见）' : ' · 可读取（自动存档需在设置填 Token）') + '</div>';
+      (canWrite ? ' · 自动同步已开启（换设备可见）' : ' · 可读取（自动存档需在设置填 Token）') + '</div>' +
+      (cloudError ? '<div class="cloud-empty cloud-empty--warn">' + esc(cloudError) + '</div>' : '');
     if (!cloudRecords.length){
       list.innerHTML = head + (local
         ? '<div class="cloud-empty">云端暂无记录，下面是你本机的存档：</div>' + local
@@ -164,6 +182,7 @@
   function cloudLoad(){
     var list = $('cloudList');
     if (!list) return;
+    cloudError = '';
     var cfg = loadConfig();
     /* 档案是公开仓库：无需 Token 就能读，换设备也能看。
        先尝试读云端；无论成功失败都把本机存档一并兜底展示，档案永不空白。 */
@@ -173,18 +192,17 @@
       renderCloud();
     }).catch(function(err){
       cloudRecords = [];
+      cloudError = '云端读取失败（网络、仓库或权限问题）；下面仍可查看本机存档，点「刷新」重试。';
       renderCloud();
     });
   }
   function openCloud(){
-    $('cloudOverlay').classList.add('is-open');
-    $('cloudSheet').classList.add('is-open');
+    openDialog($('cloudOverlay'), $('cloudSheet'));
     cloudOpened = true;
     cloudLoad();
   }
   function closeCloud(){
-    $('cloudOverlay').classList.remove('is-open');
-    $('cloudSheet').classList.remove('is-open');
+    closeDialog($('cloudOverlay'), $('cloudSheet'));
     cloudOpened = false;
   }
 

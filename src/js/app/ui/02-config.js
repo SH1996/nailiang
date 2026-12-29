@@ -201,7 +201,8 @@
     hotStatus.textContent = text;
     hotStatus.classList.toggle('is-live', !!live);
   }
-  /* 联网生成当下热点争议话题；失败返回 null，由调用方降级到兜底 */
+  /* 联网生成当下热点争议话题；失败返回 null，由调用方降级到兜底。
+     25 秒超时会真正 abort 请求，不留悬挂连接；DeepSeek 专有 tools 字段只发给 DeepSeek 接口。 */
   function fetchHotTopics(cfg){
     return new Promise(function(resolve){
       var url = String(cfg.baseUrl || DEFAULT_BASE).replace(/\/+$/, '') + '/chat/completions';
@@ -214,33 +215,46 @@
       var payload = {
         model: cfg.model || DEFAULT_MODEL,
         messages: [{ role:'system', content:sys }, { role:'user', content:'请给出今天的 10 个热点争议话题，严格按 JSON 数组输出。' }],
-        tools: [{ type:'deepseek_web_search', name:'deepseek_web_search' }],
         stream: false
       };
-      var timer = setTimeout(function(){ resolve(null); }, 25000);
+      if (/deepseek/i.test(String(cfg.model || '')) || /deepseek\.com/i.test(String(cfg.baseUrl || ''))){
+        payload.tools = [{ type:'deepseek_web_search', name:'deepseek_web_search' }];
+      }
+      var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = 0, done = false;
+      function finish(v){
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(v || null);
+      }
+      timer = setTimeout(function(){
+        if (ctl) { try { ctl.abort(); } catch (e) {} }
+        finish(null);
+      }, 25000);
       fetch(url, {
         method:'POST',
         headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + cfg.apiKey },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: ctl ? ctl.signal : undefined
       }).then(function(res){
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       }).then(function(data){
-        clearTimeout(timer);
         var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-        if (typeof content !== 'string') return resolve(null);
+        if (typeof content !== 'string') return finish(null);
         var m = content.match(/\[[\s\S]*\]/);
-        if (!m) return resolve(null);
+        if (!m) return finish(null);
         var arr = JSON.parse(m[0]);
-        if (!Array.isArray(arr)) return resolve(null);
+        if (!Array.isArray(arr)) return finish(null);
         var out = [];
         arr.forEach(function(x){
           if (x && typeof x.q === 'string' && x.q.trim()){
-            out.push({ tag: String(x.tag || '热点').trim(), q: x.q.trim() });
+            out.push({ tag: String(x.tag || '热点').trim().slice(0, 12), q: x.q.trim().slice(0, 160) });
           }
         });
-        resolve(out.length >= 3 ? out.slice(0, 14) : null);
-      }).catch(function(){ clearTimeout(timer); resolve(null); });
+        finish(out.length >= 3 ? out.slice(0, 14) : null);
+      }).catch(function(){ finish(null); });
     });
   }
   function refreshHot(force){

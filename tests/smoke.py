@@ -7,12 +7,14 @@
 
 覆盖：默认本地模式 / 桌面聚焦不藏按钮 / 键盘高度模拟 / 词典按需加载 /
 深度内核按需加载 / 报告文案拼接 / 复制导出 / 离线可用 / XSS 转义 /
-响应式无横向溢出 / CSP 无违规。
+响应式无横向溢出 / CSP 无违规 / 宽松 JSON 解析 / 对弈模式端到端 /
+弹层焦点 / 云端与设置失败反馈 / 清除本机数据（共 170 项）。
 """
 import asyncio
 import http.server
 import json
 import os
+import re
 import socketserver
 import sys
 import threading
@@ -1270,6 +1272,208 @@ async def main():
               salv["t4"] == "860" and salv["t5"] == "1.2M", salv)
         check("全过程无横向溢出 / 无 CSP 违规 / 无控制台错误",
               k3["overflow"] == 0 and k3["csp"] == 0 and len(logs) == 0, (logs[:2], k3["overflow"]))
+        await ctx.close()
+
+        # ---------- K. 全模块补全：宽松解析 / 对弈 / 弹层 / 清除 / 云端失败 ----------
+        print("\n[K] 全模块补全：宽松解析 / 对弈 / 弹层 / 清除 / 云端失败")
+        sw_src = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
+        check("SW 预缓存词典，首次打开后断网也能本地推演", "'./dict.js?v=" in sw_src)
+
+        seen_k = []
+        cloud_fail = {"on": False}
+
+        async def chat_k(route):
+            try:
+                body = json.loads(route.request.post_data or "{}")
+            except Exception:
+                body = {}
+            seen_k.append(body)
+            msgs = body.get("messages") or [{}]
+            sys = msgs[0].get("content", "") if msgs else ""
+            last = msgs[-1].get("content", "") if msgs else ""
+            if "棋盘上的执黑棋手" in sys:
+                if "这盘棋已经终局" in last:
+                    content = json.dumps({"title": "答得实，走通了", "summary": "三答都给了具体数字，退路也交代清楚。", "advice": "把 8 万存款按每月支出列一张表。"}, ensure_ascii=False)
+                else:
+                    opening = len(msgs) <= 2
+                    content = json.dumps({"move": "问底牌", "read": "" if opening else "答得实，有数字。",
+                        "label": "开局" if opening else "扎实", "delta": 0 if opening else 12,
+                        "question": "你现在手上有多少能撑住试错的存款？", "why": "现金流决定能不能等。"}, ensure_ascii=False)
+            elif "（第 2 组，共 2 组）" in sys:
+                content = json.dumps(AI_B, ensure_ascii=False)
+            elif "第 1 组（共 2 组）" in sys:
+                content = json.dumps(AI_A, ensure_ascii=False)
+            elif "慢想引擎" in sys:
+                content = json.dumps(SLOW_J, ensure_ascii=False)
+            elif "深挖引擎" in sys:
+                content = json.dumps(DIG_J, ensure_ascii=False)
+            elif "拆理由" in sys:
+                content = json.dumps(REASON_J, ensure_ascii=False)
+            elif "跳出角色做复盘" in sys:
+                content = json.dumps(REVIEW_J, ensure_ascii=False)
+            elif "对方最可能先甩出来的话" in sys:
+                content = json.dumps(OPEN_J, ensure_ascii=False)
+            elif "冷静的决策推演师" in sys:
+                content = "## 一、先稳住\n\n模拟报告正文。\n"
+            elif "热点选题" in sys:
+                content = "[]"
+            else:
+                content = "模拟回复：先把账算清。"
+            sse = "data: " + json.dumps({"choices": [{"delta": {"content": content}}]}, ensure_ascii=False) + "\n"
+            sse += "data: " + json.dumps({"choices": [], "usage": {"prompt_tokens": 100, "completion_tokens": 200, "total_tokens": 300}}, ensure_ascii=False) + "\n"
+            sse += "data: [DONE]\n\n"
+            await route.fulfill(status=200, headers={"content-type": "text/event-stream"}, body=sse)
+
+        async def github_k(route):
+            if cloud_fail["on"]:
+                await route.fulfill(status=500, headers={"content-type": "application/json"}, body='{"message":"boom"}')
+            else:
+                await route.fulfill(status=200, headers={"content-type": "application/json"}, body='{"content":"","sha":"x"}')
+
+        ctx, page, logs, reqs = await new_page(browser, MOBILE)
+        await ctx.add_init_script("""try { localStorage.setItem('nailiang_settings_v1', JSON.stringify({
+            baseUrl:'https://mock.local/v1', apiKey:'sk-test', model:'deepseek-flash', theme:'ink',
+            prefetch:false, mode:'ai', effort:'high'})); } catch(e) {}""")
+        await page.route("**/chat/completions", chat_k)
+        await page.route("**/api.github.com/**", github_k)
+        await page.goto(base, wait_until="load")
+        await page.wait_for_timeout(600)
+
+        loose = await page.evaluate("""() => {
+          const full = JSON.stringify({verdict:{best:'B'},paths:[1,2],note:'怕现金流'});
+          const cut = full.slice(0, full.length - 2);
+          const a = new AiFull().parse(cut);
+          const d = new Deep().parse(full.slice(0, full.indexOf('怕现金流') + 2));
+          const v = new Viz();
+          let safe = true;
+          try { v.verdict(null); v.probChart(null); v.riskRadar(null); v.chainTimeline(null);
+                v.scenarioBoard({}, null); v.signalBoard(null); v.sensitivityPanel({}, {}, null, null);
+                v.insightCards(null); } catch(e) { safe = false; }
+          const shop = new ShopCalc().compute({fixed:-3000,price:8,cost:3.5,vol:-100,invest:-1});
+          return {a:!!a, best:(a||{}).verdict && a.verdict.best, note:(d||{}).note,
+                  safe:safe, shopOk:shop.ok, beDay:shop.beDay, vol:shop.vol};
+        }""")
+        check("宽松解析全站共用：A 组截断 JSON 也能抢救", loose["a"] and loose["best"] == "B", loose)
+        check("宽松解析全站共用：深挖半个字符串补回", (loose["note"] or "").startswith("怕现"), loose)
+        check("可视化库对空结果不抛异常", loose["safe"], loose)
+        check("保本算账拒绝负数输入（钳制为 0）", loose["shopOk"] and loose["beDay"] >= 0 and loose["vol"] == 0, loose)
+
+        # 弹层焦点：打开设置焦点进入，Escape 关闭后归还
+        await page.evaluate("() => document.querySelector('[data-action=\"settings\"]').click()")
+        await page.wait_for_timeout(200)
+        focus_in = await page.evaluate("() => !!document.activeElement.closest('#settingsSheet')")
+        await page.keyboard.press("Escape")
+        await page.wait_for_timeout(200)
+        focus_out = await page.evaluate("() => ({open:document.getElementById('settingsSheet').classList.contains('is-open'), inside:!!document.activeElement.closest('#settingsSheet')})")
+        check("弹层焦点管理：打开进入、Escape 关闭并归还", focus_in and not focus_out["open"] and not focus_out["inside"], (focus_in, focus_out))
+
+        # 本地推演后的视觉交互（AI 模式结果页）
+        await page.fill("#promptInput", "我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。")
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await page.wait_for_function("() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && !!document.querySelector('.verdict__src')", timeout=30000)
+        await page.wait_for_timeout(500)
+
+        # 重新推演途中点旧结果页按钮：以前会空值崩溃
+        before_err = len(logs)
+        await page.evaluate("""() => {
+          document.querySelector('[data-action="start"]').click();
+          const b = document.querySelector('[data-action="radarFocus"]');
+          if (b) b.click();
+          const s = document.querySelector('[data-action="sensReset"]');
+          if (s) s.click();
+        }""")
+        await page.wait_for_timeout(700)
+        check("新推演途中点旧结果按钮不崩溃", len(logs) == before_err, logs[before_err:before_err + 3])
+        await page.evaluate("() => document.querySelector('[data-action=\"back\"]').click()")
+        await page.wait_for_timeout(300)
+        await page.fill("#promptInput", "我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。")
+        await page.click('[data-action="start"]')
+        await page.wait_for_function("() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && !!document.querySelector('.verdict__src')", timeout=30000)
+        await page.wait_for_timeout(400)
+
+        # 对弈模式端到端：选对手 → 开局 → 三答 → 破局终局 → 复盘 → 返回
+        await page.evaluate("() => document.getElementById('chessCta').click()")
+        await page.wait_for_timeout(300)
+        check("对弈：三种陪练可选", await page.locator('[data-action="chessPick"]').count() == 3)
+        await page.evaluate("() => document.querySelector('[data-action=\"chessPick\"][data-style=\"ledger\"]').click()")
+        await page.evaluate("() => document.querySelector('[data-action=\"chessStart\"]').click()")
+        await page.wait_for_selector("#chessFeed .cmove--ai", timeout=15000)
+        prob0 = await page.evaluate("() => document.getElementById('chessProb').innerText")
+        check("对弈：开局 50% 且 AI 先发问", prob0.strip().startswith("50"), prob0)
+        for i in range(3):
+            await page.fill("#chessInput", "手上有 8 万存款，每月支出约 6500，已试过两单。")
+            await page.evaluate("() => document.querySelector('[data-action=\"chessSend\"]').click()")
+            await page.wait_for_timeout(700)
+        prob_end = await page.evaluate("() => document.getElementById('chessProb').innerText")
+        final_shown = await page.evaluate("() => !document.getElementById('chessFinal').hidden")
+        check("对弈：三答后走通概率上升并触发终局", int(re.sub(r"\D", "", prob_end) or 0) > 50 and final_shown, (prob_end, final_shown))
+        cbody = next((b for b in seen_k if "棋盘上的执黑棋手" in ((b.get("messages") or [{}])[0].get("content") or "")), None)
+        check("思考强度作用到对弈请求（reasoning_effort=high）",
+              bool(cbody) and cbody.get("reasoning_effort") == "high" and cbody.get("thinking") == {"type": "enabled"},
+              {k: cbody.get(k) for k in ("reasoning_effort", "thinking")} if cbody else None)
+        try:
+            await page.wait_for_function("() => document.getElementById('chessFinal').innerText.indexOf('答得实') >= 0", timeout=10000)
+        except Exception:
+            pass
+        check("对弈终局说明由 AI 给出", "答得实" in (await page.evaluate("() => document.getElementById('chessFinal').innerText")), "")
+        await page.evaluate("() => document.querySelector('[data-action=\"chessBack\"]').click()")
+        await page.wait_for_timeout(250)
+        check("对弈可返回报告页", await page.evaluate("() => document.querySelector('.view.active').id") == "view-result")
+
+        # 云端失败可见，本机存档仍展示
+        cloud_fail["on"] = True
+        await page.evaluate("() => document.querySelector('[data-action=\"openCloud\"]').click()")
+        await page.wait_for_function("() => document.getElementById('cloudList').innerText.indexOf('云端读取失败') >= 0", timeout=10000)
+        cloud_txt = await page.evaluate("() => document.getElementById('cloudList').innerText")
+        check("云端读取失败有可见提示且保留本机存档", "云端读取失败" in cloud_txt and "本机" in cloud_txt, cloud_txt[:160])
+        await page.keyboard.press("Escape")
+        await page.wait_for_timeout(200)
+        cloud_fail["on"] = False
+
+        # 设置保存失败不再静默
+        await page.evaluate("""() => {
+          window.__origSet = Storage.prototype.setItem;
+          Storage.prototype.setItem = function(){ throw new Error('QuotaExceeded'); };
+        }""")
+        await page.evaluate("() => document.querySelector('[data-action=\"settings\"]').click()")
+        await page.wait_for_timeout(150)
+        await page.evaluate("() => document.querySelector('[data-action=\"saveSettings\"]').click()")
+        await page.wait_for_timeout(200)
+        cfg_err = await page.evaluate("""() => ({shown:!document.getElementById('cfgErr').hidden,
+          text:document.getElementById('cfgErr').textContent, status:document.getElementById('statusText').innerText,
+          open:document.getElementById('settingsSheet').classList.contains('is-open')})""")
+        check("设置保存失败有可见提示且面板不关闭",
+              cfg_err["shown"] and "本机存储不可用" in cfg_err["text"] and "未保存" in cfg_err["status"] and cfg_err["open"], cfg_err)
+        await page.evaluate("() => { Storage.prototype.setItem = window.__origSet; }")
+        await page.keyboard.press("Escape")
+        await page.wait_for_timeout(150)
+
+        # 清除本机数据彻底（含热点缓存与会话内 AI 结果缓存）
+        await page.evaluate("""() => {
+          localStorage.setItem('nailiang_hot_topics_v1', JSON.stringify({ts:Date.now(),items:[{tag:'x',q:'y'}]}));
+          sessionStorage.setItem('nailiang_aifull_v2:test', '{}');
+        }""")
+        await page.evaluate("() => document.querySelector('[data-action=\"settings\"]').click()")
+        await page.wait_for_timeout(150)
+        await page.evaluate("() => document.querySelector('[data-action=\"clearData\"]').click()")
+        await page.evaluate("() => document.querySelector('[data-action=\"clearData\"]').click()")
+        await page.wait_for_timeout(300)
+        cleared = await page.evaluate("""() => ({
+          hot:localStorage.getItem('nailiang_hot_topics_v1'),
+          recent:localStorage.getItem('nailiang_recent_v1'),
+          cfg:localStorage.getItem('nailiang_settings_v1'),
+          sess:sessionStorage.getItem('nailiang_aifull_v2:test')
+        })""")
+        # 刷新热点会重新写回兜底状态，但不应保留旧的热点内容
+        check("清除本机数据：热点缓存、历史与会话缓存一并清掉",
+              (cleared["hot"] is None or '\"tag\":\"x\"' not in cleared["hot"]) and
+              not cleared["recent"] and not cleared["cfg"] and not cleared["sess"], cleared)
+
+        # 上面故意让云端接口返回 500；浏览器会记一条资源加载失败，属预期噪声
+        k_logs = [x for x in logs if "500 (Internal Server Error)" not in x]
+        check("[K] 全过程无脚本异常 / CSP 违规",
+              len(k_logs) == 0 and len(await page.evaluate("() => window.__csp || []")) == 0, k_logs[:4])
         await ctx.close()
 
         # ---------- F. 静态资源 ----------

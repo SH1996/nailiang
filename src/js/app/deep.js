@@ -74,65 +74,9 @@ function Deep(){
     return lines.join('\n');
   };
 
-  /* ---------- JSON 解析（容错：代码块围栏、尾逗号、被输出上限截断的尾巴） ---------- */
-  // 截断抢救：字符串被切到一半就补引号，悬挂的逗号/冒号/半个键去掉，再按括号栈补全
-  function salvageJson(raw){
-    var inStr = false, esc2 = false, st = [], i, ch;
-    for (i = 0; i < raw.length; i++){
-      ch = raw.charAt(i);
-      if (inStr){
-        if (esc2) esc2 = false;
-        else if (ch === '\\') esc2 = true;
-        else if (ch === '"') inStr = false;
-        continue;
-      }
-      if (ch === '"') inStr = true;
-      else if (ch === '{') st.push('}');
-      else if (ch === '[') st.push(']');
-      else if ((ch === '}' || ch === ']') && st.length && st[st.length - 1] === ch) st.pop();
-    }
-    var tail = raw;
-    if (inStr) tail += '"';
-    for (var k = 0; k < 8; k++){
-      var before = tail;
-      tail = tail.replace(/,\s*$/, '');
-      tail = tail.replace(/:\s*$/, ':null');
-      tail = tail.replace(/,\s*"[^"]*"\s*$/, '');
-      if (tail === before) break;
-    }
-    st = []; inStr = false; esc2 = false;
-    for (i = 0; i < tail.length; i++){
-      ch = tail.charAt(i);
-      if (inStr){
-        if (esc2) esc2 = false;
-        else if (ch === '\\') esc2 = true;
-        else if (ch === '"') inStr = false;
-        continue;
-      }
-      if (ch === '"') inStr = true;
-      else if (ch === '{') st.push('}');
-      else if (ch === '[') st.push(']');
-      else if ((ch === '}' || ch === ']') && st.length && st[st.length - 1] === ch) st.pop();
-    }
-    for (i = st.length - 1; i >= 0; i--) tail += st[i];
-    return tail;
-  }
-
-  this.parse = function(text){
-    var t = String(text || '').replace(/```[a-zA-Z]*\s*/g, '').replace(/```/g, '');
-    var s = t.indexOf('{'), e = t.lastIndexOf('}');
-    if (s >= 0 && e > s){
-      var body = t.slice(s, e + 1);
-      try { return JSON.parse(body); } catch (err1) {}
-      try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); } catch (err2) {}
-    }
-    if (s >= 0){
-      var fixed = salvageJson(t.slice(s));
-      try { return JSON.parse(fixed); } catch (err3) {}
-      try { return JSON.parse(fixed.replace(/,\s*([}\]])/g, '$1')); } catch (err4) {}
-    }
-    return null;
-  };
+  /* ---------- JSON 解析（容错：代码块围栏、尾逗号、输出被截断） ----------
+     统一用 app/json.js 的 parseLooseJSON，慢想 / 深挖 / 拆理由 / 排练共享同一套抢救逻辑。 */
+  this.parse = function(text){ return parseLooseJSON(text); };
 
   /* ============================================================
      1. 慢想

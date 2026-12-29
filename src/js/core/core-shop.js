@@ -10,7 +10,8 @@ function ShopCalc(){
 
   function num(v){
     var x = parseFloat(String(v == null ? '' : v).replace(/[^\d.\-]/g, ''));
-    return isFinite(x) ? x : 0;
+    if (!isFinite(x) || x < 0) return 0;
+    return Math.min(x, 1e9);
   }
 
   this.defaults = function(){

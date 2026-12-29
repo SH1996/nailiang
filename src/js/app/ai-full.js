@@ -165,16 +165,8 @@ function AiFull(){
     };
   };
 
-  /* ---------- 解析：去掉代码块围栏，容错尾逗号 ---------- */
-  this.parse = function(text){
-    var t = String(text || '').replace(/```[a-zA-Z]*\s*/g, '').replace(/```/g, '');
-    var s = t.indexOf('{'), e = t.lastIndexOf('}');
-    if (s < 0 || e <= s) return null;
-    var body = t.slice(s, e + 1);
-    try { return JSON.parse(body); } catch (err1) {}
-    try { return JSON.parse(body.replace(/,\s*([}\]])/g, '$1')); } catch (err2) {}
-    return null;
-  };
+  /* ---------- 解析：与深挖共用宽松解析（围栏 / 尾逗号 / 截断抢救） ---------- */
+  this.parse = function(text){ return parseLooseJSON(text); };
 
   /* ---------- 追问兜底：AI 没给时，按本地数据拼 3 条像样的追问 ---------- */
   function localFollowups(base, scenario){

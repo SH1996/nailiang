@@ -78,7 +78,7 @@
 
       case 'openCloud':
         /* 打开前先保存设置里当前的 Token/仓库，确保读到最新输入 */
-        persistConfig();
+        settingsSave(false);
         closeSettings();
         openCloud();
         break;
@@ -106,14 +106,17 @@
           }).then(function(){
             cloudRecords = next;
             renderCloud();
-          }).catch(function(){ renderCloud(); });
+          }).catch(function(){
+            cloudError = '删除失败：请检查 Token 权限或网络，云端记录未被改动。';
+            renderCloud();
+          });
         } else {
           document.querySelectorAll('[data-action="cloudDel"]').forEach(function(b){ b.classList.remove('is-armed'); b.textContent = '删除'; });
           el.classList.add('is-armed');
           el.textContent = '再点一次确认';
         }
         break;
-      case 'saveSettings': persistConfig(); closeSettings(); break;
+      case 'saveSettings': settingsSave(true); break;
       case 'theme': applyTheme(el.getAttribute('data-theme-value'), true); break;
 
       case 'lens':
@@ -149,8 +152,9 @@
         break;
 
       case 'sensReset':
+        if (!lastResult) break;
         sensLevels = { info:0, urgency:0, buffer:0, aversion:0 };
-        sensLive = { paths:lastResult.paths, posteriors:lastResult.prob.posteriors.slice(), bestIdx:lastResult.prob.bestIdx };
+        sensLive = { paths:lastResult.paths, posteriors:(lastResult.prob.posteriors || []).slice(), bestIdx:lastResult.prob.bestIdx };
         renderSens();
         break;
 
@@ -399,10 +403,8 @@
       else if (tSheet && tSheet.classList.contains('is-open')) closeTicket();
       else if (jSheet && jSheet.classList.contains('is-open')) closeJournal();
       else if (cSheet && cSheet.classList.contains('is-open')) closeCloud();
-      else if (aSheet && aSheet.classList.contains('is-open')){
-        var aOv = document.querySelector('#auditOverlay');
-        aSheet.classList.remove('is-open');
-        if (aOv) aOv.classList.remove('is-open');
+      else if (aSheet && aSheet.classList.contains('is-open') && window.NLAudit){
+        NLAudit.close();
       }
       else if (sheet.classList.contains('is-open')) closeSettings();
     }

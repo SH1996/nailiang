@@ -90,21 +90,8 @@
   }
 
   function chessParseJSON(raw){
-    if (!raw) return null;
-    var s = String(raw).trim();
-    s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
-    try {
-      var o = JSON.parse(s);
-      if (o && typeof o === 'object' && !Array.isArray(o)) return o;
-    } catch (e) {}
-    var a = s.indexOf('{'), b = s.lastIndexOf('}');
-    if (a !== -1 && b > a){
-      try {
-        var o2 = JSON.parse(s.slice(a, b + 1));
-        if (o2 && typeof o2 === 'object' && !Array.isArray(o2)) return o2;
-      } catch (e2) {}
-    }
-    return null;
+    var o = parseLooseJSON(raw);
+    return (o && typeof o === 'object' && !Array.isArray(o)) ? o : null;
   }
 
   function chessText(v, max){
@@ -182,6 +169,7 @@
       baseUrl: cfg.baseUrl,
       apiKey: cfg.apiKey,
       model: cfg.model,
+      effort: cfg.effort,
       messages: chess.messages.slice(),
       onDelta: function(t){ acc += t; },
       onDone: function(){
@@ -224,6 +212,7 @@
       baseUrl: cfg.baseUrl,
       apiKey: cfg.apiKey,
       model: cfg.model,
+      effort: cfg.effort,
       messages: msgs,
       onDelta: function(t){ acc += t; },
       onDone: function(){

@@ -319,15 +319,11 @@
       var img = $('ticketImg'), dl = $('ticketDownload');
       if (img) img.src = url;
       if (dl) dl.href = url;
-      var ov = $('ticketOverlay'), sh = $('ticketSheet');
-      if (ov) ov.classList.add('is-open');
-      if (sh) sh.classList.add('is-open');
+      openDialog($('ticketOverlay'), $('ticketSheet'));
     } catch (e){ setStatus('小票生成失败', 'error'); }
   }
   function closeTicket(){
-    var ov = $('ticketOverlay'), sh = $('ticketSheet');
-    if (ov) ov.classList.remove('is-open');
-    if (sh) sh.classList.remove('is-open');
+    closeDialog($('ticketOverlay'), $('ticketSheet'));
   }
 
   /* ---------- 朗读结论（30 秒口播） ---------- */
