@@ -61,7 +61,7 @@
       }
       bar.className = 'triage triage--' + (item.quiet ? 'quiet' : 'focus') + srcCls;
       bar.setAttribute('data-triage', key);
-      bar.innerHTML = '<span class="triage__tag">' + (item.quiet ? '这次没触发' : '本次重点') + '</span>' +
+      bar.innerHTML = '<span class="triage__tag">' + (item.quiet ? '这次关系不大' : '先看这个') + '</span>' +
         '<span class="triage__reason">' + esc(item.reason) + '</span>' +
         '<span class="triage__src" data-src>' + srcLabel + '</span>' +
         (item.quiet ? '<button type="button" class="triage__fold" data-action="triageToggle" data-sec="' + sec.id +

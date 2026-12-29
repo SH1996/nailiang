@@ -77,15 +77,15 @@
   /* ---------- 分节跳转栏 ---------- */
   var JUMP_SECTIONS = [
     { id:'verdictCard', label:'结论' },
-    { id:'secReport', label:'报告' },
-    { id:'secProb', label:'概率' },
-    { id:'secScenario', label:'情景' },
+    { id:'secReport', label:'全局' },
+    { id:'secProb', label:'比先后' },
+    { id:'secScenario', label:'最好最坏' },
     { id:'secShop', label:'算账' },
-    { id:'secChain', label:'推演' },
-    { id:'secRadar', label:'风险' },
-    { id:'secSignals', label:'清单' },
-    { id:'secSens', label:'敏感性' },
-    { id:'secInsight', label:'内核' }
+    { id:'secChain', label:'往后看' },
+    { id:'secRadar', label:'代价' },
+    { id:'secSignals', label:'做什么' },
+    { id:'secSens', label:'会变的' },
+    { id:'secInsight', label:'怎么想的' }
   ];
   /* 当前可跳转章节（AI 模式末尾多一个「追问」） */
   function jumpList(){
@@ -171,34 +171,34 @@
       if (t && title) t.textContent = title;
       if (s && sub) s.textContent = sub;
     }
-    var defProb = ['四条路，各自多少概率', '灰条是这类事的一般经验，亮条是结合你描述后的估计——差值就是你的信息带来的修正。'];
-    var defScen = ['如果走最可能的那条，会落进哪种局面', '乐观、中性、悲观三份剧本，外加判断自己走到哪一步的信号。'];
-    var defChain = ['先落哪一子，之后局面怎么变', '四步往后推：你出手 → 环境回应 → 局面显形 → 那时再决定。换一条路，推演也跟着换。'];
-    var defSig = ['今天做什么，接下来盯什么', '能立刻做的三件事，加几条能否决判断的信号。勾选会记在这台设备上。'];
+    var defProb = ['哪条路更靠得住', '从最稳妥的排到最不稳妥的，先看第一名。'];
+    var defScen = ['往好处想，往坏处想', '走出这一步，后面大体有三种局面：顺利、不温不火、不顺。'];
+    var defChain = ['往后看几步', '一步出去，会分出三种情况；每种情况该怎么办，都写好了。'];
+    var defSig = ['现在做什么，之后盯什么', '今天做三件，之后盯住两条信号。打勾会记在这台设备上。'];
     if (kind === 'choice'){
-      setCopy('secProb', '两条路各有多少胜算', '你选的两边，加上「先不选」和「第三条路」，各自多少可能。灰条是一般经验，亮条是结合你描述后的估计。');
-      setCopy('secScenario', '如果选了更可能的那一边，会落进哪种局面', defScen[1]);
-      setCopy('secChain', '选了之后，局面会怎么一步步变', '四步往后推：你出手 → 环境回应 → 局面显形 → 那时再决定。换一边，推演也跟着换。');
+      setCopy('secProb', '两边哪边更靠得住', '你选的两边，加上「先不选」和「第三条路」，从最稳妥的排起。');
+      setCopy('secScenario', '选了之后，最好的情况和最坏的情况', defScen[1]);
+      setCopy('secChain', '选了之后，局面会怎么变', '一步出去，会分出三种情况；换一边看，变化也跟着换。');
       setCopy('secSignals', defSig[0], defSig[1]);
     } else if (kind === 'howmuch'){
-      setCopy('secProb', '投入的几档，各自多少可能', '先小笔试、分两笔、一次投到位、先不投——灰条是一般经验，亮条是结合你描述后的估计。');
-      setCopy('secScenario', '如果按最可能的那档投，会落进哪种局面', defScen[1]);
-      setCopy('secChain', '先投哪一档，之后局面怎么变', defChain[1]);
+      setCopy('secProb', '投多少更靠得住', '先小笔试、分两笔、一次投到位、先不投，从最稳妥的排起。');
+      setCopy('secScenario', '按最稳妥的那档投，最好的情况和最坏的情况', defScen[1]);
+      setCopy('secChain', '投下去之后，局面会怎么变', defChain[1]);
       setCopy('secSignals', defSig[0], defSig[1]);
     } else if (kind === 'diagnose'){
-      setCopy('secProb', '四类做法，哪类更可能有用', '先记漏点、单变量试、照着做、改规则——灰条是一般经验，亮条是结合你描述后的估计。');
-      setCopy('secScenario', '如果先走更可能的那条，会落进哪种局面', defScen[1]);
-      setCopy('secChain', '先动哪一步，之后会怎样', defChain[1]);
+      setCopy('secProb', '哪种做法更管用', '先找漏点、只改一样、照着做、换环境，从最管用的排起。');
+      setCopy('secScenario', '先做最管用的那一步，最好的情况和最坏的情况', defScen[1]);
+      setCopy('secChain', '先做哪一步，之后会怎样', defChain[1]);
       setCopy('secSignals', '接下来做什么，盯什么', defSig[1]);
     } else if (kind === 'howtalk'){
-      setCopy('secProb', '几种谈法，各自多少可能', '先算替代方案、先开条件、用条件换条件、谈不拢就走——灰条是一般经验，亮条是结合你描述后的估计。');
-      setCopy('secScenario', '如果先按更可能的谈法开口，会落进哪种局面', defScen[1]);
-      setCopy('secChain', '先开哪句口，之后局面怎么变', '四步往后推：你出手 → 对方回应 → 局面显形 → 那时再决定。换一种说法，推演也跟着换。');
+      setCopy('secProb', '哪种谈法更靠得住', '先想替代方案、先开条件、用条件换条件、谈不拢就走，从最稳妥的排起。');
+      setCopy('secScenario', '先按最稳妥的说法开口，最好的情况和最坏的情况', defScen[1]);
+      setCopy('secChain', '先开哪句口，之后局面怎么变', '一步出去，会分出三种情况；换一种说法，变化也跟着换。');
       setCopy('secSignals', defSig[0], defSig[1]);
     } else if (kind === 'when'){
-      setCopy('secProb', '现在动还是再等等，各自多少可能', '稳住、小步试、按计划执行、再收集信息——灰条是一般经验，亮条是结合你描述后的估计。');
-      setCopy('secScenario', '如果按更可能的那种时机走，会落进哪种局面', defScen[1]);
-      setCopy('secChain', '现在先做哪一步，之后局面怎么变', defChain[1]);
+      setCopy('secProb', '现在动还是再等等，哪个更稳', '稳住、小步试、按计划走、再多看看，从最稳妥的排起。');
+      setCopy('secScenario', '按最稳妥的时机走，最好的情况和最坏的情况', defScen[1]);
+      setCopy('secChain', '现在先走哪一步，之后局面怎么变', defChain[1]);
       setCopy('secSignals', defSig[0], defSig[1]);
     } else {
       setCopy('secProb', defProb[0], defProb[1]);
@@ -216,7 +216,7 @@
     // 风险雷达
     renderRadar();
     // 推演时间线
-    $('pane-chain').innerHTML = viz.chainTimeline(lastResult, chainFocus);
+    $('pane-chain').innerHTML = viz.chainTimeline(lastResult, chainFocus, lastScenario);
     // 情景
     $('pane-scenario').innerHTML = lastScenario ? viz.scenarioBoard(lastScenario, lastResult) : vizEmpty('情景分析未就绪');
     // 信号看板

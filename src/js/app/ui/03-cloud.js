@@ -111,13 +111,13 @@
     if (!list.length) return '';
     var cal = journal.calibration();
     var duel = journal.duel();
-    var h = '<div class="cloud-empty">— 决策日志' + (cal ? ' · ' + esc(cal.text) : ' · 还没钉过决定，在结论卡点「钉住这个决定」') + ' —</div>';
+    var h = '<div class="cloud-empty">— 决策日志' + (cal ? ' · ' + esc(cal.text) : ' · 还没记下过决定，在结论卡点「记下这个决定」') + ' —</div>';
     if (duel){
       h += '<div class="duel">' +
-        '<div class="duel__title">人机对赌记分牌</div>' +
+        '<div class="duel__title">谁猜得更准</div>' +
         '<div class="duel__score"><b>你 ' + duel.myWins + '</b> : <b>AI ' + duel.aiWins + '</b>' +
         (duel.ties ? '<span> · 平 ' + duel.ties + '</span>' : '') + '</div>' +
-        '<div class="duel__line">Brier 误差（越低越准）：你 ' + duel.myBrier.toFixed(2) + ' · AI ' + duel.aiBrier.toFixed(2) + '（共 ' + duel.n + ' 局）</div>' +
+        '<div class="duel__line">离事实的差距（越小越准）：你 ' + duel.myBrier.toFixed(2) + ' · AI ' + duel.aiBrier.toFixed(2) + '（共 ' + duel.n + ' 局）</div>' +
         '<div class="duel__line">' + esc(duel.text) + '</div></div>';
     }
     list.forEach(function(it){

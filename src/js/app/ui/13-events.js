@@ -126,7 +126,7 @@
 
       case 'chainFocus':
         chainFocus = parseInt(el.getAttribute('data-index'), 10) || 0;
-        if (lastResult) $('pane-chain').innerHTML = viz.chainTimeline(lastResult, chainFocus);
+        if (lastResult) $('pane-chain').innerHTML = viz.chainTimeline(lastResult, chainFocus, lastScenario);
         break;
 
       case 'prefetchAll':

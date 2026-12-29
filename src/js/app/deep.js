@@ -1,6 +1,6 @@
 /* ===== scripts/deep.js ===== */
 /* ============================================================
-   耐良 · DeepSeek 深挖引擎（纯提示词 / 解析 / 渲染，不碰网络）
+   耐良 · 请几位专家会诊引擎（纯提示词 / 解析 / 渲染，不碰网络）
    - 慢想：初判 → 三条自我反驳 → 修正（配 reasoning_content 思考过程）
    - 深挖：专家会诊（MoE 加权路由）+ 算草稿 + 假设清单 + 约束翻转
    - 拆理由：逐条审「站得住 / 半站 / 站不住」
@@ -142,7 +142,7 @@ function Deep(){
   this.slowHTML = function(st, result){
     st = st || { state:'idle' };
     var h = '<div class="deep-card deep-card--slow" id="deepSlow">';
-    h += '<div class="deep-card__head"><span class="deep-tag deep-tag--ds">DeepSeek 慢想</span>' +
+    h += '<div class="deep-card__head"><span class="deep-tag deep-tag--ds">换个角度挑毛病</span>' +
          '<span class="deep-card__sub">先给初判，再自己拆台，最后修正</span></div>';
     if (st.state === 'run'){
       h += '<div class="thinklog thinklog--live">' +
@@ -163,7 +163,7 @@ function Deep(){
         (firstT ? '<div class="slow__t">' + esc(firstT) + '</div>' : '') +
         '<div class="slow__why">' + esc(d.first.why) + '</div></div>' +
         '<div class="slow__arrow" aria-hidden="true">→</div>' +
-        '<div class="slow__card slow__card--final"><div class="slow__k">慢想之后</div>' +
+        '<div class="slow__card slow__card--final"><div class="slow__k">挑完毛病之后</div>' +
         '<div class="slow__p"><b>' + esc(d.final.best) + '</b> ' + d.final.p + '<small>%</small></div>' +
         (finT ? '<div class="slow__t">' + esc(finT) + '</div>' : '') +
         '<div class="slow__why">' + esc(d.final.why) + '</div></div>' +
@@ -183,7 +183,7 @@ function Deep(){
       h += '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepSlow">再想一遍</button></div>';
     } else if (st.state === 'error'){
       var slines = (st.err && st.err.lines && st.err.lines.length) ? st.err.lines : ['再试一次。'];
-      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '慢想没成功') +
+      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '这次没挑成') +
            slines.map(function(l){ return '<br><span>' + esc(l) + '</span>'; }).join('') + '</div>';
       if (st.reason){
         h += '<details class="thinklog"><summary>看它已经想到哪（' + st.reason.length + ' 字）</summary>' +
@@ -564,14 +564,14 @@ function Deep(){
   this.digHTML = function(st, assumed, result){
     st = st || { state:'idle' };
     var h = '<div class="deep-card deep-card--dig" id="deepDig">';
-    h += '<div class="deep-card__head"><span class="deep-tag deep-tag--ds">DeepSeek 深挖</span>' +
+    h += '<div class="deep-card__head"><span class="deep-tag deep-tag--ds">请几位专家会诊</span>' +
          '<span class="deep-card__sub">专家会诊 · 算草稿 · 假设清单 · 约束翻转</span></div>';
     if (st.state === 'run'){
       h += '<div class="deep-wait">正在会诊、列假设、算草稿…</div>' +
            '<div class="skel"><span></span><span></span><span></span></div>';
     } else if (st.state === 'error'){
       var dlines = (st.err && st.err.lines && st.err.lines.length) ? st.err.lines : ['再试一次。'];
-      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '深挖没成功') +
+      h += '<div class="deep-err">' + esc((st.err && st.err.title) || '这次没会诊成') +
            dlines.map(function(l){ return '<br><span>' + esc(l) + '</span>'; }).join('') + '</div>' +
            '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepDig">重试</button>' +
            (st.err && st.err.alt ? '<button type="button" class="btn btn--ghost btn--sm" data-action="deepDigLow">用「高」思考重试</button>' : '') +
@@ -582,10 +582,10 @@ function Deep(){
       if (d.math) h += this.mathHTML(d.math, st.vals || {});
       if (d.assumes) h += this.assumeHTML(d.assumes, assumed || {});
       if (d.constraints) h += this.constraintsHTML(d.constraints);
-      h += '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepDig">重新深挖</button></div>';
+      h += '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepDig">再会诊一次</button></div>';
     } else {
       h += '<p class="deep-lead">一次生成四样：四个专家带权重投票、把账摊开算、结论靠哪几条前提撑着、换三种极端约束再看。数字可以当场改。</p>' +
-           '<button type="button" class="btn btn--primary btn--sm" data-action="deepDig">开始深挖</button>';
+           '<button type="button" class="btn btn--primary btn--sm" data-action="deepDig">请专家会诊</button>';
     }
     h += '</div>';
     return h;

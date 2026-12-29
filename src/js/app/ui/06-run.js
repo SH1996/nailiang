@@ -111,7 +111,7 @@
       var pin = verdictCard.querySelector('[data-action="journalOpen"]');
       if (pin){
         var left = Math.max(0, Math.round((pinned.due - Date.now()) / 86400000));
-        pin.textContent = '已钉住 · 约 ' + left + ' 天后回访';
+        pin.textContent = '已记下 · 约 ' + left + ' 天后回访';
         pin.classList.add('is-pinned');
       }
     }
@@ -147,11 +147,11 @@
     if (mode === 'ai'){
       /* 标题固定叫「报告」，不再把视角名重复成小节标题；
          视角说明与生成进度分别由 lensHint / lensStatus 承担。 */
-      reportTitle.textContent = '报告';
+      reportTitle.textContent = '全局看一遍';
       reportSub.textContent = '';
     } else {
-      reportTitle.textContent = '完整推演';
-      reportSub.textContent = '四条路都摊开，重点看最可能的那条怎么走。';
+      reportTitle.textContent = '全局看一遍';
+      reportSub.textContent = '几条路各是什么，以及最稳妥的那条怎么一步步走。';
     }
   }
 

@@ -9,7 +9,7 @@
     due.forEach(function(it){
       var when = new Date(it.ts).toLocaleDateString('zh-CN', { month:'2-digit', day:'2-digit' });
       h += '<div class="due-card">' +
-        '<div class="due-card__eyebrow">到期回访 · ' + esc(when) + ' 钉住的</div>' +
+        '<div class="due-card__eyebrow">到期回访 · ' + esc(when) + ' 记下的</div>' +
         '<p class="due-card__q">' + esc(it.q) + '</p>' +
         '<p class="due-card__v">当时的结论：' + esc(it.verdict || '—') + '</p>' +
         (it.plan ? '<p class="due-card__plan">你当时打算：' + esc(it.plan) + '</p>' : '') +
@@ -92,14 +92,14 @@
     closeJournal();
     var pin = verdictCard.querySelector('[data-action="journalOpen"]');
     if (pin){
-      pin.textContent = '已钉住 · ' + journalDays + ' 天后回访';
+      pin.textContent = '已记下 · ' + journalDays + ' 天后回访';
       pin.classList.add('is-pinned');
     }
     var old = verdictCard.querySelector('.verdict__pinned');
     if (old && old.parentNode) old.parentNode.removeChild(old);
     var tip = document.createElement('div');
     tip.className = 'verdict__pinned';
-    tip.textContent = '已钉住：' + (journalDays >= 180 ? '半年后' : (journalDays + ' 天后')) + '首页会问你一句，点一下就能记结果。';
+    tip.textContent = '已记下：' + (journalDays >= 180 ? '半年后' : (journalDays + ' 天后')) + '首页会问你一句，点一下就能记结果。';
     var bar = verdictCard.querySelector('.verdict__actbar');
     if (bar && bar.parentNode) bar.insertAdjacentElement('afterend', tip);
   }

@@ -102,109 +102,55 @@ function ReportBuilder(){
   }
 
   this.build = function(ctx){
-    var analysis = ctx.analysis;
-    var prob = ctx.prob;
-    var paths = ctx.paths;
-    var chains = ctx.chains;
+    var analysis = ctx.analysis, prob = ctx.prob, paths = ctx.paths;
     var signals = ctx.signals;
-    var causal = ctx.causal;
-    var table = ctx.table;
-    var out = [];
-
-    /* ------ 一、先稳住 ------ */
-    out.push('## 一、先稳住');
-    out.push(restate(analysis.question, analysis) + '\n\n' + worstThing(analysis));
-    if (analysis.emotion.strategy){
-      out.push('> ' + analysis.emotion.strategy);
-    }
-
-    /* ------ 二、棋盘：有几条路 ------ */
     var syn = analysis.syntax || {};
-    var sec2 = syn.kind === 'choice' ? '二、两边和两条备选'
-             : syn.kind === 'diagnose' ? '二、四类做法'
-             : syn.kind === 'howmuch' ? '二、投入的几档'
-             : syn.kind === 'when' ? '二、几种时机走法'
-             : '二、棋盘：有几条路';
+    var out = [];
+    function clean(x){ return String(x == null ? '' : x).replace(/[。．.！!？?；;，,\s]+$/g, ''); }
+    var ranked = paths.map(function(x){ return x; }).sort(function(a, b){ return b.p - a.p; });
+    var rankW = ['最有可能', '其次', '再次', '最不可能'];
+    var best = paths[prob.bestIdx] || paths[0];
+
+    /* ------ 先说结论 ------ */
+    out.push('## 先说结论');
+    out.push(restate(analysis.question, analysis) + '\n\n' + worstThing(analysis));
+    if (analysis.emotion.strategy) out.push('> ' + analysis.emotion.strategy);
+
+    /* ------ 几条路，各是什么：一条一句，只讲动作 ------ */
+    var sec2 = syn.kind === 'choice' ? '两边和两条备选，各是什么'
+             : syn.kind === 'diagnose' ? '四种做法，各是什么'
+             : syn.kind === 'howmuch' ? '几档投入，各是什么'
+             : syn.kind === 'when' ? '几种时机走法，各是什么'
+             : '几条路，各是什么';
     out.push('## ' + sec2);
-    paths.forEach(function(p){
-      var block = [];
-      block.push('### ' + p.id + '、' + p.t);
-      block.push('**怎么走**');
-      (p.a || []).forEach(function(a, i){ block.push((i + 1) + '. ' + a); });
-      block.push('');
-      block.push(probBasis(p, analysis, prob));
-      block.push('**最大的风险**：' + (p.rtext || '主要风险是判断依据不足，需要进一步核实。'));
-      block.push('**第一个信号**：走对了——' + p.sg + '；走错了——' + p.sb + '。');
-      block.push('**风险形状**：' + (ctx.risks[p.idx] ? ctx.risks[p.idx].level + '（六维评估见内核透视）' : '见路径说明'));
-      block.push('**这条路的依据**：' + (p.affinity && p.affinity.reasons.length
-        ? p.affinity.reasons.join('；')
-        : '该类情境的一般经验，缺少你的具体证据，只能定性判断。'));
-      block.push('');
-      out.push(block.join('\n'));
-    });
+    out.push(ranked.map(function(x, ri){
+      var line = '**' + x.id + '、' + x.t + '**（' + (rankW[Math.min(ri, 3)]) + '）：' +
+        (x.a || []).map(clean).join('；') + '。';
+      var reasons = x.affinity && x.affinity.reasons ? x.affinity.reasons : [];
+      if (reasons.length) line += ' 排在这个位置，是因为' + clean(reasons[0]) + '。';
+      return '- ' + line;
+    }).join('\n'));
 
-    // 汇总表：整块用单换行连接，避免被外层双换行拆散
-    out.push('**汇总表**');
-    var tbl = ['| 路径 | 概率 | 关键动作 | 最大风险 |', '| --- | --- | --- | --- |'];
-    table.forEach(function(r){
-      tbl.push('| ' + r.id + ' | ' + r.p + ' | ' + r.action + ' | ' + r.risk + ' |');
-    });
-    out.push(tbl.join('\n'));
-    out.push('> 概率是贝叶斯调整后的估计值，不是精确测量。四条路径的概率之和为 100%。');
-
-    /* ------ 三、往后推几步 ------ */
-    out.push('## 三、往后推几步');
-    chains.forEach(function(c){
-      if (c.narrowing) return; // 窄化路径单独讨论
-      out.push('**如果选 ' + c.id + '：**');
-      out.push(c.steps.map(function(s){ return s.n + '. **' + s.actor + '**：' + s.text; }).join('\n'));
-      out.push('');
-    });
-    var narrowing = chains.filter(function(c){ return c.narrowing; });
-    if (narrowing.length){
-      out.push('**越走越窄的是 ' + narrowing.map(function(c){ return c.id; }).join('、') + '**：');
-      narrowing.forEach(function(c){
-        out.push('- ' + c.id + '：' + (c.evolve || '局面持续收窄，反馈没有出现。'));
-      });
-    } else {
-      out.push('目前没有哪条路明显越走越窄；真正的收窄信号通常出现在第一步之后的 1 到 2 周。');
+    /* ------ 把最稳妥的那条走下去：每一步，顺利和不顺各会怎样 ------ */
+    out.push('## 把 ' + best.id + ' 这条路走下去');
+    var a = best.a || [];
+    var ev = String(best.evolve || '').split(/；|。/).map(clean).filter(Boolean);
+    if (a[0]){
+      out.push('### 第 1 步：' + clean(a[0]));
+      out.push('做对了，你会看到：' + clean(best.sg) + '。\n\n做错了，你会看到：' + clean(best.sb) + '。');
+    }
+    if (a[1]){
+      out.push('### 第 2 步：' + clean(a[1]));
+      out.push('接下来多半会发生：' + clean(best.react) + '。');
+    }
+    if (a[2]){
+      out.push('### 第 3 步：' + clean(a[2]));
+      out.push('顺利的话，' + (ev[0] || '路会越走越宽') + '；\n\n不顺的话，' + (ev[1] || '路会越走越窄') + '。');
     }
 
-    /* ------ 四、最可能的那条路 ------ */
-    var best = paths[prob.bestIdx] || paths[0];
-    var sec4 = syn.kind === 'choice' ? '四、更可能选的那一边'
-             : syn.kind === 'diagnose' ? '四、更可能有用的那条'
-             : syn.kind === 'howmuch' ? '四、更可能的档位'
-             : syn.kind === 'when' ? '四、更可能的走法'
-             : '四、最可能的那条路';
-    out.push('## ' + sec4);
-    out.push('### ' + best.id + '、' + best.t);
-    out.push(causal.chain);
-    var sortedP = paths.map(function(x){ return x.p; }).sort(function(a, b){ return b - a; });
-    var lead = Math.round((sortedP[0] - (sortedP[1] || 0)) * 10) / 10;
-    out.push('\n**我有多确定**：第一名领先第二名 ' + lead + ' 个百分点。' +
-      (lead <= 5 ? '差距落在误差范围内，可以当作并列，别押单一答案。'
-       : lead <= 9 ? '差距不大，排序只能当参考，别把它当定数。'
-       : lead <= 15 ? '有一定领先，但还谈不上稳，别把它当定数。'
-       : '排序方向较清楚，但这只是当前信息下的估计，不是对结果的把握。'));
-    out.push('\n**这不是必然。** 两个可能改变它的变量：');
-    out.push(causal.variables.map(function(v, i){ return (i + 1) + '. ' + v; }).join('\n'));
-    out.push('\n' + causal.caveat);
-
-    /* ------ 五、落子建议 ------ */
-    out.push('## 五、落子建议');
-    out.push('**今天就能做的**');
-    out.push(signals.today.map(function(t){ return '- [ ] ' + t.text; }).join('\n'));
-    out.push('\n**未来一两周盯住的观察信号**');
-    out.push(signals.watch.slice(0, 3).map(function(s){
-      var mark = s.type === 'good' ? '✅ ' : s.type === 'bad' ? '⚠️ ' : '🔍 ';
-      return '- [ ] ' + mark + s.text + '（' + s.freq + '核对）';
-    }).join('\n'));
-    out.push('\n' + signals.checkin);
-
-    /* ------ 六、一句实话 ------ */
-    out.push('## 六、一句实话');
-    out.push('这些概率是估计，不是命运。随着新信息出现——尤其是上面那几个信号里的任意一个——请把它们重新算一遍，而不是死守今天的结论。');
+    /* ------ 最后一句 ------ */
+    out.push('## 最后一句');
+    out.push('这些判断是按你现在的说法估的，不是定数。出现新情况，重推一次就好。');
 
     return out.join('\n\n');
   };

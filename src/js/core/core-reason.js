@@ -14,6 +14,15 @@ function PathFactory(){
     // 问法专属路径（二选一 / 投多少）优先；其余用领域路径
     var rawPaths = (analysis.pathSet && analysis.pathSet.length) ? analysis.pathSet
                  : (domain.paths || NLData.DOMAINS.general.paths);
+    // 领域里如果备了更贴题的一组路（比如「自由职业」不套「换工作」的模板），问题里命中关键词就换用
+    var variants = (typeof NLData.PATH_VARIANTS === 'object' && NLData.PATH_VARIANTS[analysis.domain]) || null;
+    if (!(analysis.pathSet && analysis.pathSet.length) && variants){
+      var q = String(analysis.question || '');
+      variants.forEach(function(v){
+        var hit = (v.kw || []).some(function(k){ return q.indexOf(k) !== -1; });
+        if (hit && v.paths && v.paths.length) rawPaths = v.paths;
+      });
+    }
     var letters = ['A','B','C','D','E'];
     var paths = rawPaths.map(function(t, idx){
       return {

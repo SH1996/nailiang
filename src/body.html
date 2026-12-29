@@ -32,9 +32,9 @@
 
     <div class="home-body scroll-y">
       <header class="hero">
-        <span class="hero__eyebrow">决策推演 · 本地内核版</span>
-        <h1 class="hero__title">把问题摆上棋盘</h1>
-        <p class="hero__sub">不急着下结论。先看清每一条路，和它各自的概率。<br>本地内核无需联网，也能给你一份可核查的推演。</p>
+        <span class="hero__eyebrow">替你把一件事的前因后果想一遍</span>
+        <h1 class="hero__title">把你的难题写下来</h1>
+        <p class="hero__sub">不急着下结论。先看清有几条路，每条路往后会怎么走。<br>不用联网也能用，每一步都讲得出道理。</p>
       </header>
 
       <div class="home-section">
@@ -94,7 +94,7 @@
       </div>
 
       <p class="foot-note">
-        内核含 <strong id="dictSizeLabel">3 万+</strong> 条真实词条 · 九大决策领域（含摆摊开店）· 六维风险模型<br>
+        AI 参考 <strong id="dictSizeLabel">3 万+</strong> 条经验和常见情境 · 覆盖九类生活选择<br>
         <span class="foot-note__audit" id="kernelMeta">正在统计…</span><br>
         AI 模式需先在「设置」填写 API Key。Key 只存在本机浏览器。
       </p>
@@ -154,8 +154,8 @@
       <button type="button" class="chess-cta" id="chessCta" data-action="openChess" hidden>
         <span class="chess-cta__ic" aria-hidden="true">&#9822;</span>
         <span class="chess-cta__tx">
-          <strong>把这盘推演，下一遍</strong>
-          <small>AI 执黑发问，你执白据实作答，看走通概率涨跌</small>
+          <strong>像下棋一样，把这件事走一遍</strong>
+          <small>AI 出招提问，你据实回答，看这件事的把握是涨是跌</small>
         </span>
         <span class="chess-cta__go" aria-hidden="true">&#8250;</span>
       </button>
@@ -164,7 +164,7 @@
       <section class="rsec rsec--report" id="secReport">
         <div class="rsec__head">
           <div class="rsec__titlerow">
-            <h2 class="rsec__title" id="reportTitle">报告</h2>
+            <h2 class="rsec__title" id="reportTitle">全局看一遍</h2>
             <span class="rsec__status" id="lensStatus" hidden></span>
           </div>
           <p class="rsec__sub" id="reportSub"></p>
@@ -180,13 +180,13 @@
       </section>
 
       <!-- 本地内核与 AI 报告的分界：以下模块不随视角变化 -->
-      <div class="kernel-divider" id="kernelDivider" hidden><span>本地内核 · 不随视角变化</span></div>
+      <div class="kernel-divider" id="kernelDivider" hidden><span>下面这些不随视角变化</span></div>
 
       <!-- 02 概率 -->
       <section class="rsec" id="secProb">
         <div class="rsec__head">
-          <h2 class="rsec__title">四条路，各自多少概率</h2>
-          <p class="rsec__sub">灰条是这类事的一般经验，亮条是结合你描述后的估计——差值就是你的信息带来的修正。</p>
+          <h2 class="rsec__title">哪条路更靠得住</h2>
+          <p class="rsec__sub">从最稳妥的排到最不稳妥的，先看第一名。</p>
         </div>
         <div id="pane-prob"></div>
       </section>
@@ -194,8 +194,8 @@
       <!-- 03 情景 -->
       <section class="rsec" id="secScenario">
         <div class="rsec__head">
-          <h2 class="rsec__title">如果走最可能的那条，会落进哪种局面</h2>
-          <p class="rsec__sub">乐观、中性、悲观三份剧本，外加判断自己走到哪一步的信号。</p>
+          <h2 class="rsec__title">往好处想，往坏处想</h2>
+          <p class="rsec__sub">走出这一步，后面大体有三种局面：顺利、不温不火、不顺。</p>
         </div>
         <div id="pane-scenario"></div>
       </section>
@@ -203,7 +203,7 @@
       <!-- 03.5 小店算账（仅摆摊/开店类问题显示） -->
       <section class="rsec" id="secShop" hidden>
         <div class="rsec__head">
-          <h2 class="rsec__title">这摊账，算得过来吗</h2>
+          <h2 class="rsec__title">这笔账，算得过来吗</h2>
           <p class="rsec__sub">每天卖多少份才保本、按你估的份数一个月赚多少、多久回本。填数字，当场算。</p>
         </div>
         <div id="pane-shop"></div>
@@ -212,8 +212,8 @@
       <!-- 04 推演 -->
       <section class="rsec" id="secChain">
         <div class="rsec__head">
-          <h2 class="rsec__title">先落哪一子，之后局面怎么变</h2>
-          <p class="rsec__sub">四步往后推：你出手 → 环境回应 → 局面显形 → 那时再决定。换一条路，推演也跟着换。</p>
+          <h2 class="rsec__title">往后看几步</h2>
+          <p class="rsec__sub">一步出去，会分出三种情况；每种情况该怎么办，都写好了。</p>
         </div>
         <div id="pane-chain"></div>
       </section>
@@ -221,8 +221,8 @@
       <!-- 05 风险 -->
       <section class="rsec" id="secRadar">
         <div class="rsec__head">
-          <h2 class="rsec__title">代价主要压在哪一维</h2>
-          <p class="rsec__sub">钱、情绪、时间、机会、可逆性、关系——六项里越靠外的越吃紧。</p>
+          <h2 class="rsec__title">这条路的代价压在哪里</h2>
+          <p class="rsec__sub">钱、心情、时间、机会、能不能回头、感情——越靠外，越容易在这里吃亏。</p>
         </div>
         <div id="pane-radar"></div>
       </section>
@@ -230,8 +230,8 @@
       <!-- 06 清单 -->
       <section class="rsec" id="secSignals">
         <div class="rsec__head">
-          <h2 class="rsec__title">今天做什么，接下来盯什么</h2>
-          <p class="rsec__sub">能立刻做的三件事，加几条能否决判断的信号。勾选会记在这台设备上。</p>
+          <h2 class="rsec__title">现在做什么，之后盯什么</h2>
+          <p class="rsec__sub">今天做三件，之后盯住两条信号。打勾会记在这台设备上。</p>
         </div>
         <div id="pane-signals"></div>
       </section>
@@ -239,8 +239,8 @@
       <!-- 07 敏感性 -->
       <section class="rsec" id="secSens">
         <div class="rsec__head">
-          <h2 class="rsec__title">哪个假设一变，结论就变</h2>
-          <p class="rsec__sub">一次只动一个假设，其余的保持现状。拖滑块，概率会当场重算。</p>
+          <h2 class="rsec__title">什么一变，答案就会变</h2>
+          <p class="rsec__sub">一次只动一件事，其余不变。拖一拖，看看答案会不会变。</p>
         </div>
         <div id="pane-sens"></div>
       </section>
@@ -248,8 +248,8 @@
       <!-- 08 内核 -->
       <section class="rsec" id="secInsight">
         <div class="rsec__head">
-          <h2 class="rsec__title">这个结论是怎么算出来的</h2>
-          <p class="rsec__sub">四步摊开：读懂了什么、参照了什么、怎么算的、有多确定。</p>
+          <h2 class="rsec__title">它是怎么想出来的</h2>
+          <p class="rsec__sub">四句话讲清楚：读懂了什么、参照了什么、怎么排的、有多稳。</p>
         </div>
         <div id="pane-insight"></div>
       </section>
@@ -257,18 +257,18 @@
       <!-- 08.5 DeepSeek 深挖（仅 AI 模式显示） -->
       <section class="rsec" id="secDeep" hidden>
         <div class="rsec__head">
-          <h2 class="rsec__title">让 DeepSeek 再往深想</h2>
-          <p class="rsec__sub">慢想看它自己拆台；深挖一次给出专家会诊、算草稿、假设清单和约束翻转。</p>
+          <h2 class="rsec__title">让 AI 再往深想想</h2>
+          <p class="rsec__sub">换个角度挑毛病；或者请几位「专家」一起会诊，把账、假设和退路都过一遍。</p>
         </div>
         <div id="pane-deep"></div>
       </section>
 
       <!-- AI 追问（AI 模式显示，留在文末） -->
       <div class="followup" id="followupZone" hidden>
-        <div class="followup__label">针对刚才的分析追问</div>
+        <div class="followup__label">还有哪里没想明白？接着问</div>
         <div class="followup__tools" id="followupTools">
-          <button type="button" class="followup-tool" data-action="reasonOpen">拆我的理由</button>
-          <button type="button" class="followup-tool" data-action="drillOpen">排练怎么说</button>
+          <button type="button" class="followup-tool" data-action="reasonOpen">帮我把理由挑挑刺</button>
+          <button type="button" class="followup-tool" data-action="drillOpen">提前排练这场对话</button>
         </div>
         <div class="reason-box" id="reasonBox" hidden></div>
         <div class="drill-box" id="drillBox" hidden></div>
@@ -276,7 +276,7 @@
         <div class="followup__thread" id="followupThread"></div>
         <div class="followup__row">
           <textarea class="followup__input" id="followupInput" rows="1" placeholder="比如：暂时拿不到这个数" enterkeyhint="send"></textarea>
-          <button type="button" class="btn btn--primary followup__send" id="followupSend" data-action="followupSend">追问</button>
+          <button type="button" class="btn btn--primary followup__send" id="followupSend" data-action="followupSend">发送</button>
         </div>
       </div>
     </div>
@@ -343,12 +343,12 @@
 
 </div>
 
-<!-- ============ 钉住这个决定 ============ -->
+<!-- ============ 记下这个决定 ============ -->
 <div class="overlay" id="journalOverlay" data-action="closeJournal"></div>
-<div class="sheet" id="journalSheet" role="dialog" aria-modal="true" aria-label="钉住这个决定">
+<div class="sheet" id="journalSheet" role="dialog" aria-modal="true" aria-label="记下这个决定">
   <div class="sheet__handle" aria-hidden="true"></div>
   <div class="sheet__head">
-    <h2 class="sheet__title">钉住这个决定</h2>
+    <h2 class="sheet__title">记下这个决定</h2>
     <p class="sheet__desc">到日子回来问你一句：后来成了没。记录只存在这台设备。</p>
   </div>
   <label class="field" for="journalPlan">
@@ -356,11 +356,11 @@
     <textarea class="textarea" id="journalPlan" maxlength="120" rows="2"></textarea>
   </label>
   <div class="field">
-    <span class="field__label">你也押一注（到期和 AI 比一比）</span>
+    <span class="field__label">你也猜一个把握（到期和 AI 比谁猜得准）</span>
     <div class="bet-paths" id="journalBetPaths" role="group" aria-label="你押哪条路"></div>
     <input type="range" id="journalBetP" class="bet-range" min="10" max="95" step="5" value="60" aria-label="你对这件事会成的把握">
     <p class="bet-val">你押 <b id="journalBetVal">60%</b> 会成 · <span id="journalBetAi">AI 的估计</span></p>
-    <p class="field__hint">回访时按 Brier 误差（预测离实际有多远）和 AI 分胜负，越低越准。</p>
+    <p class="field__hint">到期后看谁猜得离事实更近。</p>
   </div>
   <div class="field">
     <span class="field__label">什么时候回访</span>
@@ -370,12 +370,12 @@
       <button type="button" class="segmented__item" data-action="journalDue" data-days="90" role="tab" aria-selected="false">90 天后</button>
       <button type="button" class="segmented__item" data-action="journalDue" data-days="180" role="tab" aria-selected="false">半年后</button>
     </div>
-    <p class="field__hint" style="margin-top:var(--sp-3)">到期会在首页问你「现在怎么样了」，点一下就能记结果。攒几条后会给出你的校准结论。</p>
+    <p class="field__hint" style="margin-top:var(--sp-3)">到期会在首页问你「现在怎么样了」，点一下就能记结果。攒几条后，会告诉你平时猜得准不准。</p>
   </div>
-  <p class="journal-err" id="journalErr" hidden>先写一句你打算怎么做，再钉住。</p>
+  <p class="journal-err" id="journalErr" hidden>先写一句你打算怎么做，再记下来。</p>
   <div class="sheet__actions">
     <button type="button" class="btn btn--ghost" data-action="closeJournal">取消</button>
-    <button type="button" class="btn btn--primary" data-action="journalSave">钉住</button>
+    <button type="button" class="btn btn--primary" data-action="journalSave">记下来</button>
   </div>
 </div>
 
@@ -437,13 +437,13 @@
       <option value="high">高 · reasoning_effort: high</option>
       <option value="off">关闭 · 非思考模式，最快</option>
     </select>
-    <p class="field__hint">只对 DeepSeek 接口生效：请求带 thinking 与 reasoning_effort，思考过程会流式显示在「慢想」里。默认最大，慢一点但想得最透。慢想与深挖只吐结构化结果，默认按「高」思考（更快、更省，也不会把输出额度全花在思考上）；要它们也打满 max，打开下面这个开关。</p>
+    <p class="field__hint">只对 DeepSeek 接口生效：请求带 thinking 与 reasoning_effort，思考过程会实时显示在「换个角度挑毛病」里。默认最大，慢一点但想得最透。慢想与深挖只吐结构化结果，默认按「高」思考（更快、更省，也不会把输出额度全花在思考上）；要它们也打满 max，打开下面这个开关。</p>
   </label>
 
   <label class="switch" for="cfgDeepMax">
     <span class="switch__text">
-      <span class="switch__title">慢想 / 深挖也打满 max</span>
-      <span class="switch__desc">默认关闭。关闭时慢想与深挖最多按「高」思考；开启后它们也跟随上面的思考强度（max 想得更深，但更慢、更费 token，也更容易想太久）。</span>
+      <span class="switch__title">挑毛病 / 专家会诊也用最大思考强度</span>
+      <span class="switch__desc">默认关闭。关闭时「挑毛病」和「专家会诊」最多用「高」强度思考；开启后它们也跟随上面的强度（想得更深，但更慢、更费钱）。</span>
     </span>
     <input type="checkbox" id="cfgDeepMax" class="switch__input">
     <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
@@ -487,7 +487,7 @@
   <div class="settings-extras">
     <button type="button" class="settings-extra" data-action="audit">
       <span class="settings-extra__ic" aria-hidden="true">◈</span>
-      <span class="settings-extra__tx"><strong>内核体检</strong><small>逐项跑真实数学断言，看内核是否健康</small></span>
+      <span class="settings-extra__tx"><strong>AI 自检</strong><small>逐项自检，看计算是否正常</small></span>
       <span class="settings-extra__arrow" aria-hidden="true">›</span>
     </button>
     <button type="button" class="settings-extra settings-extra--danger" id="clearDataBtn" data-action="clearData">
@@ -526,16 +526,16 @@
   </div>
 </div>
 
-<!-- ============ 内核体检面板 ============ -->
+<!-- ============ AI 自检面板 ============ -->
 <div class="audit-overlay" id="auditOverlay" data-action="auditClose"></div>
-<div class="audit-sheet" id="auditSheet" role="dialog" aria-modal="true" aria-label="内核体检">
+<div class="audit-sheet" id="auditSheet" role="dialog" aria-modal="true" aria-label="AI 自检">
   <div class="audit-head">
     <div>
-      <h2 class="audit-title">内核体检</h2>
+      <h2 class="audit-title">AI 自检</h2>
       <p class="audit-sub">逐个跑真实数学断言，不是结构检查</p>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
-      <button type="button" class="audit-btn" data-action="auditRun">重新检测</button>
+      <button type="button" class="audit-btn" data-action="auditRun">重新自检</button>
       <button type="button" class="btn btn--ghost btn--sm" data-action="auditClose">关闭</button>
     </div>
   </div>

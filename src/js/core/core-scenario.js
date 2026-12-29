@@ -61,23 +61,23 @@ function ScenarioEngine(){
       {
         key:'up', label:'乐观', tone:'good', p:up.p,
         trigger: best.sg || '第一个「走对了」的信号出现',
-        landscape: '正反馈开始出现：' + noTail(best.react || '环境的回应比预期积极') + '，局面沿着最有利的方向展开。',
-        action: '此时不要立刻加大投入。先确认这个信号不是偶然，再把它写进复盘记录，作为下一次判断的依据。',
-        basis: '稳固维度「' + sturdy.map(function(d){ return d.name; }).join('、') + '」为这条路径提供了缓冲。'
+        landscape: '事情往好的方向走：' + noTail(best.react || '事情比预想顺利') + '。',
+        action: '先别急着加码。确认这不是碰巧，再往前多走一步。',
+        basis: '这条路上' + sturdy.map(function(d){ return d.name; }).join('、') + '这两方面比较稳，托得住。'
       },
       {
         key:'flat', label:'中性', tone:'flat', p:flat.p,
-        trigger: '信号模糊，既没有明显变好也没有恶化',
-        landscape: '局面维持现状，反馈缓慢。' + ev + evTail,
-        action: '维持原计划，但设定一个明确的复盘日期。中性最容易被误读成「安全」，其实它只是还没结算。',
+        trigger: '没有明显变好，也没有变坏',
+        landscape: '事情停在原地，没有明显的好转或变坏。' + ev + evTail,
+        action: '照原计划走，别加码。定个日子回头看，别把「没出事」当成「稳了」。',
         basis: '这是最容易被低估的情景：它不逼你做决定，却持续消耗时间成本。'
       },
       {
         key:'down', label:'悲观', tone:'bad', p:down.p,
         trigger: best.sb || '第一个「走错了」的信号出现',
-        landscape: '脆弱维度被触发：' + noTail(best.rtext || '原先低估的风险开始兑现') + '，局面收窄。',
-        action: '预先想好退路。在情绪参与之前，先执行那个你已经写下的止损动作，而不是临场再想。',
-        basis: '脆弱维度「' + fragile.map(function(d){ return d.name; }).join('、') + '」得分最高，是这条路径最先出问题的地方。'
+        landscape: '事情开始变糟：' + noTail(best.rtext || '原先担心的事开始发生') + '。',
+        action: '提前想好退路。趁现在还冷静，先把止损那一步写下来，到时候照做就行。',
+        basis: '这条路上最容易出问题的就是' + fragile.map(function(d){ return d.name; }).join('、') + '。'
       }
     ];
 

@@ -22,6 +22,7 @@ function Viz(){
 
   /* ---------- 0. 结论摘要 ----------
      一屏之内回答：最可能是哪条、多少概率、代价多大、这个结论有多稳 */
+  /* ---------- 0. 结论卡：先给人话，数字收进「想看数字」 ---------- */
   this.verdict = function(result){
     if (!result || !result.prob || !Array.isArray(result.paths) || !result.paths.length) return '';
     var p = result.prob, paths = result.paths;
@@ -31,15 +32,13 @@ function Viz(){
       .sort(function(a, b){ return b.p - a.p; });
     var second = ranked[1];
     var gap = second ? Math.round((best.p - second.p) * 10) / 10 : 0;
+    var gw = say.gap(gap);
+    var tie = gw.band === 'tie';
     var risk = result.risks && result.risks[p.bestIdx];
-    // 差距分档：≤5 并列；6~9 略领先；10~15 有优势但不算稳；>15 排序较清楚
-    var gapBand = gap <= 5 ? 'tie' : gap <= 9 ? 'slight' : gap <= 15 ? 'clear' : 'strong';
-    var tie = gapBand === 'tie';
-
     var aiV = (result.__ai && result.__ai.verdict) || null;
     var aiSrc = (result.__ai && result.__ai.srcNote) || '';
 
-    /* 问法分型：同一件事换个问法，该看的账不一样（要不要 / 二选一 / 时机 / 投多少 / 怎么谈） */
+    /* 问法：同一件事换个问法，该看的账不一样 */
     var syn = result.analysis && result.analysis.syntax;
     var askLine = '';
     if (syn && syn.label){
@@ -50,95 +49,72 @@ function Viz(){
     }
 
     var h = '<div class="verdict">';
-    h += '<div class="verdict__eyebrow">这次推演的结论' +
+    h += '<div class="verdict__eyebrow">这次的结论' +
          (aiSrc ? '<span class="verdict__src">' + esc(aiSrc) + '</span>' : '') + '</div>';
     h += askLine;
-    h += '<div class="verdict__main"><span class="verdict__id">' + esc(best.id) + '</span>' +
-         '<span class="verdict__prob">' + best.p + '<small>%</small></span></div>';
-    h += '<div class="verdict__path">' + esc(aiV && aiV.path ? aiV.path : shorten(best.t, 34)) + '</div>';
+
+    /* 主句：AI 给标题就用 AI 的；本地也要说成一句完整的话 */
     if (aiV && aiV.headline) h += '<div class="verdict__headline">' + esc(aiV.headline) + '</div>';
-
-    h += '<div class="verdict__bars">';
-    ranked.forEach(function(r){
-      h += '<div class="verdict__bar">' +
-           '<span class="verdict__bar-id">' + esc(r.id) + '</span>' +
-           '<span class="verdict__track"><span class="verdict__fill' + (r.i === p.bestIdx ? ' is-best' : '') +
-           '" style="width:' + Math.max(2, r.p) + '%"></span></span>' +
-           '<span class="verdict__bar-p">' + r.p + '%</span></div>';
-    });
-    h += '</div>';
-
-    h += '<div class="verdict__tags">';
-    if (aiV && aiV.tags && aiV.tags.length){
-      aiV.tags.forEach(function(tg, ti){
-        if (ti < 3) h += '<span class="verdict__tag">' + esc(tg.k) + ' <strong>' + esc(tg.v) + '</strong></span>';
-      });
-    } else {
-      h += '<span class="verdict__tag">代价 <strong>' + esc(risk ? risk.level : '—') + '</strong></span>';
-      h += '<span class="verdict__tag">第二名 <strong>' + esc(second ? second.id + ' ' + second.p + '%' : '—') + '</strong></span>';
-      /* 「确定性 X%」会被读成「这个结论只有 X% 可信」——方向正好反了。
-         改成人话：直接说前两名差多少点、够不够拉开。 */
-      h += '<span class="verdict__tag">领先幅度 <strong>' +
-           (tie ? '并列' : ('差 ' + gap + ' 点')) + '</strong></span>';
+    h += '<div class="verdict__lead">' + (tie ? '可以先走的一步' : '更稳的一步') + '</div>';
+    h += '<div class="verdict__path">' + esc(aiV && aiV.path ? aiV.path : shorten(best.t, 34)) + '</div>';
+    if (!(aiV && aiV.headline)){
+      var first = (best.a && best.a[0]) ? say.clean(best.a[0]) : '';
+      if (first) h += '<div class="verdict__leadline">' + esc(first) + '。</div>';
     }
-    h += '</div>';
 
+    /* 为什么：两三句短话，不堆数字 */
+    h += '<ul class="verdict__why">';
+    h += '<li>它' + esc(gw.short) + (tie ? '。先别急着定下来。' : '。') + '</li>';
     if (aiV && aiV.note){
-      h += '<div class="verdict__note">' + esc(aiV.note) + '</div>';
-    } else if (tie){
-      h += '<div class="verdict__note">前两名只差 ' + gap + ' 个百分点，可以当作并列。这类事别押注单一答案，先补上最缺的那个信息再定。' +
-           '</div>';
-    } else if (gapBand === 'strong'){
-      h += '<div class="verdict__note">第一条领先第二名 ' + gap + ' 个百分点，排序比较清楚——但仍是估计，不是定数。</div>';
-    } else if (gapBand === 'clear'){
-      h += '<div class="verdict__note">第一条领先第二名 ' + gap + ' 个百分点，有一定优势，但还谈不上稳——一次新信息就可能把差距抹平。</div>';
+      h += '<li>' + esc(aiV.note) + '</li>';
     } else {
-      h += '<div class="verdict__note">第一条略领先 ' + gap + ' 个百分点，差距不大。这几个数字是排序参考，不是精确测算。</div>';
+      var worry = String(best.rtext || '').split(/[；;。]/).map(say.clean).filter(Boolean)[0] || '';
+      if (worry) h += '<li>最要小心的是：' + esc(say.cut(worry, 44)) + '。</li>';
+      if (risk && risk.dims){
+        var tk = '', tv = -1;
+        Object.keys(risk.dims).forEach(function(k){ if (risk.dims[k] > tv){ tv = risk.dims[k]; tk = k; } });
+        if (tk && tv >= 3) h += '<li>代价主要在「' + esc((NLData.RISK_DIMS && NLData.RISK_DIMS[tk]) ? NLData.RISK_DIMS[tk].name : tk) +
+          '」上——这条路上最容易' + esc(say.cost(tk)) + '。</li>';
+      }
     }
-    /* 不做的账：维持/等待/退出类路径哪怕不是最优，也有成本 */
+    h += '</ul>';
+    h += '<div class="verdict__note">' + esc(gw.long) + '</div>';
+
+    /* 不做的账：维持 / 等待 / 退出类路径哪怕不是最优，也有成本 */
     var stay = null, stayIdx = -1;
     paths.forEach(function(x, xi){
-      if (!stay && /现状|维持|观望|等待|暂缓|不选|先不动|放弃|退出|止损|收手/.test(x.t) &&
+      if (!stay && /现状|维持|观望|等待|暂缓|不选|先不动|不辞|放弃|退出|止损|收手/.test(x.t) &&
           !/换品类|换位置|换方向|换货/.test(x.t)){
         stay = x; stayIdx = (x.idx !== undefined) ? x.idx : xi;
       }
     });
-    // 「找原因」不是做不做的题，不摆「不做的账」；即使不动本身就是最可能的，也把代价说清
     if (stay && !(syn && syn.kind === 'diagnose')){
       var stayIsBest = stayIdx === p.bestIdx;
       var sRisk = (result.risks && result.risks[stayIdx]) || null;
-      var sDim = '', sVal = 0;
+      var sk = '', sv = 0;
       if (sRisk && sRisk.dims){
-        Object.keys(sRisk.dims).forEach(function(k){
-          if (sRisk.dims[k] > sVal){ sVal = sRisk.dims[k]; sDim = (NLData.RISK_DIMS && NLData.RISK_DIMS[k]) ? NLData.RISK_DIMS[k].name : ''; }
-        });
+        Object.keys(sRisk.dims).forEach(function(k){ if (sRisk.dims[k] > sv){ sv = sRisk.dims[k]; sk = k; } });
       }
-      h += '<div class="verdict__stay">不做的账：<b>' + esc(shorten(stay.t, 16)) + '</b> 这条占 ' + stay.p + '%' +
-        (sDim ? '，最吃紧的是' + esc(sDim) + '（' + (Math.round(sVal * 10) / 10) + '/5）' : '') +
-        (stayIsBest ? '。它本身是目前最可能的——但「不动」也有成本，别把它当成没做选择。'
-          : (stay.p >= 30 ? '。它本身就是最可能的结果之一，别只盯着「做还是不做」。' : '。')) +
-        '</div>';
+      h += '<div class="verdict__stay">不做的账：<b>' + esc(shorten(stay.t, 16)) + '</b> 也有代价' +
+        (sk ? '——最吃亏的地方是容易' + esc(say.cost(sk)) : '') + '。' +
+        (stayIsBest ? '「不动」本身也是一种选择，别把它当成没选。' : '') + '</div>';
     }
 
-    /* 补充三问：让用户看见「你填的确实被算进去了」 */
+    /* 补充三问：让你看见「你填的确实被算进去了」 */
     if (result.__extra && result.__extra.items && result.__extra.items.length){
       h += '<div class="verdict__extra">已把你补充的 ' + result.__extra.items.length + ' 项（' +
         esc(shorten(result.__extra.items.join('；'), 44)) + '）算进这次推演。</div>';
     }
-
-    // 你提到的具体数字（金额/时间）只用一句话交代，不再往每条动作里塞括号
     var numEnts = (result.analysis && result.analysis.entities) || [];
-    var numSeen = {};
-    var numList = [];
+    var numSeen = {}, numList = [];
     numEnts.forEach(function(e){
       if ((e.type === 'money' || e.type === 'time') && !numSeen[e.raw]){ numSeen[e.raw] = 1; numList.push(e.raw); }
     });
     if (numList.length){
       h += '<div class="verdict__nums">你提到的 ' + esc(numList.slice(0, 3).join('、')) + '，已按具体数字算进这次推演。</div>';
     }
-
     h += '<div class="verdict__honest">' +
-         esc(aiV && aiV.honest ? aiV.honest : '这些百分比是结合你描述的排序估计，换个说法或补一条信息就会变。看相对高低，别看小数点。') +
+         esc(aiV && aiV.honest ? aiV.honest : '这是按你现在说的情况估的，不是定数。多知道一件事，顺序就可能变。') +
          '</div>';
 
     /* AI 模式第二意见：本地模型同时算了一遍，把差异摆出来 */
@@ -149,24 +125,45 @@ function Viz(){
         var av = result.prob.posteriors[ei];
         if (typeof av === 'number') dif = Math.max(dif, Math.abs(v - av));
       });
-      var locStr = echo.localPosteriors.map(function(v, ei){
-        return (echo.localIds[ei] || ('#' + (ei + 1))) + ' ' + v + '%';
-      }).join(' · ');
       var sameBest = echo.localBestIdx === result.prob.bestIdx;
-      h += '<div class="verdict__echo"><b>第二意见 · 本地模型</b>：' + esc(locStr) +
-        '。和 AI 的估计最大差 ' + Math.round(dif) + ' 点' +
-        (dif <= 8 ? '，两套算法基本一致。'
-          : (sameBest ? '，排序一致但数字不同——这题对假设比较敏感。'
-            : '，连最可能的那条都不一样——这题对假设很敏感，别只看一个数。')) +
-        '</div>';
+      h += '<div class="verdict__echo"><b>第二意见 · 本地模型</b>：它和 AI 的判断' +
+        (dif <= 8 ? '基本一致。'
+          : (sameBest ? '排出来的第一名相同，只是把握大小不同——这道题对假设比较敏感。'
+            : '连第一名都不一样——这道题对假设很敏感，别只看一个数。')) + '</div>';
     }
 
+    /* 数字全部收进折叠：想看再点开 */
+    h += '<details class="verdict__fold"><summary>想看数字</summary>';
+    h += '<div class="verdict__main"><span class="verdict__id">' + esc(best.id) + '</span>' +
+         '<span class="verdict__prob">' + best.p + '<small>%</small></span></div>';
+    h += '<div class="verdict__bars">';
+    ranked.forEach(function(r, ri){
+      h += '<div class="verdict__bar">' +
+           '<span class="verdict__bar-id">' + esc(r.id) + '</span>' +
+           '<span class="verdict__rank">' + esc(say.rank(ri, ranked.length)) + '</span>' +
+           '<span class="verdict__track"><span class="verdict__fill' + (r.i === p.bestIdx ? ' is-best' : '') +
+           '" style="width:' + Math.max(2, r.p) + '%"></span></span>' +
+           '<span class="verdict__bar-p">' + r.p + '%</span></div>';
+    });
+    h += '</div>';
+    h += '<div class="verdict__tags">';
+    if (aiV && aiV.tags && aiV.tags.length){
+      aiV.tags.forEach(function(tg, ti){
+        if (ti < 3) h += '<span class="verdict__tag">' + esc(tg.k) + ' <strong>' + esc(tg.v) + '</strong></span>';
+      });
+    } else {
+      h += '<span class="verdict__tag">代价 <strong>' + esc(risk ? risk.level : '—') + '</strong></span>';
+      h += '<span class="verdict__tag">比第二名 <strong>' + (tie ? '几乎打平' : '高 ' + gap + ' 个点') + '</strong></span>';
+    }
+    h += '</div>';
+    h += '</details>';
+
     h += '<div class="verdict__actbar">' +
-         '<button type="button" class="btn btn--ghost btn--sm verdict__pin" data-action="journalOpen">钉住这个决定</button>' +
-         '<button type="button" class="btn btn--ghost btn--sm" data-action="ticketOpen">存一张小票</button>' +
-         '<button type="button" class="btn btn--ghost btn--sm" data-action="speak">朗读结论</button>' +
-         '<button type="button" class="btn btn--ghost btn--sm" data-action="deepGo" data-ai-only>DeepSeek 深挖 ↓</button>' +
-         '<button type="button" class="btn btn--ghost btn--sm verdict__only" data-action="onlyVerdict" aria-pressed="false">收起长报告 · 只看结论</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm verdict__pin" data-action="journalOpen">记下这个决定</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm" data-action="ticketOpen">存成一张图</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm" data-action="speak">读给我听</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm" data-action="deepGo" data-ai-only>让 AI 再往深想想 ↓</button>' +
+         '<button type="button" class="btn btn--ghost btn--sm verdict__only" data-action="onlyVerdict" aria-pressed="false">只看结论</button>' +
          '</div>';
     h += '</div>';
     return h;
@@ -174,15 +171,25 @@ function Viz(){
 
   /* ---------- 1. 先验 vs 后验概率对比条 ----------
      展示贝叶斯调整：灰条是先验，金条是后验，直观看到「证据如何改变判断」 */
+  /* ---------- 1. 几条路，哪条更靠得住（人话排序，数字折叠） ---------- */
   this.probChart = function(result){
     if (!result || !result.prob || !Array.isArray(result.paths)) return '';
     var paths = result.paths, prob = result.prob;
     var priors = prob.priors, posts = prob.posteriors;
-    var h = '<div class="viz-card">';
-    h += '<div class="viz-card__head"><span class="viz-card__title">先验 → 后验</span>' +
-         '<span class="viz-card__badge">贝叶斯调整</span></div>';
     var aiProb = (result.__ai && result.__ai.prob) || null;
+    var ranked = paths.map(function(x, i){ return { i:i, id:x.id, p:posts[i], t:x.t }; })
+      .sort(function(a, b){ return b.p - a.p; });
+    var h = '<div class="viz-card">';
     h += '<p class="viz-card__hint">' + esc(aiProb && aiProb.hint ? aiProb.hint : voice.probHint(result)) + '</p>';
+    h += '<ol class="prank">';
+    ranked.forEach(function(r, ri){
+      h += '<li class="prank__item' + (ri === 0 ? ' is-top' : '') + '">' +
+           '<span class="prank__no">' + (ri + 1) + '</span>' +
+           '<span class="prank__rank">' + esc(say.rank(ri, ranked.length)) + '</span>' +
+           '<span class="pchart__name">' + esc(r.t) + '</span></li>';
+    });
+    h += '</ol>';
+    h += '<details class="viz-fold"><summary>想看数字</summary>';
     h += '<div class="pchart">';
     paths.forEach(function(p, i){
       var delta = posts[i] - priors[i];
@@ -202,9 +209,10 @@ function Viz(){
       h += '</div>';
     });
     h += '</div>';
+    h += '<p class="viz-card__legend">灰条是这类事的一般情况，亮条是结合你的描述估的。</p>';
+    h += '</details>';
     h += '<div class="viz-card__foot">' + esc(aiProb && aiProb.foot ? aiProb.foot :
-         ('四条路径后验合计 100% · ' + prob.simulation.iterations +
-          ' 次蒙特卡洛抽样验证 · 分布熵 ' + prob.entropy.toFixed(2))) + '</div>';
+         '数字只用来排先后，不是精确测量。') + '</div>';
     h += '</div>';
     return h;
   };
@@ -227,8 +235,6 @@ function Viz(){
     var colors = ['var(--gold-400)','var(--info-400)','var(--ok-400)','var(--danger-400)','var(--gold-300)'];
 
     var h = '<div class="viz-card">';
-    h += '<div class="viz-card__head"><span class="viz-card__title">六维风险形状</span>' +
-         '<span class="viz-card__badge">越靠外风险越高</span></div>';
     var aiRadarHints = (result.__ai && result.__ai.radar && result.__ai.radar.hints) || null;
     h += '<p class="viz-card__hint">' + esc((aiRadarHints && aiRadarHints[focusIdx]) || voice.radarHint(result, focusIdx)) + '</p>';
     h += '<div class="radar">';
@@ -284,7 +290,7 @@ function Viz(){
     var fr = risks[focusIdx];
     if (fr){
       h += '<div class="radar__detail"><div class="radar__detail-title">' + esc(paths[focusIdx].id) +
-           ' · 综合风险 <strong>' + esc(fr.level) + '</strong>（' + num(fr.total) + '/5）</div>';
+           ' · 代价<strong>' + esc(fr.level) + '</strong></div>';
       h += '<ul class="radar__mitig">' + fr.mitigations.map(function(m){ return '<li>' + esc(m) + '</li>'; }).join('') + '</ul></div>';
     }
     h += '</div>';
@@ -293,27 +299,28 @@ function Viz(){
 
   /* ---------- 3. 往后推几步（可换路） ----------
      先给结论，再摊开四步；标出最便宜的回退点 */
-  this.chainTimeline = function(result, focusIdx){
+  /* ---------- 3. 往后看几步：一步出手，会分出哪些叉 ---------- */
+  this.chainTimeline = function(result, focusIdx, sc){
     if (!result || !Array.isArray(result.paths)) return '';
     var chains = result.chains, paths = result.paths;
     if (!chains || !chains.length) return '';
     focusIdx = Math.max(0, Math.min(chains.length - 1, focusIdx || 0));
     var c = chains[focusIdx];
     var p = paths[focusIdx] || {};
+    var isBest = (result.prob && focusIdx === result.prob.bestIdx);
 
     var h = '<div class="viz-card">';
 
-    // 换一条路看推演
-    h += '<div class="chain-pick" role="tablist" aria-label="选择路径">';
+    // 换一条路看
+    h += '<div class="chain-pick" role="tablist" aria-label="换一条路看">';
     paths.forEach(function(x, i){
       h += '<button type="button" class="chain-pick__item' + (i === focusIdx ? ' is-active' : '') +
            '" role="tab" aria-selected="' + (i === focusIdx ? 'true' : 'false') + '"' +
            ' data-action="chainFocus" data-index="' + i + '">' +
-           '<b>' + esc(x.id) + '</b><span>' + x.p + '%</span></button>';
+           '<b>' + esc(x.id) + '</b><span>' + esc(shorten(x.t, 9)) + '</span></button>';
     });
     h += '</div>';
 
-    // 结论前置：说代价和窗口，不重复第 3 步的原文
     var aiC = (result.__ai && result.__ai.chain) || null;
     var risk = result.risks && result.risks[focusIdx];
     if (aiC && aiC.leads && aiC.leads[focusIdx]){
@@ -321,11 +328,22 @@ function Viz(){
     } else {
       h += '<p class="chain-lead">如果走 <b>' + esc(p.id || '?') + '</b>：代价' +
            esc(risk ? risk.level : '—') + '，' +
-           (c.narrowing ? '到第 3 步以后就很难掉头了' : '第 3 步开始定型，之前都还能退') + '。</p>';
+           (c.narrowing ? '走到第三步以后就很难掉头了' : '到第三步之前都还能退') + '。</p>';
     }
 
+    // 变化树：第一步 → 三种回应 → 下一步 → 结果（只给最可能的那条路铺开）
+    if (isBest && sc){
+      h += '<h3 class="tree__title">走出这一步，后面会分出三种情况</h3>';
+      h += say.tree(result, sc);
+      if (aiC && aiC.notes && aiC.notes[focusIdx]){
+        h += '<div class="chain-note' + (c.narrowing ? ' chain-note--warn' : '') + '">' + esc(aiC.notes[focusIdx]) + '</div>';
+      }
+    }
+
+    // 四步时间线：想细看再展开
+    h += '<details class="viz-fold chain-fold"><summary>一步一步看</summary>';
     h += '<div class="tl">';
-    var nature = { '你':'你能控制', '环境':'你控制不了，只能看反应', '局面':'开始固化，改起来变贵', '后续':'这时候才需要决定' };
+    var nature = { '你':'你能控制', '环境':'你控制不了，只能看反应', '局面':'开始定型，改起来变贵', '后续':'这时候才需要决定' };
     c.steps.forEach(function(s, i){
       var actorCls = {'你':'self','环境':'env','局面':'board','后续':'next'}[s.actor] || 'env';
       h += '<div class="tl__item tl__item--' + actorCls + (i === 0 ? ' is-first' : '') + '">';
@@ -335,63 +353,64 @@ function Viz(){
            '<div class="tl__text">' + esc(s.text) + '</div></div>';
       h += '</div>';
     });
-    h += '</div>';
+    h += '</div></details>';
 
-    if (aiC && aiC.notes && aiC.notes[focusIdx]){
-      h += '<div class="chain-note' + (c.narrowing ? ' chain-note--warn' : '') + '">' + esc(aiC.notes[focusIdx]) + '</div>';
-    } else if (c.narrowing){
-      h += '<div class="chain-note chain-note--warn"><b>分水岭在第 2 步。</b>环境一旦没按预期回应，就别再往这条路上加码。</div>';
-    } else {
-      h += '<div class="chain-note"><b>最便宜的回退点在第 1、2 步之间。</b>这时候停下，代价最小；等到第 3 步，改主意的成本就高了。</div>';
+    if (!(isBest && sc)){
+      if (aiC && aiC.notes && aiC.notes[focusIdx]){
+        h += '<div class="chain-note' + (c.narrowing ? ' chain-note--warn' : '') + '">' + esc(aiC.notes[focusIdx]) + '</div>';
+      } else if (c.narrowing){
+        h += '<div class="chain-note chain-note--warn"><b>第二步是分水岭。</b>事情一旦没按预想的发展，就别再往这条路上加码。</div>';
+      } else {
+        h += '<div class="chain-note"><b>前两步随时可以退。</b>这时候停下代价最小；到了第三步，改主意就贵了。</div>';
+      }
     }
-    h += '<p class="chain-foot">' + esc(aiC && aiC.foot ? aiC.foot : '第 4 步才需要做真正的决定。现在不用把后面几步都答应下来。') + '</p>';
+    h += '<p class="chain-foot">' + esc(aiC && aiC.foot ? aiC.foot : '真正的决定，等走到第四步再做。现在不用把后面几步都答应下来。') + '</p>';
     h += '</div>';
     return h;
   };
-
 
   /* ---------- 4. 三情景卡片 ----------
      乐观/中性/悲观，概率来自情景引擎基于脆弱度的推导 */
   this.scenarioBoard = function(sc, result){
     if (!sc || !result || !Array.isArray(result.paths)) return '';
     var h = '<div class="viz-card">';
-    h += '<div class="viz-card__head"><span class="viz-card__title">情景压力测试</span>' +
-         '<span class="viz-card__badge">条件于已选 ' + esc(sc.baseId) + '</span></div>';
     var aiSc = (result && result.__ai && result.__ai.scenario) || null;
     h += '<p class="viz-card__hint">' + esc(aiSc && aiSc.hint ? aiSc.hint : voice.scenarioHint(sc, result)) + '</p>';
     h += '<div class="scen-grid">';
     sc.scenarios.forEach(function(s){
       h += '<div class="scen scen--' + s.tone + '">';
       h += '<div class="scen__top"><span class="scen__label">' + esc(s.label) + '</span>' +
-           '<span class="scen__p">' + s.p + '%</span></div>';
+           '<span class="scen__p">' + esc(say.chance(s.p)) + '</span></div>';
       h += '<div class="scen__bar"><div class="scen__bar-fill" style="--p:' + s.p + '%"></div></div>';
-      h += '<div class="scen__sec"><span class="scen__k">触发信号</span><span>' + esc(s.trigger) + '</span></div>';
-      h += '<div class="scen__sec"><span class="scen__k">局面</span><span>' + esc(s.landscape) + '</span></div>';
-      h += '<div class="scen__sec"><span class="scen__k">应对</span><span>' + esc(s.action) + '</span></div>';
+      h += '<div class="scen__sec"><span class="scen__k">你会看到</span><span>' + esc(s.trigger) + '</span></div>';
+      h += '<div class="scen__sec"><span class="scen__k">局面</span><span>' + esc(say.cut(s.landscape, 90)) + '</span></div>';
+      h += '<div class="scen__sec"><span class="scen__k">你这样做</span><span>' + esc(say.cut(s.action, 70)) + '</span></div>';
       h += '</div>';
     });
     h += '</div>';
-    h += '<div class="fork"><div class="fork__title">分岔点 · 盯住这一对信号</div>';
-    h += '<div class="fork__row"><span class="fork__tag fork__tag--good">走对了</span><span>' + esc(sc.fork.up) + '</span></div>';
-    h += '<div class="fork__row"><span class="fork__tag fork__tag--bad">走错了</span><span>' + esc(sc.fork.down) + '</span></div>';
+    h += '<div class="fork"><div class="fork__title">盯住这一对信号</div>';
+    h += '<div class="fork__row"><span class="fork__tag fork__tag--good">往好走了</span><span>' + esc(sc.fork.up) + '</span></div>';
+    h += '<div class="fork__row"><span class="fork__tag fork__tag--bad">往坏走了</span><span>' + esc(sc.fork.down) + '</span></div>';
     h += '<div class="fork__foot">' + esc(sc.fork.window) + '</div></div>';
-    h += '<div class="viz-card__foot">' + esc(sc.note) + '</div>';
+    h += '<div class="viz-card__foot">三种局面合起来是全部可能。这是估计，不是预言。</div>';
     h += '</div>';
     return h;
   };
 
   /* ---------- 5. 信号看板（可勾选 + 持久化由 UI 层负责） ---------- */
   this.signalBoard = function(result, checkedMap){
-    if (!result || !Array.isArray(result.paths)) return '';
+    if (!result || !Array.isArray(result.paths) || !result.signals) return '';
     var signals = result.signals;
     checkedMap = checkedMap || {};
+    var best = (result.paths && result.prob && result.paths[result.prob.bestIdx]) || null;
+    // 只盯推荐那条路的信号：别的路的信号混进来，会让人今天就想把四件事都做了
+    var watch = signals.watch.filter(function(s){ return !best || !s.source || s.source === best.id; });
+    if (watch.length < 2) watch = signals.watch;
     var h = '<div class="viz-card">';
-    h += '<div class="viz-card__head"><span class="viz-card__title">落子清单</span>' +
-         '<span class="viz-card__badge">可打勾 · 自动保存</span></div>';
     var aiSg = (result && result.__ai && result.__ai.signals) || null;
     h += '<p class="viz-card__hint">' + esc(aiSg && aiSg.hint ? aiSg.hint : voice.signalHint(result)) + '</p>';
 
-    h += '<div class="sig-group"><div class="sig-group__title">今天就能做</div>';
+    h += '<div class="sig-group"><div class="sig-group__title">今天做这三件</div>';
     signals.today.forEach(function(t){
       var key = 't' + t.n;
       var on = !!checkedMap[key];
@@ -402,15 +421,15 @@ function Viz(){
     });
     h += '</div>';
 
-    h += '<div class="sig-group"><div class="sig-group__title">未来一两周盯住</div>';
-    signals.watch.slice(0, 6).forEach(function(s, i){
+    h += '<div class="sig-group"><div class="sig-group__title">之后盯住这几条</div>';
+    watch.slice(0, 4).forEach(function(s, i){
       var key = 'w' + i;
       var on = !!checkedMap[key];
       var mark = s.type === 'good' ? 'good' : s.type === 'bad' ? 'bad' : 'fact';
       h += '<label class="sig-item sig-item--' + mark + (on ? ' is-checked' : '') + '">' +
            '<input type="checkbox" class="sig-item__cb" data-action="signalCheck" data-key="' + key + '"' + (on ? ' checked' : '') + '>' +
            '<span class="sig-item__box" aria-hidden="true"></span>' +
-           '<span class="sig-item__text">' + esc(s.text) + ' <em>（' + esc(s.freq) + '核对）</em></span></label>';
+           '<span class="sig-item__text"><b>' + (s.type === 'bad' ? '出现就停手：' : '出现就继续：') + '</b>' + esc(s.text) + '</span></label>';
     });
     h += '</div></div>';
     return h;
@@ -438,11 +457,11 @@ function Viz(){
       h += '<b>' + esc(aiSens.verdictTitle) + '</b>' +
            '<span>' + esc(aiSens.verdictSub || '') + '</span>';
     } else if (top && top.flip){
-      h += '<b>结论对「' + esc(top.label) + '」最敏感</b>' +
-           '<span>把这个假设推到另一头，最可能的路会从 ' + esc(sens.baseBestId) + ' 换成别的。这是第一个该去核实的东西。</span>';
+      h += '<b>先弄清这件事：' + esc(top.label) + '</b>' +
+           '<span>它一变，答案就跟着换。这是最该先去弄清楚的一件事。</span>';
     } else {
-      h += '<b>结论比较稳</b>' +
-           '<span>把任何一个假设推到极端，最可能的仍然大概率是 ' + esc(sens.baseBestId) + '，只是概率会浮动。</span>';
+      h += '<b>答案比较稳</b>' +
+           '<span>不管哪件事变了，最稳妥的做法都还是 ' + esc(sens.baseBestId) + '，只是把握大小会变。</span>';
     }
     h += '</div>';
 
@@ -468,13 +487,13 @@ function Viz(){
       h += '<div class="sens-item' + (row.flip ? ' is-flip' : '') + '">';
       h += '<div class="sens-item__top">' +
            '<span class="sens-item__name">' + esc(row.label) + '</span>' +
-           (row.flip ? '<span class="sens-item__flag">拖到头会换答案</span>'
-                     : '<span class="sens-item__flag sens-item__flag--calm">只动概率</span>') + '</div>';
+           (row.flip ? '<span class="sens-item__flag">它一变，答案就变</span>'
+                     : '<span class="sens-item__flag sens-item__flag--calm">只影响把握大小</span>') + '</div>';
       if (row.plain) h += '<div class="sens-item__plain">（' + esc(row.plain) + '）</div>';
       h += '<div class="sens-item__impact" title="能移动 ' + row.swing + ' 个百分点"><span style="width:' + width + '%"></span></div>';
       h += '<div class="sens-item__ends">' +
-           '<span>' + esc(row.lowLabel) + ' <b>' + row.lowP + '%</b></span>' +
-           '<span>' + esc(row.highLabel) + ' <b>' + row.highP + '%</b></span></div>';
+           '<span>' + esc(row.lowLabel) + '<b>' + (row.lowBestId === sens.baseBestId ? '答案不变' : '答案会变') + '</b></span>' +
+           '<span>' + esc(row.highLabel) + '<b>' + (row.highBestId === sens.baseBestId ? '答案不变' : '答案会变') + '</b></span></div>';
       h += '<input type="range" class="sens-knob__range" min="-1" max="1" step="1" value="' + lv +
            '" data-action="sensSlide" data-knob="' + row.id + '" aria-label="' + esc(row.label) + '">';
       h += '</div>';
@@ -482,12 +501,12 @@ function Viz(){
     h += '</div>';
 
     if (quietRows.length){
-      h += '<p class="sens-quiet">这次结论对「' +
+      h += '<p class="sens-quiet">「' +
            quietRows.map(function(r){ return esc(r.label); }).join('」「') +
-           '」几乎不敏感（拖到头也只动不到 3 个百分点），可以不必纠结。</p>';
+           '」不管怎么变，答案都不变，不用纠结。</p>';
     }
 
-    h += '<button type="button" class="btn btn--sm btn--outline sens-reset" data-action="sensReset">恢复现状</button>';
+    h += '<button type="button" class="btn btn--sm btn--outline sens-reset" data-action="sensReset">恢复原样</button>';
     h += '<p class="chain-foot">' + esc(aiSens && aiSens.note ? aiSens.note : voice.sensFoot(sens, top)) + '</p>';
     h += '</div>';
     return h;
@@ -496,6 +515,7 @@ function Viz(){
 
   /* ---------- 7. 内核透视：结论是怎么算出来的 ----------
      不罗列指标，按「读懂 → 参照 → 计算 → 可信度」四步讲人话 */
+  /* ---------- 7. 它是怎么想出来的：四句话说清，原始指标收起 ---------- */
   this.insightCards = function(result){
     if (!result || !Array.isArray(result.paths)) return '';
     var aiI = (result && result.__ai && result.__ai.insight) || null;
@@ -527,10 +547,11 @@ function Viz(){
     var ranked = paths.map(function(x, i){ return { i:i, id:x.id, p:x.p }; }).sort(function(x, y){ return y.p - x.p; });
     var second = ranked[1];
     var gap = second ? Math.round((best.p - second.p) * 10) / 10 : 0;
-    var toneMap = { negative:'偏负面', positive:'偏正面', neutral:'平稳' };
-    var urgMap = { high:'时间很紧', medium:'有点赶但还来得及', low:'时间相对宽裕' };
-    var revMap = { high:'这一步很难回头', medium:'回头要付一点代价', low:'随时可以退回来' };
+    var toneMap = { negative:'心里不太痛快', positive:'心情不错', neutral:'心态平稳' };
+    var urgMap = { high:'时间很紧', medium:'有点赶', low:'时间还算宽裕' };
+    var revMap = { high:'这一步走出去很难回头', medium:'回头要付点代价', low:'随时能退回来' };
     var iter = p.simulation && p.simulation.iterations ? p.simulation.iterations : 0;
+    var gw = say.gap(gap);
 
     var h = '<div class="viz-card">';
     var insLead = voice.insightLead(result);
@@ -540,58 +561,38 @@ function Viz(){
     // 1 读懂
     h += '<li class="ker__item"><span class="ker__no">1</span><div class="ker__body">' +
          '<div class="ker__title">先读懂你的问题</div>' +
-         '<p>判成 <b>' + esc(a.domainName) + '</b> 这一类；语气' + esc(toneMap[a.emotion.tone] || '平稳') +
-         '（强度 ' + Math.round(a.emotion.intensity * 100) + '%）；' + esc(urgMap[a.urgency] || '') +
-         '；' + esc(revMap[a.reversibility] || '') + '。</p>' +
-         '<div class="ker__tags"><span>切出 ' + a.tokens.length + ' 个词</span>' +
-         '<span>命中 ' + a.rules.length + ' 条经验</span>' +
-         (a.hasMoney ? '<span>你提到了金额</span>' : '<span>没提具体金额</span>') +
+         '<p>这是一件关于「<b>' + esc(a.domainName) + '</b>」的事。你写的时候' + esc(toneMap[a.emotion.tone] || '心态平稳') +
+         '，' + esc(urgMap[a.urgency] || '') + '，' + esc(revMap[a.reversibility] || '') + '。</p>' +
+         '<div class="ker__tags"><span>用到了你话里的 ' + a.tokens.length + ' 个词</span>' +
+         '<span>对上了 ' + a.rules.length + ' 条经验</span>' +
+         (a.hasMoney ? '<span>你提到了金额</span>' : '') +
          '</div></div></li>';
 
     // 2 参照
     h += '<li class="ker__item"><span class="ker__no">2</span><div class="ker__body">' +
          '<div class="ker__title">参照了哪些经验</div>';
     if (a.patterns.length){
-      h += '<p>这件事和下面这些常见情境对得上，它们的走法被拿来当起点：</p>' +
+      h += '<p>这种事别人也遇到过，下面的经验被拿来当了起点：</p>' +
            '<ul class="ker__list">' + a.patterns.map(function(cp){
              return '<li><b>' + esc(cp.name) + '</b>：' + esc(cp.hint) + '</li>';
            }).join('') + '</ul>';
     } else {
-      h += '<p>没有完全对得上的现成情境，所以更多依赖你描述里的具体线索，参考价值会低一些。</p>';
+      h += '<p>没有完全对得上的现成经验，所以更多是按你写的内容来推的。</p>';
     }
     h += '</div></li>';
 
     // 3 计算
-    var synK = (a.syntax && a.syntax.kind) || 'binary';
-    var baseSrc = synK === 'choice' ? '两边摆上桌的直接比较'
-                : synK === 'howmuch' ? '按投入档位排的经验'
-                : synK === 'diagnose' ? '找原因、单变量试的做法'
-                : '「' + esc(a.domainName) + '」这类事的一般走法';
-    h += '<li class="ker__item"><span class="ker__no">3</span><div class="ker__body">' +
-         '<div class="ker__title">' + (synK === 'choice' ? '两边和备选的概率是怎么来的' : synK === 'howmuch' ? '几档投入的概率是怎么来的' : synK === 'diagnose' ? '四类做法的概率是怎么来的' : '四条路和概率是怎么来的') + '</div>' +
-         '<p>' + paths.length + ' 条路的起点是' + (synK === 'choice' || synK === 'howmuch' || synK === 'diagnose' ? '「' + baseSrc + '」' : baseSrc) + '（先验），' +
-         '再按你描述里的线索逐条加减，得到上面的概率（后验）' +
-         (iter ? '，最后用 ' + iter + ' 次随机抽样确认排序没有抖' : '') + '。</p>' +
-         '<div class="ker__flow"><span>领域先验</span><i>→</i><span>贝叶斯修正</span><i>→</i><span>抽样验证</span><i>→</i><span>' + esc(best.id) + ' ' + best.p + '%</span></div>' +
-         '</div></li>';
+    h += '<li class="ker__item"><span class="ker__no">3</span><div class="ker__title">几种走法的先后是怎么排的</div>' +
+         '<p>先按这类事通常的走法排一遍，再按你写的细节调整' +
+         (iter ? '，最后反复验算了 ' + iter + ' 次确认顺序没有抖动' : '') + '。</p>' +
+         '<div class="ker__flow"><span>通常的走法</span><i>→</i><span>按你的情况调整</span><i>→</i><span>反复验算</span><i>→</i><span>' + esc(best.id) + ' 最稳妥</span></div>' +
+         '</li>';
 
     // 4 可信度
     h += '<li class="ker__item"><span class="ker__no">4</span><div class="ker__body">' +
-         '<div class="ker__title">这个结论有多可信</div>';
-    if (gap <= 5){
-      h += '<p>第一名 <b>' + esc(best.id) + '</b> 和第二名 <b>' + esc(second ? second.id : '—') + '</b> 只差 ' +
-           gap + ' 个百分点，<b>请把它们当作并列</b>——这个差距落在误差范围内，先补上缺的那个数字再排序。</p>';
-    } else if (gap <= 9){
-      h += '<p>第一名 <b>' + esc(best.id) + '</b> 领先第二名 ' + gap +
-           ' 个百分点，差距不大，排序只能当参考；但这仍是当前信息下的估计，不是命运。</p>';
-    } else if (gap <= 15){
-      h += '<p>第一名 <b>' + esc(best.id) + '</b> 领先第二名 ' + gap +
-           ' 个百分点，有一点点优势，但还谈不上稳；一次新信息就可能把差距抹平。</p>';
-    } else {
-      h += '<p>第一名 <b>' + esc(best.id) + '</b> 领先第二名 ' + gap +
-           ' 个百分点，排序方向比较清楚；但这仍是当前信息下的估计，不是命运。</p>';
-    }
-    h += '<p class="ker__caveat">凡是数字都可能更新：只要你补进一个新事实，重推一次，排序就可能变。</p>';
+         '<div class="ker__title">这个结论有多稳</div>';
+    h += '<p><b>' + esc(best.id) + '</b>' + esc(gw.short) + '。' + esc(gw.long) + '</p>';
+    h += '<p class="ker__caveat">只要多知道一件事，顺序就可能变。</p>';
     h += '</div></li>';
 
     h += '</ol>';
@@ -603,11 +604,11 @@ function Viz(){
              '<div class="metric__label">' + esc(label) + '</div>' +
              (sub ? '<div class="metric__sub">' + esc(sub) + '</div>' : '') + '</div>';
     }
-    h += metric('主领域', a.domainName, '置信 ' + Math.round((a.domainConfidence || 0) * 100) + '%');
+    h += metric('主领域', a.domainName, '把握 ' + Math.round((a.domainConfidence || 0) * 100) + '%');
     h += metric('情绪强度', Math.round(a.emotion.intensity * 100) + '%', toneMap[a.emotion.tone] || '平稳');
     h += metric('紧迫度', { high:'高', medium:'中', low:'低' }[a.urgency] || '—', '');
     h += metric('可逆性', { high:'难回头', medium:'一般', low:'易回头' }[a.reversibility] || '—', '');
-    h += metric('一二名差距', gap + ' 点', gap <= 5 ? '在误差范围内，算并列' : gap <= 9 ? '差距不大，会随新信息变' : gap <= 15 ? '有优势，但不算稳' : '差距清楚，但仍非定数');
+    h += metric('一二名差距', gap + ' 点', gw.short);
     h += metric('命中规则', a.rules.length + ' 条', a.rules.length ? a.rules.map(function(r){ return r.id; }).slice(0, 3).join('、') : '无');
     h += '</div></details>';
 

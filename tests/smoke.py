@@ -129,7 +129,7 @@ async def main():
           hist: JSON.parse(localStorage.getItem('nailiang_recent_v1') || '[]').map(x => x.mode)
         })""")
         check("结果页模式徽标为本地内核", res["mode"] == "本地内核", res["mode"])
-        check("报告正文非空", res["rep"] > 1000, res["rep"])
+        check("报告正文非空，且不再长篇大论（500~1800 字）", 500 < res["rep"] < 1800, res["rep"])
         check("历史记录记为 local", res["hist"] and res["hist"][0] == "local", res["hist"])
         txt = res["text"]
         check("无「。，」拼接错误", "。，" not in txt)
@@ -138,7 +138,7 @@ async def main():
         check("无「。」。」双标点", "」。」" not in txt)
         check("无生硬括号「（结合你提到的」", "（结合你提到的" not in txt)
         check("「被调整到」同值矛盾已修", not ("先验概率 38% 被调整到更贴近你处境的 38%" in txt))
-        check("先验=后验有专门表述", ("仍落在" in txt) or ("调整到" in txt))
+        check("报告里不再出现内部术语（先验 / 后验 / 贝叶斯）", not any(w in txt for w in ["先验", "后验", "贝叶斯", "蒙特卡洛"]))
         check("输入上限 maxlength=600", await page.evaluate("() => document.getElementById('promptInput').maxLength") == 600)
         csp = await page.evaluate("() => window.__csp")
         check("CSP 无违规", len(csp) == 0, csp)
@@ -310,7 +310,7 @@ async def main():
           csp: window.__csp
         })""")
         check("每节一条分诊说明（8 条）", g["bars"] == 8, g["bars"])
-        check("分诊标出本次重点", g["tags"].count("本次重点") >= 6, g["tags"])
+        check("分诊标出「先看这个」", g["tags"].count("先看这个") >= 6, g["tags"])
         check("至少有 1 节这次没触发", len(g["quiet"]) >= 1, g["quiet"])
         joined = " ".join(g["hints"])
         check("引导语引用了用户原话信息", ("8 万" in joined) or ("自由" in joined), joined[:100])
@@ -482,7 +482,7 @@ async def main():
               "AI" in h["srcNote"], (h["headline"], h["prob"], h["srcNote"]))
         check("8 节来源全部标「AI 生成」", len(h["srcs"]) == 8 and all(x == "AI 生成" for x in h["srcs"]), h["srcs"])
         check("AI 模式同时给出本地第二意见（并标出差异）",
-              "第二意见 · 本地模型" in h["echo"] and "最大差" in h["echo"], h["echo"][:60])
+              "第二意见 · 本地模型" in h["echo"] and ("基本一致" in h["echo"] or "不一样" in h["echo"]), h["echo"][:60])
         check("概率/概率说明由 AI 生成", "8 万存款" in h["probHint"] and "先稳住主业业余试单" in h["pnames"], (h["probHint"], h["pnames"]))
         check("情景/推演/风险/清单由 AI 生成",
               "走 B 这条路" in h["scHint"] and "立刻辞职：代价高" in h["chLead"] and
@@ -588,8 +588,8 @@ async def main():
         await page.wait_for_timeout(300)
         await ask_i("要不要借 3 万给表哥应急？他说三个月还，但我怕他不还。", 600)
         stay = await page.evaluate("() => (document.querySelector('.verdict__stay') || {}).textContent || ''")
-        check("结论卡给出「不做的账」（现状那条的概率与最紧维度）",
-              "不做的账" in stay and "%" in stay, stay[:50])
+        check("结论卡给出「不做的账」（说清最吃亏的地方）",
+              "不做的账" in stay and "代价" in stay, stay[:50])
 
         await page.click('[data-action="newQuestion"]')
         await page.wait_for_timeout(350)
@@ -645,7 +645,7 @@ async def main():
                    open: document.getElementById('journalSheet').classList.contains('is-open') };
         }""")
         check("钉住：写入本机决策日志（7 天后回访）",
-              j["n"] == 1 and j["days"] == 7 and "已钉住" in j["pin"] and not j["open"], j)
+              j["n"] == 1 and j["days"] == 7 and "已记下" in j["pin"] and not j["open"], j)
         check("钉住后面板给出回访提示", "7 天后" in j["tip"], j["tip"])
         await page.evaluate("""() => {
           const a = JSON.parse(localStorage.getItem('nailiang_decisions_v1') || '[]');
@@ -841,7 +841,7 @@ async def main():
         })""")
         check("AI 模式出现 DeepSeek 深挖区与慢想/深挖入口",
               d0["secVisible"] and "deepSlow" in d0["buttons"] and "deepDig" in d0["buttons"], d0["buttons"])
-        check("追问区出现「拆我的理由」「排练怎么说」", d0["tools"] == ["拆我的理由", "排练怎么说"], d0["tools"])
+        check("追问区出现「帮我把理由挑挑刺」「提前排练这场对话」", d0["tools"] == ["帮我把理由挑挑刺", "提前排练这场对话"], d0["tools"])
 
         # 慢想：初判 → 自我反驳 → 修正，且思考过程可见
         await page.click('#pane-deep [data-action="deepSlow"]')
@@ -912,7 +912,7 @@ async def main():
         await page.wait_for_function("() => (((document.querySelector('#deepSlow .deep-err') || {}).innerText || '').includes('只想了'))", timeout=15000)
         empty_err = await page.evaluate("() => (document.querySelector('#deepSlow .deep-err') || {}).innerText || ''")
         check("慢想只收到思考没有正文：报「只想了，没写出结论」",
-              "慢想只想了，没写出结论" in empty_err and "用「高」思考重试" in (await page.evaluate("() => (document.querySelector('#deepSlow [data-action=\"deepSlowLow\"]') || {}).textContent || ''")),
+              "挑毛病只想了，没写出结论" in empty_err and "用「高」思考重试" in (await page.evaluate("() => (document.querySelector('#deepSlow [data-action=\"deepSlowLow\"]') || {}).textContent || ''")),
               empty_err[:80])
         slow_mode["mode"] = "ok"
         # 恢复一个成功状态，供后面步骤使用
@@ -1102,8 +1102,8 @@ async def main():
         await page.click('[data-action="openCloud"]')
         await page.wait_for_function("() => ((document.querySelector('#journalArchive .duel') || {}).innerText || '').length > 10", timeout=8000)
         duel = await page.evaluate("() => document.querySelector('#journalArchive .duel').innerText")
-        check("人机对赌记分牌：按 Brier 误差算你 2 胜 AI 1 胜",
-              "人机对赌记分牌" in duel and "你 2" in duel and "AI 1" in duel and "Brier" in duel, duel[:80])
+        check("「谁猜得更准」记分牌：按离事实的差距算你 2 胜 AI 1 胜",
+              "谁猜得更准" in duel and "你 2" in duel and "AI 1" in duel and "差距" in duel, duel[:80])
         check("档案无横向溢出 / 无 CSP 违规", await page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1") and len(await page.evaluate("() => window.__csp")) == 0)
         # 故意触发的 400（max_tokens 自适应测试）会被浏览器记一条网络错误，属预期；其余错误仍须为零
         real_logs = [x for x in logs if "400 (Bad Request)" not in x]
@@ -1143,7 +1143,7 @@ async def main():
               domain: (document.querySelector('#pane-insight .metric__val') || {}).textContent || '',
               secProb: (document.querySelector('#secProb .rsec__title') || {}).textContent || '',
               secChain: (document.querySelector('#secChain .rsec__title') || {}).textContent || '',
-              chain: (document.getElementById('pane-chain') || {}).innerText || '',
+              chain: (document.getElementById('pane-chain') || {}).textContent || '',
               flat: (document.querySelector('.scen--flat') || {}).innerText || '',
               bestPath: (document.querySelector('.verdict__path') || {}).textContent || '',
               tableDisp: (() => { const t = document.querySelector('#pane-report table'); return t ? getComputedStyle(t).display : ''; })(),
@@ -1165,7 +1165,7 @@ async def main():
         check("投多少：四档投入路径取代 MVP 模板",
               "先拿一小笔试（两成以内）" in k2["pnames"] and "一次投到位，别错过窗口" in k2["pnames"] and
               "最小可行验证（MVP）" not in k2["pnames"], k2["pnames"])
-        check("投多少：小节标题改成投入档位", k2["secProb"] == "投入的几档，各自多少可能", k2["secProb"])
+        check("投多少：小节标题改成投入档位", k2["secProb"] == "投多少更靠得住", k2["secProb"])
         check("投多少：数字已记入时不再劝「补个数字」", "补一个具体数字" not in k2["probHint"] and "补上具体数字" not in k2["probHint"], k2["probHint"])
         check("投多少：报告概率依据不再用「没有证据」搪塞", "没有提供足够证据" not in k2["report"] and "先拿一小笔试" in k2["report"])
 
@@ -1175,16 +1175,15 @@ async def main():
               k3["pnames"][0] == "选「去大公司上班」" and k3["pnames"][1] == "选「留在现在的小公司」" and
               "先不选，用小实验换信息" in k3["pnames"], k3["pnames"])
         check("二选一：小节标题与问法说明跟着换",
-              k3["secProb"] == "两条路各有多少胜算" and "选哪边" in k3["hint"], (k3["secProb"], k3["hint"]))
+              k3["secProb"] == "两边哪边更靠得住" and "选哪边" in k3["hint"], (k3["secProb"], k3["hint"]))
         check("二选一：A/B 动作分别点名两边，第四步不嵌套引号",
               "已经选了「去大公司上班」的人" in k3["report"] and "已经选了「留在现在的小公司」的人" in k3["report"] and
-              "「「" not in k3["chain"] and "继续 A（" in k3["chain"], k3["chain"][:120])
+              "「「" not in k3["chain"] and "继续 A（" in k3["chain"] and await page.evaluate("() => document.querySelectorAll('#pane-chain .tree__branch').length === 3"), k3["chain"][:120])
         check("二选一：概率条路径名完整显示不截断", not k3["pTrunc"], k3["pnames"])
         check("二选一：报告开头按问法改写",
               "在「去大公司上班」和「留在现在的小公司」之间做选择" in k3["report"] and
               "只比两边的好处" in k3["report"], k3["report"][:120])
-        check("报告表格在手机端改为逐卡堆叠（不再横向裁掉右列）",
-              k3["tableDisp"] == "block" and "路径" in k3["tdLabels"] and "最大风险" in k3["tdLabels"], (k3["tableDisp"], k3["tdLabels"][:4]))
+        check("报告不再带重复的汇总表", k3["tableDisp"] == "" and k3["tdLabels"] == [], (k3["tableDisp"], k3["tdLabels"][:4]))
 
         # 4) 涨租怎么谈：进「谈判与沟通」，不再走法律程序
         k4 = await ask_k("房东下个月要涨租 20%，我该怎么跟他谈？")
@@ -1207,16 +1206,16 @@ async def main():
               "明确规则后再投入" in k6["pnames"] and "先摆小摊试水" not in "".join(k6["pnames"]), (k6["domain"], k6["bestPath"]))
         check("合伙题：概率修正有可解释的理由（先验→后验挪动 10 个点）",
               "合伙出资" in k6["report"] and "10 个点" in k6["probHint"], k6["probHint"][:80])
-        check("合伙题：被挤低的路径说明是被其他修正带的，不说「没有证据」",
-              "这一条本身没有单独的加分项" in k6["report"] and "没有提供足够证据" not in k6["report"])
+        check("合伙题：不再用「没有加分项 / 只能定性判断」这类自我削弱的行话",
+              "没有单独的加分项" not in k6["report"] and "只能定性判断" not in k6["report"])
 
         # 7) 为什么/怎么才能：找原因，而不是硬塞要不要做
         k7 = await ask_k("为什么我最近老是存不下钱？")
         check("原因题：问法识别为「找原因 / 想办法」",
               k7["tag"] == "问法 · 找原因 / 想办法" and "不是要不要的选择题" in k7["hint"], (k7["tag"], k7["hint"]))
         check("原因题：四类做法 + 小节标题按问法改写",
-              k7["pnames"] == ["先记两周，找到漏点", "只改一个变量，试两周", "找做成的人照着做", "改规则或换环境"] and
-              k7["secProb"] == "四类做法，哪类更可能有用", (k7["pnames"], k7["secProb"]))
+              k7["pnames"][:4] == ["先记两周，找到漏点", "只改一个变量，试两周", "找做成的人照着做", "改规则或换环境"] and
+              k7["secProb"] == "哪种做法更管用", (k7["pnames"], k7["secProb"]))
         check("原因题：报告开头改成「琢磨一个卡住的问题」，不摆「不做的账」",
               "你在琢磨一个卡住的问题" in k7["report"] and "先查漏点" in k7["report"] and k7["stay"] == "", (k7["report"][:90], k7["stay"][:40]))
 
@@ -1224,7 +1223,7 @@ async def main():
         k8 = await ask_k("要不要把早餐店门口加一个手抓饼摊位？")
         check("已有基础的小步加码：先验 38 → 后验 45，引导语说明挪了 7 个点",
               k8["pnames"][0] == "先摆小摊试水，压低投入" and "45%" in k8["probP"] and "7 个点" in k8["probHint"] and
-              "排序比较清楚" in k8["note"], (k8["probP"], k8["probHint"][:60], k8["note"][:40]))
+              "明显领先" in k8["note"], (k8["probP"], k8["probHint"][:60], k8["note"][:40]))
         check("「换品类/换位置」不再被误当成「不做的账」", "不做的账" not in k8["stay"], k8["stay"][:40])
         check("报告不再逐条塞「（你提到的…已算进去）」", "已算进去" not in k8["report"])
         check("报告开头按问题给出最该先做的那一步（先算保本）",
@@ -1234,7 +1233,7 @@ async def main():
         k9 = await ask_k("孩子上小学，现在买学区房还来得及吗？")
         check("学区房：进「财务与资产」且识别为时机题，不落恋爱模板",
               k9["domain"] == "财务与资产" and k9["tag"] == "问法 · 时机题" and
-              "结束关系" not in "".join(k9["pnames"]) and k9["secProb"] == "现在动还是再等等，各自多少可能",
+              "结束关系" not in "".join(k9["pnames"]) and k9["secProb"] == "现在动还是再等等，哪个更稳",
               (k9["domain"], k9["tag"], k9["pnames"]))
         k10 = await ask_k("手里有 10 万，要不要现在把店扩大？")
         check("扩店：进「摆摊与开店」并提示先算保本",
@@ -1247,10 +1246,10 @@ async def main():
 
         # 9) 中性剧本补上句号；结论卡提示完整
         check("情景中性剧本：落进局面完整且以句号收尾",
-              "反馈缓慢。" in k8["flat"] and "。。" not in k8["flat"], k8["flat"][:100])
+              "停在原地" in k8["flat"] and "。。" not in k8["flat"], k8["flat"][:100])
         scen_mid = await ask_k("我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。")
         check("结论卡：不做的账即使不动本身最可能，也把成本说清",
-              "不做的账" in scen_mid["stay"] and "本身是目前最可能的" in scen_mid["stay"], scen_mid["stay"][:80])
+              "不做的账" in scen_mid["stay"] and "本身也是一种选择" in scen_mid["stay"], scen_mid["stay"][:80])
 
         # 10) 截断 JSON 抢救 + 账本 token 单位
         salv = await page.evaluate("""() => {

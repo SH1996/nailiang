@@ -558,7 +558,7 @@
     h += '<div class="chess-final__seal" aria-hidden="true">' + meta.seal + '</div>';
     h += '<div class="chess-final__tag">' + esc(meta.tag) + '</div>';
     h += '<h2 class="chess-final__title">' + esc(title) + '</h2>';
-    h += '<p class="chess-final__sub">AI 执黑 · 你执白' + (style ? (' · 对手：' + esc(style.name)) : '') + '</p>';
+    h += '<p class="chess-final__sub">AI 发问 · 你来回答' + (style ? (' · 对手：' + esc(style.name)) : '') + '</p>';
     if (v.state === 'loading'){
       h += '<div class="chess-final__loading"><span class="chess-dots" aria-hidden="true"><i></i><i></i><i></i></span> AI 正在复盘整盘棋…</div>';
     } else if (v.state === 'error'){
@@ -697,8 +697,8 @@
         st.textContent = chess.over ? '再看这盘棋 · 已终局' : '继续这盘棋';
         sm.textContent = '已走 ' + chess.round + ' 回合 · 走通概率 ' + chess.prob + '%';
       } else {
-        st.textContent = '把这盘推演，下一遍';
-        sm.textContent = 'AI 执黑发问，你执白据实作答，看走通概率涨跌';
+        st.textContent = '像下棋一样，把这件事走一遍';
+        sm.textContent = 'AI 出招提问，你据实回答，看这件事的把握是涨是跌';
       }
     }
   }
