@@ -127,7 +127,7 @@
   background:var(--surface-1);
 }
 .prank__item.is-top .prank__no{
-  color:var(--ink-1000);
+  color:var(--v20-ac-ink, var(--ink-1000));
   background:var(--gold-400);
   border-color:var(--gold-400);
 }
@@ -140,7 +140,10 @@
 .prank__item.is-top .prank__rank{ color:var(--gold-400); }
 [data-theme="paper"] .prank__item.is-top .prank__rank{ color:var(--gold-600); }
 
-/* ---------- 变化树：一步 → 三种情况 ---------- */
+/* ---------- 变化树：一步 → 三种情况 ----------
+   注意：树根与「结果」两块的底色是固定的浅色（--gold-050 / --ok-100 / --danger-100），
+   不会跟着深色主题变暗，所以里面的文字必须用固定深色，不能用 --text-1，
+   否则深色主题下会变成白字浅底、几乎看不见。 */
 .tree__title{
   margin:16px 0 0;
   font-size:var(--fs-md);
@@ -165,6 +168,12 @@
   border-radius:var(--r-full);
   background:var(--gold-400);
   box-shadow:0 0 0 4px rgba(212,175,55,.14);
+}
+.tree__root .tree__rbody b{
+  color:#6b4a10;
+}
+.tree__root .tree__rbody p{
+  color:#1a1408;
 }
 .tree__rbody b{
   display:block;
@@ -247,7 +256,7 @@
   font-style:normal;
   font-size:var(--fs-2xs);
   letter-spacing:var(--tracking-wide);
-  color:var(--text-4);
+  color:var(--text-3);
   margin-bottom:1px;
 }
 .tree__leaf{
@@ -265,8 +274,10 @@
   margin-right:6px;
   color:var(--text-1);
 }
-.tree__branch--good .tree__leaf{ background:var(--ok-100); color:var(--text-1); }
-.tree__branch--bad .tree__leaf{ background:var(--danger-100); color:var(--text-1); }
+.tree__branch--good .tree__leaf{ background:var(--ok-100); color:#14361f; }
+.tree__branch--good .tree__leaf em{ color:#0d2616; }
+.tree__branch--bad .tree__leaf{ background:var(--danger-100); color:#3d1414; }
+.tree__branch--bad .tree__leaf em{ color:#2c0c0c; }
 
 /* 小屏：三种情况从并排改为竖排，连线从中间挪到左边 */
 @media (max-width: 760px){
@@ -306,3 +317,11 @@
 
 /* 信号：先说该怎么做，再说看什么 */
 .sig-item__text b{ color:var(--text-1); font-weight:600; }
+
+/* ---------- 素纸主题：浅底上的语义色加深一档，保证读得清 ---------- */
+[data-theme="paper"] .scen--good .scen__p,
+[data-theme="paper"] .fork__tag--good{ color:#1f7a4a; }
+[data-theme="paper"] .scen--bad .scen__p,
+[data-theme="paper"] .fork__tag--bad,
+[data-theme="paper"] .pchart__delta--down{ color:#b3261e; }
+[data-theme="paper"] .fork__title{ color:var(--gold-600); }

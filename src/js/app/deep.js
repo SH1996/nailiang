@@ -97,7 +97,8 @@ function Deep(){
     '3. first.best 与 final.best 都必须是四条路之一（A~D）；p 是 0~100 的整数。若 final 与 first 不同，why 必须说清为什么换了。',
     '4. first 可以等于或接近页面上的当前判断，也可以按你读到的原话修正；final 是反省后的值。数字要有区分度，别四处敷衍。',
     '5. 简体中文，口语、具体，落到用户原话里的钱、时间、人、事；不要「一定」「必然」「注定」「百分百」。',
-    '6. 思考要克制：把三条反驳想清楚就停（约 400 字内），立刻开始写完整 JSON；输出额度优先留给 JSON，宁可分析短一点，也不要写到一半被截断。'
+    '6. 思考要克制：把三条反驳想清楚就停（约 400 字内），立刻开始写完整 JSON；输出额度优先留给 JSON，宁可分析短一点，也不要写到一半被截断。',
+    '7. 只输出一个 JSON 对象：第一个字符就是 {，最后一个字符就是 }。字符串内部不要用直引号 "（要引用就用「」），不要直接换行（需要停顿用逗号或空格），不要在 JSON 外写任何字。'
   ].join('\n');
 
   this.slowPrompt = function(q, result){
@@ -128,7 +129,7 @@ function Deep(){
         if (claim) rb.push({ claim: claim, response: resp, holds: holds });
       });
     }
-    if (rb.length < 3) return null;
+    if (rb.length < 2) return null;
     var shift = clean(obj.shift, 12);
     if (shift !== '修正后更该干' && shift !== '修正后更不该干' && shift !== '基本没变'){
       shift = fin.p > first.p + 3 ? '修正后更该干' : (fin.p < first.p - 3 ? '修正后更不该干' : '基本没变');
@@ -189,6 +190,10 @@ function Deep(){
         h += '<details class="thinklog"><summary>看它已经想到哪（' + st.reason.length + ' 字）</summary>' +
              '<pre class="thinklog__body">' + esc(st.reason) + '</pre></details>';
       }
+      if (st.body){
+        h += '<details class="thinklog"><summary>看它写出来的原文（' + st.body.length + ' 字）</summary>' +
+             '<pre class="thinklog__body">' + esc(st.body) + '</pre></details>';
+      }
       h += '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepSlow">重试</button>' +
            (st.err && st.err.alt ? '<button type="button" class="btn btn--ghost btn--sm" data-action="deepSlowLow">用「高」思考重试</button>' : '') +
            '</div>';
@@ -240,7 +245,8 @@ function Deep(){
     '3. assumptions 正好 4 条，impact 只能是 high、mid、low；必须是真的「错了结论就变」的前提下，不是注意事项。',
     '4. constraints 正好 3 条，id 固定为 tomorrow、money、single，pick 是 A~D，label 用上面给的原话；line 要说清在这种极端约束下为什么选它。',
     '5. 简体中文，口语、具体，像一个懂行的朋友把算盘摊在桌上；不用「一定」「必然」「注定」「百分百」。',
-    '6. 思考要克制：一次要写四样东西，想清楚主线就停（约 400 字内），立刻开始写完整 JSON；宁可每项少写几个字，也要把 JSON 写完，避免被输出上限截断。'
+    '6. 思考要克制：一次要写四样东西，想清楚主线就停（约 400 字内），立刻开始写完整 JSON；宁可每项少写几个字，也要把 JSON 写完，避免被输出上限截断。',
+    '7. 只输出一个 JSON 对象：第一个字符就是 {，最后一个字符就是 }。字符串内部不要用直引号 "（要引用就用「」），不要直接换行（需要停顿用逗号或空格），不要在 JSON 外写任何字。'
   ].join('\n');
 
   this.digPrompt = function(q, result){
@@ -573,6 +579,8 @@ function Deep(){
       var dlines = (st.err && st.err.lines && st.err.lines.length) ? st.err.lines : ['再试一次。'];
       h += '<div class="deep-err">' + esc((st.err && st.err.title) || '这次没会诊成') +
            dlines.map(function(l){ return '<br><span>' + esc(l) + '</span>'; }).join('') + '</div>' +
+           (st.body ? '<details class="thinklog"><summary>看它写出来的原文（' + st.body.length + ' 字）</summary>' +
+             '<pre class="thinklog__body">' + esc(st.body) + '</pre></details>' : '') +
            '<div class="deep-card__foot"><button type="button" class="btn btn--ghost btn--sm" data-action="deepDig">重试</button>' +
            (st.err && st.err.alt ? '<button type="button" class="btn btn--ghost btn--sm" data-action="deepDigLow">用「高」思考重试</button>' : '') +
            '</div>';

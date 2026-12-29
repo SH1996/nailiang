@@ -49,11 +49,11 @@
             ] };
           } else {
             err = { title:'挑毛病返回的格式没看懂', alt: canDrop, lines:[
-              '收到了正文，但不是完整可用的 JSON（可能被截断或夹了额外说明）。',
-              '可以再点一次「重试」。'
+              '收到了 ' + acc.length + ' 字正文，但没法拼成完整的 JSON（中途被截断，或夹了没转义的引号/换行）。',
+              '可以点开下面看它写出来的原文，或再点一次「重试」。'
             ] };
           }
-          deepSlow = { state:'error', reason: deepSlow.reason, data:null, err:err };
+          deepSlow = { state:'error', reason: deepSlow.reason, body: acc, data:null, err:err };
           renderDeep(); return;
         }
         deepSlow = { state:'done', reason: deepSlow.reason, data:data, err:null };
@@ -105,11 +105,11 @@
             ] };
           } else {
             err = { title:'专家会诊返回的格式没看懂', alt: canDrop, lines:[
-              '收到了正文，但不是完整可用的 JSON（可能被截断或夹了额外说明）。',
-              '可以再点一次「重试」。'
+              '收到了 ' + acc.length + ' 字正文，但没法拼成完整的 JSON（中途被截断，或夹了没转义的引号/换行）。',
+              '可以点开下面看它写出来的原文，或再点一次「重试」。'
             ] };
           }
-          deepDig = { state:'error', data:null, err:err, vals:{} };
+          deepDig = { state:'error', body: acc, data:null, err:err, vals:{} };
           renderDeep(); return;
         }
         deepDig = { state:'done', data:data, err:null, vals:{} };

@@ -1184,6 +1184,20 @@ async def main():
               "在「去大公司上班」和「留在现在的小公司」之间做选择" in k3["report"] and
               "只比两边的好处" in k3["report"], k3["report"][:120])
         check("报告不再带重复的汇总表", k3["tableDisp"] == "" and k3["tdLabels"] == [], (k3["tableDisp"], k3["tdLabels"][:4]))
+        tree_clr = await page.evaluate("""() => {
+          const p = document.querySelector('.tree__root .tree__rbody p');
+          const leaf = document.querySelector('.tree__branch--good .tree__leaf');
+          const rgb = s => (s.match(/\d+/g) || [0,0,0]).slice(0,3).map(Number);
+          const luma = s => { const c = rgb(s); return 0.299*c[0] + 0.587*c[1] + 0.114*c[2]; };
+          return {
+            pfg: p ? luma(getComputedStyle(p).color) : null,
+            pbg: p ? luma(getComputedStyle(p.closest('.tree__root')).backgroundColor) : null,
+            lfg: leaf ? luma(getComputedStyle(leaf).color) : null,
+            lbg: leaf ? luma(getComputedStyle(leaf).backgroundColor) : null
+          };
+        }""")
+        check("变化树：浅底块文字为深色，深色主题下也看得清",
+              tree_clr["pfg"] is not None and tree_clr["pbg"] - tree_clr["pfg"] > 100 and tree_clr["lbg"] - tree_clr["lfg"] > 100, tree_clr)
 
         # 4) 涨租怎么谈：进「谈判与沟通」，不再走法律程序
         k4 = await ask_k("房东下个月要涨租 20%，我该怎么跟他谈？")
@@ -1260,12 +1274,21 @@ async def main():
             cutTail: !!d.parse(full.slice(0, full.length - 2)),
             cutStr: (d.parse(full.slice(0, full.indexOf('怕现金流') + 2)) || {}).note || '',
             keyEnd: !!d.parse(full.slice(0, full.indexOf('"note"') + 2)),
+            rawNl: (d.parse(full.replace('怕现金流', '怕\\n现金流')) || {}).note || '',
+            rawQuote: (d.parse(full.replace('怕现金流', '他说"稳"就行')) || {}).note || '',
+            wrapped: (d.parse('好的，判断如下：\\n' + full + '\\n以上供参考。') || {}).note || '',
+            twoObj: (d.parse('说明 {"x":1}\\n' + full) || {}).note || '',
+            cutArr: ((d.parse(full.slice(0, full.indexOf('怕现金流') - 12)) || {}).rebuttals || []).length,
             t1: NLLedger.tokens(35900), t2: NLLedger.tokens(150000), t3: NLLedger.tokens(1130),
             t4: NLLedger.tokens(860), t5: NLLedger.tokens(1200000)
           };
         }""")
         check("截断 JSON 抢救：少右括号 / 半个键 / 半个字符串都能补回",
               salv["full"] and salv["cutTail"] and salv["keyEnd"] and salv["cutStr"].startswith("怕现"), salv)
+        check("宽松解析：字符串裸换行 / 内层引号 / 前后夹说明 / 多对象都救回",
+              salv["rawNl"] == "怕\n现金流" and "稳" in salv["rawQuote"] and salv["wrapped"] == "怕现金流" and
+              salv["twoObj"] == "怕现金流", salv)
+        check("宽松解析：截断在数组中段时仍能保留已写出的条目", salv["cutArr"] >= 2, salv)
         check("账本 token 换算：35,900 显示 3.6万（原来错显示成 35.9万）",
               salv["t1"] == "3.6万" and salv["t2"] == "15万" and salv["t3"] == "1.1k" and
               salv["t4"] == "860" and salv["t5"] == "1.2M", salv)
