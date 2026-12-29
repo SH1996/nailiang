@@ -141,13 +141,14 @@ AI 负责会说话，本地负责可复算，两边都摆在桌上。
 
 | 资源 | 原始 | gzip | 何时加载 |
 | --- | --- | --- | --- |
-| `index.html`（主程序，CSS/JS 内联） | ~737 KB | ~208 KB | 首屏 |
+| `index.html`（主程序，CSS/JS 内联并压缩） | ~551 KB | ~169 KB | 首屏 |
 | `dict.js`（59,855 条分词词典） | ~848 KB | ~379 KB | 首屏后空闲预取，首次推演前就绪 |
-| `deep-kernels.js`（84 个算法引擎） | ~2.0 MB | ~629 KB | 只在打开「内核体检」时按需加载 |
+| `deep-kernels.js`（84 个算法引擎） | ~928 KB | ~383 KB | 只在打开「内核体检」时按需加载 |
 | `sw.js` + manifest + 图标 | 少量 | — | Service Worker 预缓存 |
 
 - 首次打开后由 Service Worker 缓存，**断网也能重新打开并完成本地推演**；可添加到主屏当 App 用。
 - 4G 10Mbps + 4× CPU 模拟：首屏 DCL ≈ 0.5s（旧版单文件 3.4MB 时约 3.4s）。
+- 构建时压缩 CSS/JS（esbuild），首屏体积从 804 KB 降到 551 KB（gzip 208 → 169 KB），按需加载的内核包 2.0 MB → 928 KB。
 - 安全：构建时给内联脚本算 SHA-256，写入 CSP（`script-src` 只允许该哈希与同源脚本）。
 
 ## 内核体检
@@ -204,36 +205,48 @@ nailiang/
 ├── dict.js               构建产物：分词词典（按需）
 ├── deep-kernels.js       构建产物：深度内核（体检按需）
 ├── sw.js / manifest.webmanifest / icon-*.png / apple-touch-icon.png
-├── build.mjs             构建脚本（零依赖，Node 18+）
+├── build.mjs             构建脚本（Node 18+；压缩走 esbuild，未安装时自动降级）
+├── package.json          开发脚本与 devDependencies（esbuild）
+├── .github/workflows/ci.yml  CI：产物同步校验 + 冒烟测试
 ├── tests/smoke.py        冒烟测试（Playwright）
 └── src/                  源文件
     ├── head.html         文档头与 meta（含 __CSP__ 占位）
     ├── body.html         页面 DOM
-    ├── css/              01-tokens … 21-deep（按文件名顺序拼接）
+    ├── css/              01-tokens … 23-polish（两位序号顺序拼接；序号不允许重复）
     ├── js/
     │   ├── preamble.js   全局命名空间与常量
     │   ├── data/         knowledge.js、dict.js（词典单独产出、不进主包）
     │   ├── core/         core-segment / analyze / probability / reason / report / scenario / sensitivity / voice（说法层 + 分诊）/ syntax（问法分型）/ shop（保本计算）
-    │   ├── app/          nl-core / md / ledger（花费账本）/ api（思考模式与 reasoning 流）/ lens / ai-full / journal（日志 + 对赌）/ deep（深挖·拆理由·排练）/ ticket（决策小票）/ viz / ui / app-shell / audit / pwa
+    │   ├── app/          nl-core / md / ledger（花费账本）/ api（思考模式与 reasoning 流）/ lens / ai-full / journal（日志 + 对赌）/ deep（深挖·拆理由·排练）/ ticket（决策小票）/ viz / app-shell / audit / pwa
+    │   │   └── ui/       交互层 15 个模块（01-core … 15-boot；构建时拼进同一闭包）
     │   ├── extra/        fx-v21 视觉增强
     │   └── deep/         01 … 84 算法引擎（只打进 deep-kernels.js）
     ├── static/           manifest 与图标
     └── sw.js             Service Worker 模板
 ```
 
+样式按两位序号分层：`01–10` 基础变量 / 组件 / 视图，`11–14` 版式与视觉覆盖层，
+`15–19` 结果页布局、对弈、结论开关与说法层，`20–23` AI 全量、档案、深挖与细节收尾。
+CSS / UI 模块序号重复或缺少入口都会让构建直接报错。
+
 ## 开发
 
 ```bash
+# 安装开发依赖（只需要 esbuild 做压缩；不装也能构建，只是不压缩）
+npm ci
+
 # 改 src/ 下的文件后，重新生成根目录的构建产物
-node build.mjs          # 或 npm run build
+npm run build           # = node build.mjs
+npm run check           # = node build.mjs --check，校验根目录产物是否与 src/ 同步
 
 # 冒烟测试（需要 playwright + chromium）
-pip install playwright && playwright install chromium
-python3 tests/smoke.py  # 或 npm test
+pip install playwright && python -m playwright install chromium
+npm test                # = python3 tests/smoke.py
 ```
 
-`build.mjs` 做的事：按序拼接 CSS/JS → 计算内联脚本 SHA-256 写入 CSP → 生成版本号（内容哈希，
-同时写进 `sw.js` 与按需资源的 `?v=`）→ 输出 `index.html` / `dict.js` / `deep-kernels.js` / `sw.js`。
+`build.mjs` 做的事：按序拼接 CSS/UI 分片与主程序 JS → 压缩 CSS/JS（esbuild，可用 `--no-minify` 跳过）→
+计算内联脚本 SHA-256 写入 CSP → 生成版本号（内容哈希，同时写进 `sw.js` 与按需资源的 `?v=`）→
+输出 `index.html` / `dict.js` / `deep-kernels.js` / `sw.js`。CI 会先跑 `npm run check` 拦截「改了源码忘了重新构建」的提交。
 
 ### 冒烟测试覆盖
 
@@ -241,7 +254,7 @@ python3 tests/smoke.py  # 或 npm test
 深度内核只在体检时加载 · 报告无标点拼接错误 · 复制/导出（CSP 下）· 断网重开与断网推演 ·
 输入 XSS 转义 · 4 档视口无横向溢出 · CSP 零违规 · manifest/图标/SW 可访问 ·
 分诊条（8 节）与静默折叠/展开 · 引导语引用原话 · 换问题文案跟着变 · AI 模式 10 个环节全量生成（mock 接口）· 敏感性滑块按 AI 端点重算 · B 组坏 JSON 只回退该组 · 全失败整页本地兜底 ·
-**补充三问并进推演与自动清空 · 问法分型（要不要做 / 二选一）与不做的账 · 摆摊领域识别与保本算账重算 · 钉住 → 到期回访 → 记结果 · 档案里的决策日志与个人校准 · AI 第二意见 · DeepSeek 思考模式请求体（thinking / reasoning_effort=max / include_usage）· 旧模型名迁移 · 慢想（初判→三条反驳→修正 + reasoning_content 思考过程）· 专家会诊 MoE 加权（4 专家/权重/路由）· 算草稿（改数字重算）· 假设清单打勾 · 约束翻转 · 拆理由 · 排练三轮 + 复盘 · canvas 决策小票 · 押注写入与 Brier 对赌记分牌 · 花费账本 · 320px 溢出检查 · **问法微调（时机/投多少/二选一/怎么谈/找原因）与专属路径 · 习惯/谈判/找原因/通用领域归类 · 学区房/扩店/网约车不再误入恋爱或通用模板 · 金额单位校验 · 概率条全名不截断 · 手机报告表格卡片堆叠 · 已有基础与合伙出资的概率修正 · 结论卡数字句 · 不做的账边界 · 慢想默认降到高思考 · deepMax 开关 · 慢想截断诊断与降档重试 · 400 拒绝 max_tokens 自动重发 · 截断 JSON 抢救 · 账本 token 换算（共 153 项）**。
+**补充三问并进推演与自动清空 · 问法分型（要不要做 / 二选一）与不做的账 · 摆摊领域识别与保本算账重算 · 钉住 → 到期回访 → 记结果 · 档案里的决策日志与个人校准 · AI 第二意见 · DeepSeek 思考模式请求体（thinking / reasoning_effort=max / include_usage）· 旧模型名迁移 · 慢想（初判→三条反驳→修正 + reasoning_content 思考过程）· 专家会诊 MoE 加权（4 专家/权重/路由）· 算草稿（改数字重算）· 假设清单打勾 · 约束翻转 · 拆理由 · 排练三轮 + 复盘 · canvas 决策小票 · 押注写入与 Brier 对赌记分牌 · 花费账本 · 320px 溢出检查 · **问法微调（时机/投多少/二选一/怎么谈/找原因）与专属路径 · 习惯/谈判/找原因/通用领域归类 · 学区房/扩店/网约车不再误入恋爱或通用模板 · 金额单位校验 · 概率条全名不截断 · 手机报告表格卡片堆叠 · 已有基础与合伙出资的概率修正 · 结论卡数字句 · 不做的账边界 · 慢想默认降到高思考 · deepMax 开关 · 慢想截断诊断与降档重试 · 400 拒绝 max_tokens 自动重发 · 截断 JSON 抢救 · 账本 token 换算（共 153 项）**。CI（`.github/workflows/ci.yml`）在每次 push / PR 时执行产物同步校验与全部冒烟测试。
 
 ## 移动端
 

@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: 安装构建依赖
+        run: npm ci
+
+      - name: 校验根目录产物与 src/ 同步
+        run: npm run check
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装冒烟测试依赖
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+
+      - name: 运行冒烟测试
+        run: npm test

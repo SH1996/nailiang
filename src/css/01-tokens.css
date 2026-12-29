@@ -141,8 +141,8 @@
   --gold-400:#63c295;
   --gold-500:#46a87c;
   --gold-600:#31805d;
-  --border-gold:rgba(99,194,149,.26);
-  --border-gold-strong:rgba(99,194,149,.5);
+  
+  
   --shadow-glow:0 0 30px rgba(99,194,149,.2);
   --shadow-glow-strong:0 0 64px rgba(99,194,149,.38);
 }
@@ -159,8 +159,8 @@
   --gold-400:#e09a54;
   --gold-500:#c97e3a;
   --gold-600:#a45f29;
-  --border-gold:rgba(224,154,84,.26);
-  --border-gold-strong:rgba(224,154,84,.5);
+  
+  
   --shadow-glow:0 0 30px rgba(224,154,84,.2);
   --shadow-glow-strong:0 0 64px rgba(224,154,84,.38);
 }

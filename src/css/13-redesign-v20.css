@@ -1,4 +1,4 @@
-/* ===== 13-ui-v20.css · 全界面重设计 ==============================
+/* ===== 13-redesign-v20.css · 全界面重设计 ==============================
    设计语言：Signal / 暗场编辑部
    - 黑曜石中性黑 × 骨白文字 × 单一荧光信号色
    - 无渐变金、无发光、无厚卡片：细线、留白、编号、等宽微标签
@@ -130,7 +130,7 @@ body{ background:var(--v20-bg) !important; -webkit-font-smoothing:antialiased; }
   background:none !important; -webkit-text-fill-color:var(--text-1) !important;
 }
 .hero__title::after{
-  content:"。"; color:var(--v20-ac); -webkit-text-fill-color:var(--v20-ac);
+    -webkit-text-fill-color:var(--v20-ac);
 }
 .hero__sub{
   font-size:14px; line-height:1.8; color:var(--text-3); max-width:25em;
@@ -382,7 +382,7 @@ body{ background:var(--v20-bg) !important; -webkit-font-smoothing:antialiased; }
   font-size:58px; font-weight:800; letter-spacing:-.05em; line-height:.95;
   color:var(--text-1); font-variant-numeric:tabular-nums;
 }
-.verdict__prob small{ font-size:16px; font-weight:600; color:var(--text-3); margin-left:2px; }
+.verdict__prob small{ font-size:16px; font-weight:600;  margin-left:2px; }
 .verdict__path{ font-size:13.5px; line-height:1.7; color:var(--text-2); margin-top:14px; }
 .verdict__bars{ gap:9px; margin-top:20px; }
 .verdict__bar{ grid-template-columns:16px 1fr 40px; gap:10px; }

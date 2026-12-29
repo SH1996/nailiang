@@ -1,10 +1,17 @@
 {
   "name": "nailiang",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "耐良 · 冷静下棋 —— 本地决策推演工具（静态单页，零运行时依赖）",
   "scripts": {
     "build": "node build.mjs",
+    "check": "node build.mjs --check",
     "test": "python3 tests/smoke.py"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

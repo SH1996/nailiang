@@ -1,0 +1,279 @@
+/* ===== ui/08-journal.js · 补充三问、到期回访、钉住、保本、本地/AI 推演、追问 ===== */
+  /* ---------- 到期回访卡（首页） ---------- */
+  function renderDue(){
+    var zone = $('dueZone');
+    if (!zone) return;
+    var due = journal.due();
+    if (!due.length){ zone.hidden = true; zone.innerHTML = ''; return; }
+    var h = '';
+    due.forEach(function(it){
+      var when = new Date(it.ts).toLocaleDateString('zh-CN', { month:'2-digit', day:'2-digit' });
+      h += '<div class="due-card">' +
+        '<div class="due-card__eyebrow">到期回访 · ' + esc(when) + ' 钉住的</div>' +
+        '<p class="due-card__q">' + esc(it.q) + '</p>' +
+        '<p class="due-card__v">当时的结论：' + esc(it.verdict || '—') + '</p>' +
+        (it.plan ? '<p class="due-card__plan">你当时打算：' + esc(it.plan) + '</p>' : '') +
+        (it.myP ? '<p class="due-card__bet">你当时押 ' + esc(it.myPick || it.bestId || '') + ' · ' + it.myP + '% 会成' +
+          (it.bestP !== null && it.bestP !== undefined ? ' ｜ AI 押 ' + it.bestP + '%' : '') + '</p>' : '') +
+        '<div class="due-card__ask">现在怎么样了？</div>' +
+        '<div class="due-card__btns">' +
+          '<button type="button" class="due-btn due-btn--good" data-action="dueMark" data-id="' + esc(it.id) + '" data-outcome="good">成了</button>' +
+          '<button type="button" class="due-btn due-btn--bad" data-action="dueMark" data-id="' + esc(it.id) + '" data-outcome="bad">没成</button>' +
+          '<button type="button" class="due-btn" data-action="dueSnooze" data-id="' + esc(it.id) + '">还在等</button>' +
+        '</div>' +
+        '<input class="input due-card__note" type="text" maxlength="60" placeholder="补一句：差在哪 / 成了靠什么（可选）" data-due-note="' + esc(it.id) + '">' +
+        '</div>';
+    });
+    zone.innerHTML = h;
+    zone.hidden = false;
+  }
+
+  /* ---------- 钉住这个决定（结果页 → 面板） ---------- */
+  function markJournalDays(){
+    document.querySelectorAll('#journalDue [data-action="journalDue"]').forEach(function(b){
+      b.setAttribute('aria-selected', (parseInt(b.getAttribute('data-days'), 10) === journalDays) ? 'true' : 'false');
+    });
+  }
+  function openJournal(){
+    if (!lastResult) return;
+    var p = lastResult.prob, best = lastResult.paths[p.bestIdx] || lastResult.paths[0];
+    var planEl = $('journalPlan');
+    if (planEl) planEl.value = best ? (best.id + ' · ' + best.t) : '';
+    journalDays = 30;
+    markJournalDays();
+    renderJournalBet();
+    var err = $('journalErr'); if (err) err.hidden = true;
+    $('journalOverlay').classList.add('is-open');
+    $('journalSheet').classList.add('is-open');
+  }
+  /* 押注：你押哪条路、几成把握（默认跟 AI 的最可能路与概率，可改） */
+  function clampBet(p){
+    p = Number(p);
+    if (!isFinite(p)) p = 60;
+    return Math.max(10, Math.min(95, Math.round(p / 5) * 5));
+  }
+  function renderJournalBet(){
+    var box = $('journalBetPaths');
+    if (!box || !lastResult) return;
+    var paths = lastResult.paths || [], best = paths[lastResult.prob.bestIdx] || paths[0];
+    if (!journalBetId || !paths.some(function(x){ return x.id === journalBetId; })) journalBetId = best ? best.id : '';
+    box.innerHTML = paths.map(function(x){
+      return '<button type="button" class="bet-path' + (x.id === journalBetId ? ' is-on' : '') +
+        '" data-action="journalBetPick" data-id="' + esc(x.id) + '" aria-pressed="' + (x.id === journalBetId ? 'true' : 'false') + '">' +
+        esc(x.id) + '</button>';
+    }).join('');
+    var ai = $('journalBetAi'), pv = $('journalBetP'), val = $('journalBetVal');
+    if (ai) ai.textContent = best ? ('AI 押 ' + best.id + ' · ' + best.p + '%') : 'AI 没给估计';
+    if (pv) pv.value = String(clampBet(best ? best.p : 60));
+    if (val) val.textContent = (pv ? pv.value : '60') + '%';
+  }
+  function closeJournal(){
+    var o = $('journalOverlay'), sh = $('journalSheet');
+    if (o) o.classList.remove('is-open');
+    if (sh) sh.classList.remove('is-open');
+    if (views.home.classList.contains('active')) renderDue();
+  }
+  function saveJournal(){
+    if (!lastResult) return;
+    var plan = ($('journalPlan').value || '').trim();
+    if (!plan){ var e = $('journalErr'); if (e) e.hidden = false; return; }
+    var p = lastResult.prob, best = lastResult.paths[p.bestIdx] || lastResult.paths[0];
+    var a = lastResult.analysis || {};
+    journal.add({
+      q: currentQuestion,
+      due: Date.now() + journalDays * 86400000,
+      plan: plan,
+      verdict: best ? (best.id + ' · ' + best.t + '（' + best.p + '%）') : '',
+      bestId: best ? best.id : '',
+      bestP: best ? best.p : null,
+      myPick: journalBetId || (best ? best.id : ''),
+      myP: (function(){ var el = $('journalBetP'); return el ? parseInt(el.value, 10) : null; })(),
+      domain: a.domain || '',
+      domainName: a.domainName || '',
+      mode: mode
+    });
+    closeJournal();
+    var pin = verdictCard.querySelector('[data-action="journalOpen"]');
+    if (pin){
+      pin.textContent = '已钉住 · ' + journalDays + ' 天后回访';
+      pin.classList.add('is-pinned');
+    }
+    var old = verdictCard.querySelector('.verdict__pinned');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var tip = document.createElement('div');
+    tip.className = 'verdict__pinned';
+    tip.textContent = '已钉住：' + (journalDays >= 180 ? '半年后' : (journalDays + ' 天后')) + '首页会问你一句，点一下就能记结果。';
+    var bar = verdictCard.querySelector('.verdict__actbar');
+    if (bar && bar.parentNode) bar.insertAdjacentElement('afterend', tip);
+  }
+
+  /* ---------- 小店保本算账 ---------- */
+  function readShopInputs(){
+    function v(id){ var el = $(id); return el ? el.value : ''; }
+    return { fixed:v('shopFixed'), price:v('shopPrice'), cost:v('shopCost'), vol:v('shopVol'), invest:v('shopInvest') };
+  }
+  function renderShop(){
+    var sec = $('secShop');
+    if (!sec) return;
+    var isShop = !!(lastResult && lastResult.analysis && lastResult.analysis.domain === 'shop');
+    sec.hidden = !isShop;
+    if (isShop) $('pane-shop').innerHTML = viz.shopBoard();
+  }
+
+  /* ---------- 本地内核推演 ---------- */
+  function runLocal(question){
+    running = true;
+    stopBtn.hidden = false;
+    setStatus('本地内核推演中…');
+
+    requestAnimationFrame(function(){
+      var result = core.run(question);
+      if (!result || result.error){
+        running = false;
+        topProgress.classList.add('u-hidden');
+        setStatus('内核错误', 'error');
+        showError({ title:'本地内核未就绪', lines:[result ? result.error : '未知错误'] });
+        return;
+      }
+      if (currentExtras.length) result.__extra = { items: currentExtras.slice() };
+      lastResult = result;
+      fullText = result.markdown;
+      lastScenario = core.scenario(result);
+      lastSens = core.sensitivity(result);
+      paneReport.innerHTML = md.render(fullText);
+      copyBtn.hidden = false;
+      if (exportBtn) exportBtn.hidden = copyBtn.hidden;
+      running = false;
+      stopBtn.hidden = true;
+      topProgress.classList.add('u-hidden');
+      setStatus('推演完成 · 本地内核', 'done');
+      setAiZones(false);
+      afterResultReady();
+      /* 本地内核是一次性输出，不是流式。滚到文末会让人从半句话开始读
+         （「品、一次沟通、一次试单)」这种开头的观感极差）。
+         follow 一并置 false，避免后续任何一次 render 把位置又推回底部。 */
+      follow = false;
+      resultContent.scrollTop = 0;
+    });
+  }
+
+  /* ---------- AI 深度推演 ---------- */
+  function runAI(question, cfg){
+    running = true;
+    stopBtn.hidden = false;
+    setStatus('AI 正在接入…');
+
+    /* AI 模式：10 个环节全部由 AI 生成。本地内核只算一遍做结构骨架与兜底，
+       不拿本地文案当展示内容；等 AI 两组 JSON 回来一次性上屏。 */
+    var local = core.run(question);
+    if (!local || local.error){
+      running = false;
+      stopBtn.hidden = true;
+      topProgress.classList.add('u-hidden');
+      setStatus('内核错误', 'error');
+      showError({ title:'本地内核未就绪', lines:[local ? local.error : '未知错误'] });
+      return;
+    }
+    if (currentExtras.length) local.__extra = { items: currentExtras.slice() };
+    aiBase = { result: local, scenario: core.scenario(local), sens: core.sensitivity(local) };
+    renderAiPending();
+
+    var cached = aiFullCacheGet(question);
+    if (cached && (cached.A || cached.B)){
+      var m = aiFull.merge(cached.A, cached.B, aiBase);
+      applyAiMerge(m);
+      setThinkChip('');
+      setStatus('AI 已生成全部环节（沿用本次会话的缓存）', 'done');
+    } else {
+      /* 报告镜头需要一份上下文（本地骨架即可），等 AI 全量回来再整体替换 */
+      lastResult = local;
+      startAiFull(question, cfg);
+    }
+
+    lens = 'full';
+    setAiZones(true);
+    lensState('full');
+    renderLensGrid();
+    startLens('full', true);
+  }
+
+  /* ---------- 追问（跟着当前视角的上下文走） ---------- */
+  var fuBusy = false;
+  function sendFollowup(){
+    if (running || fuBusy) return;
+    var q = (followupInput.value || '').trim();
+    if (!q) return;
+    var cfg = loadConfig();
+    if (!cfg.apiKey){ openSettings(); return; }
+
+    var st = lensState(lens);
+    if (!st.chat) st.chat = [];
+    chatHistory = st.chat;
+
+    var u = document.createElement('div');
+    u.className = 'fu-msg fu-msg--user';
+    u.textContent = q;
+    followupThread.appendChild(u);
+    followupInput.value = '';
+    followupInput.style.height = '';
+    followupThread.scrollTop = followupThread.scrollHeight;
+
+    var ctx = (lastResult && !lastResult.error) ? core.aiContext(lastResult) : '';
+    var system = lenses.followupSystem(ctx);
+    if (!chatHistory.length || chatHistory[0].role !== 'system'){
+      chatHistory.unshift({ role:'system', content:system });
+    } else {
+      chatHistory[0] = { role:'system', content:system };
+    }
+    chatHistory.push({ role:'user', content:q });
+
+    fuBusy = true;
+    followupSend.disabled = true;
+    setStatus('AI 正在回应…');
+    var acc = '';
+    var aiMsg = document.createElement('div');
+    aiMsg.className = 'fu-msg fu-msg--ai md';
+    followupThread.appendChild(aiMsg);
+    var scheduled = false;
+    var bridge = new AIBridge();
+
+    bridge.stream({
+      baseUrl: cfg.baseUrl,
+      apiKey: cfg.apiKey,
+      model: cfg.model,
+      effort: cfg.effort,
+      messages: chatHistory.slice(),
+      systemPrompt: system,
+      onStatus: function(t){ setStatus(t); },
+      onDelta: function(text){
+        acc += text;
+        if (!scheduled){
+          scheduled = true;
+          requestAnimationFrame(function(){
+            scheduled = false;
+            aiMsg.innerHTML = md.render(acc);
+            followupThread.scrollTop = followupThread.scrollHeight;
+          });
+        }
+      },
+      onDone: function(){
+        fuBusy = false;
+        followupSend.disabled = false;
+        chatHistory.push({ role:'assistant', content:acc });
+        st.fuHTML = followupThread.innerHTML;
+        setStatus('追问完成', 'done');
+        aiMsg.innerHTML = md.render(acc);
+      },
+      onError: function(info){
+        fuBusy = false;
+        followupSend.disabled = false;
+        if (info.type === 'abort'){
+          setStatus('已停止', 'stopped');
+          if (acc) chatHistory.push({ role:'assistant', content:acc });
+        } else {
+          setStatus('出错了', 'error');
+          aiMsg.textContent = '回应失败：' + info.title;
+        }
+      }
+    });
+  }

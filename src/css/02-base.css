@@ -12,9 +12,9 @@ body{
   font-size:var(--fs-md);
   line-height:var(--lh-body);
   color:var(--text-1);
-  background:var(--ink-1000);
-  overflow:hidden;
-  -webkit-font-smoothing:antialiased;
+  
+  
+  
   -moz-osx-font-smoothing:grayscale;
   text-rendering:optimizeLegibility;
 }
@@ -47,11 +47,11 @@ body{
 
 /* 视图切换：class 驱动，不用 hidden */
 .view{display:none;flex:1;min-height:0;flex-direction:column;position:relative;}
-.view.active{display:flex;animation:viewIn var(--dur-3) var(--ease-out) both;}
+.view.active{display:flex;}
 @keyframes viewIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
 
 /* 滚动区域 */
-.scroll-y{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+.scroll-y{overflow-y:auto;overscroll-behavior:contain;}
 .scroll-y::-webkit-scrollbar{width:5px;height:5px;}
 .scroll-y::-webkit-scrollbar-track{background:transparent;}
 .scroll-y::-webkit-scrollbar-thumb{background:var(--border-2);border-radius:var(--r-full);}
@@ -82,7 +82,7 @@ input,textarea,select{font-size:16px;}
 button{cursor:pointer;background:none;border:none;padding:0;color:inherit;}
 textarea{resize:vertical;}
 :focus{outline:none;}
-:focus-visible{outline:2px solid var(--gold-400);outline-offset:3px;border-radius:var(--r-xs);}
+:focus-visible{outline-offset:3px;border-radius:var(--r-xs);}
 
 /* 无障碍隐藏 */
 .sr-only{
