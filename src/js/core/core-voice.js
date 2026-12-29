@@ -285,7 +285,7 @@ function Triage(){
 
     add('insight', 'secInsight', '怎么想出来的', 45 + (a.specificity || 0) * 20 +
         (a.patterns && a.patterns.length ? 8 : 0) + ((a.hasMoney || a.hasTime) ? 8 : 0),
-      '四句话讲清楚这个结论是怎么来的。',
+      '几步讲清这个结论是怎么来的。',
       '想较真的话，可以看看它是怎么推的。');
 
     // 分诊：至多收 2 节，且只收分数明显偏低的；报告与概率永远不静默
