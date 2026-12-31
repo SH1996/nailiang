@@ -667,7 +667,7 @@ function Viz(){
     return h;
   };
 
-  /* ---------- 人生账本：1000 个账目 × 6 档城市 × 5 档生活标准 = 30,000 笔本地词库 ---------- */
+  /* ---------- 人生账本：1667 个账目 × 6 档城市 × 5 档生活标准 = 50,010 笔本地词库（含 667 笔网络与手机消费） ---------- */
   function lifeRow(x, i, showProfile, showWhen){
     var why = x.why || x.note || '';
     var p = Math.max(0, Math.min(100, Number(x.p) || 0));
