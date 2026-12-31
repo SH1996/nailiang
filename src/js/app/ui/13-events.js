@@ -300,6 +300,13 @@
         el.setAttribute('aria-pressed', wPressed ? 'false' : 'true');
         break;
 
+      case 'loopToggle':
+        if (typeof NLLoop !== 'undefined'){ NLLoop.toggle(el.getAttribute('data-id')); renderLoop(); }
+        break;
+      case 'loopDel':
+        if (typeof NLLoop !== 'undefined'){ NLLoop.remove(el.getAttribute('data-id')); renderLoop(); }
+        break;
+
       case 'journalOpen': openJournal(); break;
       case 'closeJournal': closeJournal(); break;
       case 'journalSave': saveJournal(); break;

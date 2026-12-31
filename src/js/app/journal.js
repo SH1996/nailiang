@@ -51,6 +51,7 @@ function Journal(){
       outcome: null,
       note: '',
       lesson: '',
+      loopIds: Array.isArray(rec.loopIds) ? rec.loopIds.slice(0, 6) : [],
       closedAt: null
     };
     arr.unshift(item);
@@ -76,6 +77,12 @@ function Journal(){
         }
         arr[i].closedAt = Date.now();
         hit = arr[i];
+        /* 回访结果回流到教训库：当时注入过的教训，按这次成没成调置信度 */
+        if (outcome === 'good' || outcome === 'bad'){
+          try {
+            if (typeof NLLoop !== 'undefined' && NLLoop.recordOutcome) NLLoop.recordOutcome(arr[i].loopIds, outcome);
+          } catch (e) {}
+        }
         break;
       }
     }

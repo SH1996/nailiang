@@ -135,7 +135,7 @@
       '<div class="verdict__eyebrow">这次推演的结论</div>' +
       '<div class="ai-pending" aria-hidden="true"><span></span><span></span><span></span><span></span></div>' +
       '<p class="verdict__honest">AI 正在从结论开始逐节生成这次推演…</p></div>';
-    ['prob','scenario','chain','radar','signals','sens','insight','life'].forEach(function(k){
+    ['prob','scenario','chain','radar','signals','sens','insight','life','loop'].forEach(function(k){
       var el = $('pane-' + k);
       if (el) el.innerHTML = '<div class="viz-empty ai-pending-box"><div class="viz-empty__icon">◌</div>AI 正在生成这一节…</div>';
     });
@@ -161,15 +161,23 @@
   }
 
   function startAiFull(question, cfg, onCore, lessons){
-    var parts = aiFull.prompts(question, aiBase, lessons);
+    /* 反例回流：生成前先取生效教训（同类题踩过的坑）压进第 1 步提示词 */
+    var loopLessons = [];
+    try { if (typeof NLLoop !== 'undefined') loopLessons = NLLoop.lessonsFor(aiBase, question); } catch (e) {}
+    var parts = aiFull.prompts(question, aiBase, lessons, loopLessons);
     /* 重题并行算两遍互证（设置里可关）：一致就取平均，不一致再请 AI 定夺 */
     var want = (cfg.verify !== false && aiFull.heavy(question, aiBase)) ? 2 : 1;
     var st = {
       q: question, pending: 0, bridges: [], C: null, O: null, M: null, settled: false, rlen: 0, tick: 0,
       deep: isDeepCfg(cfg), lessons: lessons || [], cfg: cfg,
-      meta: { n: want, agree: null, arbitrated: false, review: null }
+      meta: { n: want, agree: null, arbitrated: false, review: null },
+      loop: {
+        lessons: loopLessons, usedIds: loopLessons.map(function(x){ return x.id; }),
+        local: [], accepted: [], rejected: [], distilled: [], hunted: false, huntOk: false, mode: 'ai'
+      }
     };
     aiState = st;
+    try { if (typeof NLLoop !== 'undefined' && loopLessons.length) NLLoop.markUsed(loopLessons); } catch (e) {}
     stopBtn.hidden = false;
     var sup = supportEffort(cfg);
     setStatus(st.deep ? 'DeepSeek 深度思考中（第 1 步 ' + (cfg.effort || 'max') + ' · 其余 ' + sup + '）…' : 'AI 正在从结论开始生成…');
@@ -256,23 +264,64 @@
         else { st.meta.arbiterOk = false; afterConclusion(valid[0]); }
       }, { maxTokens: 16384 });
     }
-    /* 结论定了 → 本地复核（有疑点才回炉）→ 报告起笔 + 并行第 2/3 步 */
+    /* 结论定了 → 本地复核 + 反例审查（本地复算 / 重题请 AI 找反例）→ 有疑点回炉 → 报告起笔 + 并行第 2/3 步
+       反例回流的关键一步：找出能推翻结论的真实反例，采信的当审稿意见回炉，
+       同时把反例沉淀成教训（写进下一次生成的提示词 + 本地复算规则）。 */
     function afterConclusion(C){
       st.C = C;
       if (!C || !aiFull.coreOk(C, aiBase)){ beginStages(); return; }
       var issues = aiFull.reviewIssues(C, aiBase);
-      if (!issues.length){ beginStages(); return; }
-      setStatus('本地内核复核提了 ' + issues.length + ' 点，正在让 AI 核对…');
-      var rp = aiFull.reviewPrompts(question, aiBase, C, issues);
-      request(rp.system, rp.user, function(R){
-        if (R && aiFull.coreOk(R, aiBase)){
-          st.meta.review = { issues: issues, changed: aiFull.proposalChanged(C, R, aiBase), failed: false };
-          st.C = R;
-        } else {
-          st.meta.review = { issues: issues, changed: false, failed: true };
+      var loopOn = cfg.counter !== false && cfg.verify !== false && aiFull.heavy(question, aiBase) && typeof NLLoop !== 'undefined';
+      var localCounter = [];
+      if (loopOn){
+        try {
+          localCounter = NLLoop.huntLocal(C, aiBase, question);
+          st.loop.local = localCounter;
+          issues = issues.concat(NLLoop.hardIssues(localCounter));
+          if (loopLessons.length) NLLoop.judge(loopLessons, C, aiBase, question);
+        } catch (e) {}
+      }
+      function finishLoop(){
+        if (aiState !== st) return;
+        if (st.loop.accepted.length){
+          try { st.loop.distilled = NLLoop.ingest(st.loop.accepted, aiBase, question); } catch (e) {}
         }
-        beginStages();
-      }, { maxTokens: 16384 });
+        if (!issues.length){ beginStages(); return; }
+        setStatus('本地内核复核提了 ' + issues.length + ' 点，正在让 AI 核对…');
+        var rp = aiFull.reviewPrompts(question, aiBase, C, issues);
+        request(rp.system, rp.user, function(R){
+          if (R && aiFull.coreOk(R, aiBase)){
+            st.meta.review = { issues: issues, changed: aiFull.proposalChanged(C, R, aiBase), failed: false };
+            st.C = R;
+          } else {
+            st.meta.review = { issues: issues, changed: false, failed: true };
+          }
+          beginStages();
+        }, { maxTokens: 16384 });
+      }
+      /* AI 反例审查员：只在重题且没关两遍互证 / 反例审查时调一次，额度收紧；
+         找不到反例（或接口失败）都算正常，不拦后续生成 */
+      if (loopOn && cfg.apiKey && NLLoop.huntPrompt){
+        st.loop.hunted = true;
+        setStatus('正在给结论找反例' + (localCounter.length ? '（本地复算已发现 ' + localCounter.length + ' 条）' : '') + '…');
+        var hp = NLLoop.huntPrompt(question, aiBase, C);
+        request(hp.system, hp.user, function(res){
+          if (aiState !== st) return;
+          var list = (res && Array.isArray(res.counterexamples)) ? res.counterexamples : [];
+          st.loop.huntOk = true;
+          var screened = NLLoop.screenAi(list, aiBase, question);
+          st.loop.aiCount = list.length;
+          st.loop.accepted = localCounter.concat(screened.accepted);
+          st.loop.rejected = screened.rejected;
+          screened.accepted.forEach(function(c){
+            if (c.severity >= 2 && issues.length < 4) issues.push(NLLoop.issueOf(c));
+          });
+          finishLoop();
+        }, { maxTokens: 8192 });
+      } else {
+        st.loop.accepted = localCounter.slice();
+        finishLoop();
+      }
     }
     function beginStages(){
       if (onCore){ try { onCore(aiFull.coreText(st.C, aiBase)); } catch (e) {} }
@@ -294,6 +343,7 @@
     var merged = aiFull.merge(st.C, st.O, st.M, aiBase);
     merged.result.__runs = st.meta || null;
     merged.result.__exp = (st.lessons && st.lessons.length) ? st.lessons : null;
+    merged.result.__loop = st.loop || null;
     applyAiMerge(merged);
     var lst = lensStore[lens];
     var lensBusy = !!(lst && lst.state === 'streaming');
@@ -303,7 +353,7 @@
       setStatus('AI 各节已生成，报告还在写…');
     } else {
       setStatus(merged.fallbacks.length ? 'AI 已生成（部分回退本地）' : 'AI 已生成全部环节 · 可继续追问', 'done');
-      aiFullCacheSet(st.q, { C: st.C, O: st.O, M: st.M, runs: st.meta || null, lessons: st.lessons || [] }, aiLessonsKey(st.lessons), st.cfg);
+      aiFullCacheSet(st.q, { C: st.C, O: st.O, M: st.M, runs: st.meta || null, lessons: st.lessons || [], loop: st.loop || null }, aiLessonsKey(st.lessons), st.cfg);
       /* 报告已好或没在写：整个推演到此真正结束，收起进度与停止按钮 */
       running = false;
       stopBtn.hidden = true;

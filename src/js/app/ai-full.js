@@ -113,7 +113,7 @@ function AiFull(){
   ].join('\n');
 
   /* ---------- 把用户原话 + 本地草稿压成一段简报（只给第 1 步） ---------- */
-  function brief(question, base, lessons){
+  function brief(question, base, lessons, loopLessons){
     var r = base.result, a = r.analysis || {}, p = r.prob || {}, paths = r.paths || [];
     var lines = [];
     lines.push('用户原话：' + question);
@@ -152,6 +152,19 @@ function AiFull(){
         lines.push('');
         lines.push('【用户以前记下的经验（来自他做过的决定和后来的结果；能借鉴就借鉴，别照搬，也别在回答里提「经验库」）】');
         ls.forEach(function(t){ lines.push('- ' + t); });
+      }
+    }
+    /* 反例回流沉淀出来的教训：以前同类题踩过的坑，写进这次生成前，先别踩 */
+    if (loopLessons && loopLessons.length){
+      var pl = [];
+      loopLessons.slice(0, 3).forEach(function(x){
+        var t = clean(x && x.rule, 70);
+        if (t && pl.indexOf(t) < 0) pl.push(t);
+      });
+      if (pl.length){
+        lines.push('');
+        lines.push('【以前从反例里总结的教训（同类题先别踩同样的坑；能对上就用，对不上别硬套；回答里别提起「教训库」）】');
+        pl.forEach(function(t){ lines.push('- ' + t); });
       }
     }
     return lines.join('\n');
@@ -358,11 +371,11 @@ function AiFull(){
   }
 
   /* ---------- 对外：各步的提示词 ---------- */
-  this.prompts = function(question, base, lessons){
+  this.prompts = function(question, base, lessons, loopLessons){
     var tip = questionTip(base);
     return {
       systemC: systemC(base),
-      userC: brief(question, base, lessons) + '\n\n请按结构输出「定结论」JSON。' + (tip ? '\n' + tip : '')
+      userC: brief(question, base, lessons, loopLessons) + '\n\n请按结构输出「定结论」JSON。' + (tip ? '\n' + tip : '')
     };
   };
 

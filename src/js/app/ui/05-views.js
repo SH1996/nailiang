@@ -74,9 +74,10 @@
       return;
     }
     disarmClear();
-    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, HOT_KEY, journal.key, 'nailiang_ledger_v1', LIFE_PROF_KEY].forEach(function(k){
+    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, HOT_KEY, journal.key, 'nailiang_ledger_v1', LIFE_PROF_KEY, 'nailiang_loop_v1'].forEach(function(k){
       try { localStorage.removeItem(k); } catch (e) {}
     });
+    try { if (typeof NLLoop !== 'undefined') NLLoop.clear(); } catch (e) {}
     lifeProfile = null;
     lifeBrowse = { q: '', stage: '', scope: 'prof', page: 1 };
     lifeBrowseKey = '';

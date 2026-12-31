@@ -86,7 +86,8 @@
     { id:'secSignals', label:'做什么' },
     { id:'secSens', label:'会变的' },
     { id:'secInsight', label:'怎么想的' },
-    { id:'secLife', label:'人生账' }
+    { id:'secLife', label:'人生账' },
+    { id:'secLoop', label:'反例' }
   ];
   /* 当前可跳转章节（AI 模式末尾多一个「追问」） */
   function jumpList(){
@@ -240,6 +241,8 @@
     $('pane-insight').innerHTML = viz.insightCards(lastResult);
     // 人生账本：本地人生大账词库按可能排，和这次决定挂钩
     renderLife();
+    // 反例审查：本轮抓到的反例、沉淀的教训与教训库
+    renderLoop();
     // 维度分诊：哪些节这次值得先看
     applyTriage();
     // DeepSeek 深挖（仅 AI 模式）

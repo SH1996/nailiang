@@ -9,7 +9,7 @@
 深度内核按需加载 / 报告文案拼接 / 复制导出 / 离线可用 / XSS 转义 /
 响应式无横向溢出 / CSP 无违规 / 宽松 JSON 解析 / 对弈模式端到端 /
 弹层焦点 / 云端与设置失败反馈 / 清除本机数据 / 两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠 / 万级人生账本与年龄精挑 /
-分步降档与跨会话缓存（共 230 项）。
+分步降档与跨会话缓存 / 反例回流（本地复算 + AI 反例审查 + 教训生效与防污染）（共 245 项）。
 """
 import asyncio
 import http.server
@@ -1809,6 +1809,7 @@ async def main():
           localStorage.setItem('nailiang_hot_topics_v1', JSON.stringify({ts:Date.now(),items:[{tag:'x',q:'y'}]}));
           localStorage.setItem('nailiang_aifull_v3:test', '{}');
           localStorage.setItem('nailiang_aifull_rep_v1:test', '{}');
+          localStorage.setItem('nailiang_loop_v1', JSON.stringify({v:1,lessons:[{id:'k_buffer',kind:'buffer',rule:'x'}]}));
           sessionStorage.setItem('nailiang_aifull_v2:test', '{}');
         }""")
         await page.evaluate("() => document.querySelector('[data-action=\"settings\"]').click()")
@@ -1821,12 +1822,13 @@ async def main():
           recent:localStorage.getItem('nailiang_recent_v1'),
           cfg:localStorage.getItem('nailiang_settings_v1'),
           sess:sessionStorage.getItem('nailiang_aifull_v2:test'),
-          aicache:Object.keys(localStorage).filter(k => k.indexOf('nailiang_aifull_') === 0)
+          aicache:Object.keys(localStorage).filter(k => k.indexOf('nailiang_aifull_') === 0),
+          loop:localStorage.getItem('nailiang_loop_v1')
         })""")
         # 刷新热点会重新写回兜底状态，但不应保留旧的热点内容
-        check("清除本机数据：热点缓存、历史、会话缓存与跨会话 AI 缓存一并清掉",
+        check("清除本机数据：热点缓存、历史、会话缓存、跨会话 AI 缓存与教训库一并清掉",
               (cleared["hot"] is None or '\"tag\":\"x\"' not in cleared["hot"]) and
-              not cleared["recent"] and not cleared["cfg"] and not cleared["sess"] and not cleared["aicache"], cleared)
+              not cleared["recent"] and not cleared["cfg"] and not cleared["sess"] and not cleared["aicache"] and not cleared["loop"], cleared)
 
         # 上面故意让云端接口返回 500；浏览器会记一条资源加载失败，属预期噪声
         k_logs = [x for x in logs if "500 (Internal Server Error)" not in x]
@@ -2173,6 +2175,252 @@ async def main():
               bool(off_c) and off_c[0].get("thinking") == {"type": "disabled"} and off_c[0].get("temperature") == 0.4 and
               "reasoning_effort" not in off_c[0], [(b.get("thinking"), b.get("reasoning_effort")) for b in off_c][:2])
         check("[N] 全程无控制台报错 / CSP 违规",
+              len(logs) == 0 and len(await page.evaluate("() => window.__csp || []")) == 0, (logs[:3], await page.evaluate("() => window.__csp || []")))
+        await ctx.close()
+
+        # ---------- O. 反例回流：生成 → 找反例 → 教训 → 写回生成 ----------
+        print("\n[O] 反例回流：本地复算 · AI 反例审查 · 教训生效与防污染")
+
+        # 1) 本地模式：区块出现、教训库可见、320px 不横向溢出
+        ctx, page, logs, reqs = await new_page(browser, MOBILE)
+        await page.goto(base, wait_until="load")
+        await page.wait_for_timeout(400)
+        await page.fill("#promptInput", "我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。")
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await wait_verdict(page)
+        await page.wait_for_timeout(600)
+        o_loc = await page.evaluate("""() => ({
+          sec: !!document.querySelector('#secLoop .loop'),
+          stats: [...document.querySelectorAll('#secLoop .loop__stat span')].map(x => x.textContent),
+          lib: (document.querySelector('#secLoop .loop__lib summary') || {}).textContent || '',
+          kind: document.querySelectorAll('#secLoop .loop__stat').length,
+          jump: [...document.querySelectorAll('#fabList .fab-item__t')].map(x => x.textContent),
+          overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
+        })""")
+        check("本地模式也跑反例复算：区块与教训库都能看到",
+              o_loc["sec"] and o_loc["kind"] == 3 and "本轮采信反例" in o_loc["stats"] and
+              "教训库" in o_loc["lib"] and "反例" in o_loc["jump"] and o_loc["overflow"] is False, o_loc)
+        await page.set_viewport_size({"width": 320, "height": 700})
+        await page.wait_for_timeout(250)
+        o_320 = await page.evaluate("() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1")
+        check("反例审查区块在 320px 下不横向溢出", o_320 is False, o_320)
+        await ctx.close()
+
+        # 2) AI 模式：本地复算 + AI 反例审查员 + 筛选 + 教训生效与注入
+        L_Q1 = "我该不该辞职？手上有 6 万存款，没有下家。"
+        L_Q2 = "我想开个店，朋友说半年回本，要不要投 15 万？"
+        L_Q3 = "我该不该辞职？手上有 5 万存款，没有下家。"
+        L_Q4 = "我该不该卖房创业？手上有 10 万存款。"
+        L_BAD = {"facts": ["存款 6 万", "没有下家"],
+                 "verdict": {"best": "A", "headline": "直接辞职，全力创业", "path": "立刻辞职单干",
+                             "tags": [{"k": "代价", "v": "高"}, {"k": "第二名", "v": "B 20%"}],
+                             "note": "存款 6 万够起步，趁年轻拼一把。", "honest": "最怕没客户。"},
+                 "paths": [{"id": "A", "t": "立刻辞职全力创业", "p": 60}, {"id": "B", "t": "继续上班不创业", "p": 20},
+                           {"id": "C", "t": "找朋友借钱再干", "p": 12}, {"id": "D", "t": "边上班边看项目", "p": 8}],
+                 "prob": {"hint": "存款 6 万把直接辞职往上抬了。",
+                          "rows": [{"id": "A", "prior": 30, "post": 60}, {"id": "B", "prior": 30, "post": 20},
+                                   {"id": "C", "prior": 20, "post": 12}, {"id": "D", "prior": 20, "post": 8}],
+                          "foot": "估的。"}}
+        L_GOOD = {"facts": [],
+                  "verdict": {"best": "B", "headline": "先小步试，再决定要不要全押", "path": "先稳住主业，周末小规模试水",
+                              "tags": [{"k": "代价", "v": "中"}], "note": "先用小钱试，别一步到位。", "honest": "试了两个月没起色就停。"},
+                  "paths": [{"id": "A", "t": "立刻辞职全力干", "p": 20}, {"id": "B", "t": "先稳住主业周末试水", "p": 52},
+                            {"id": "C", "t": "找朋友借钱再干", "p": 16}, {"id": "D", "t": "边上班边看项目", "p": 12}],
+                  "prob": {"hint": "", "rows": [{"id": "A", "prior": 30, "post": 20}, {"id": "B", "prior": 30, "post": 52},
+                                               {"id": "C", "prior": 20, "post": 16}, {"id": "D", "prior": 20, "post": 12}],
+                           "foot": "估的。"}}
+        L_FIX = {"facts": ["存款 6 万", "没有下家"],
+                 "verdict": {"best": "B", "headline": "先兼职试单三个月，再决定辞不辞", "path": "先稳住主业，周末接单试水",
+                             "tags": [{"k": "代价", "v": "低"}, {"k": "第二名", "v": "A 22%"}],
+                             "note": "6 万存款先算清能撑几个月，周末试单验证有没有人买。", "honest": "要是连续两个月接不到单，就说明问题不在报价。"},
+                 "paths": [{"id": "A", "t": "立刻辞职全力创业", "p": 22}, {"id": "B", "t": "先稳住主业周末试单", "p": 50},
+                           {"id": "C", "t": "找朋友借钱再干", "p": 16}, {"id": "D", "t": "边上班边看项目", "p": 12}],
+                 "prob": {"hint": "存款 6 万和没有下家，把「先稳住」往上抬了。",
+                          "rows": [{"id": "A", "prior": 30, "post": 22}, {"id": "B", "prior": 30, "post": 50},
+                                   {"id": "C", "prior": 20, "post": 16}, {"id": "D", "prior": 20, "post": 12}],
+                          "foot": "估的。"}}
+        L_CE_OK = {"kind": "market", "case": "同一条街的同类小店开了三个月就关门，因为客流撑不起房租。",
+                   "why": "按满座算的回本周期，实际客流只有一半，回本会拖到两年。",
+                   "test": "去附近同类店蹲两个工作日，数一数一天卖多少杯。",
+                   "fix": "先蹲点算真实客流和保本杯数，再决定要不要投。", "severity": 3}
+        L_CE_CLICHE = {"kind": "buffer", "case": "综合考虑各种情况，还是要理性分析。",
+                       "why": "因人而异，具体情况具体分析，不能一概而论。", "test": "自己想想。",
+                       "fix": "综合考虑再做决定。", "severity": 2}
+        L_CE_FAKE = {"kind": "market", "case": "据说 90% 的同类店一年内倒闭。",
+                     "why": "九成创业者都会在头一年亏光本钱。", "test": "去查工商登记数据。",
+                     "fix": "先查行业存活率再决定。", "severity": 2}
+        seen_o = []
+        st_o = {"q": "", "hunt": 0}
+
+        def sse_o(content):
+            return "data: " + json.dumps({"choices": [{"delta": {"content": content}}]}, ensure_ascii=False) + "\ndata: [DONE]\n\n"
+
+        def sys_o(b):
+            return ((b.get("messages") or [{}])[0].get("content") or "")
+
+        def user_o(b):
+            m = b.get("messages") or [{}, {}]
+            return (m[1].get("content") or "") if len(m) > 1 else ""
+
+        async def chat_o(route):
+            try:
+                body = json.loads(route.request.post_data or "{}")
+            except Exception:
+                body = {}
+            seen_o.append(body)
+            sysm = sys_o(body)
+            if "反例审查员" in sysm:
+                st_o["hunt"] += 1
+                ok_ce = L_CE_OK
+                if st_o["q"] == L_Q2:
+                    ok_ce = {"kind": "market", "case": "朋友推荐的那个铺面，同品牌隔壁两家开了半年还在亏。",
+                             "why": "说的半年回本只在周末满座时成立，工作日客流不到三成。",
+                             "test": "工作日中午去那条街数半小时进店人数。",
+                             "fix": "先蹲点算真实客流和保本杯数，再决定要不要投。", "severity": 3}
+                content = json.dumps({"counterexamples": [ok_ce, L_CE_CLICHE, L_CE_FAKE]}, ensure_ascii=False)
+            elif "照着「审稿意见」" in sysm:
+                content = json.dumps(L_FIX, ensure_ascii=False)
+            elif "只做一件事：先定结论" in sysm:
+                content = json.dumps(L_BAD if st_o["q"] == L_Q1 else L_GOOD, ensure_ascii=False)
+            elif "把最可能那条路走一遍" in sysm:
+                content = json.dumps(AI_O, ensure_ascii=False)
+            elif "把底细补上" in sysm:
+                content = json.dumps(AI_M, ensure_ascii=False)
+            elif "冷静的决策推演师" in sysm:
+                content = "## 一、先稳住\n\n模拟报告正文。\n"
+            elif "热点选题" in sysm:
+                content = "[]"
+            else:
+                content = "模拟追问回复：先把存款能撑几个月算清。"
+            await route.fulfill(status=200, headers={"content-type": "text/event-stream"}, body=sse_o(content))
+
+        ctx, page, logs, reqs = await new_page(browser, MOBILE)
+        await page.route("**/chat/completions", chat_o)
+        await page.route("**/api.github.com/**", lambda route: route.fulfill(status=200, headers={"content-type": "application/json"}, body='{"content":"","sha":"x"}'))
+        await page.goto(base, wait_until="load")
+        await page.evaluate("""() => localStorage.setItem('nailiang_settings_v1', JSON.stringify({
+            baseUrl:'https://api.deepseek.com/v1', apiKey:'sk-test', model:'deepseek-flash', theme:'ink', prefetch:false, mode:'ai', verify:true, counter:true}))""")
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(400)
+
+        async def ask_o(q):
+            st_o["q"] = q
+            in_res = await page.evaluate("() => document.querySelector('.view.active')?.id === 'view-result'")
+            if in_res:
+                await page.click('[data-action="newQuestion"]')
+                await page.wait_for_timeout(250)
+            await page.fill("#promptInput", q)
+            await page.evaluate("() => document.getElementById('promptInput').blur()")
+            await page.click('[data-action="start"]')
+            await page.wait_for_function(
+                "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && "
+                "!!document.querySelector('.verdict__src')", timeout=30000)
+            await page.wait_for_timeout(500)
+
+        # 2a) 第一题：坏结论 → 本地复算抓 buffer、AI 反例抓 market；假数字与空话被驳回；回炉修订
+        await ask_o(L_Q1)
+        o1 = await page.evaluate("""() => ({
+          head: (document.querySelector('.verdict__headline') || {}).textContent || '',
+          runs: (document.querySelector('.verdict__runs') || {}).textContent || '',
+          loop: {
+            acc: [...document.querySelectorAll('#secLoop .loop__item')].map(x => x.textContent),
+            rej: [...document.querySelectorAll('#secLoop .loop__item--rej')].map(x => x.textContent),
+            stats: [...document.querySelectorAll('#secLoop .loop__stat strong')].map(x => x.textContent),
+            lead: (document.querySelector('#secLoop .loop__lead-tx') || {}).textContent || '',
+            src: (document.querySelector('#secLoop .loop__src') || {}).textContent || ''
+          },
+          lessons: NLLoop.list().map(l => ({kind:l.kind, status:l.status, conf:l.conf, rule:l.rule, n:l.n})),
+          overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
+        })""")
+        hunt_req = next((b for b in seen_o if "反例审查员" in sys_o(b)), None)
+        rev_o = next((b for b in seen_o if "照着「审稿意见」" in sys_o(b)), None)
+        c_first = next((b for b in seen_o if "只做一件事：先定结论" in sys_o(b)), None)
+        rev_sys_o = sys_o(rev_o) if rev_o else ""
+        order_ok = False
+        if hunt_req and rev_o:
+            order_ok = seen_o.index(hunt_req) < seen_o.index(rev_o)
+        check("重题自动请 AI 反例审查员：额度收紧、走「高」思考、提示词要求找不到就返回空数组",
+              bool(hunt_req) and hunt_req.get("max_tokens") == 8192 and hunt_req.get("reasoning_effort") == "high" and
+              "空数组" in sys_o(hunt_req) and "不要编数字" in sys_o(hunt_req), (bool(hunt_req), hunt_req and hunt_req.get("max_tokens")))
+        check("反例审查在回炉修订之前：先找反例，再把采信的反例当审稿意见回炉",
+              order_ok and "反例（现金缓冲）" in rev_sys_o and "反例（没验证需求）" in rev_sys_o and
+              "存款 6 万" in (user_o(rev_o) if rev_o else ""), rev_sys_o[-200:])
+        check("AI 反例先筛选：空话与原话里没有的百分比被驳回，真实反例采信",
+              bool(o1["loop"]["rej"]) and any("空话太多" in x for x in o1["loop"]["rej"]) and
+              any("没法核实" in x for x in o1["loop"]["rej"]) and
+              any("客流" in x and "AI 反例" in x for x in o1["loop"]["acc"]) and
+              any("本地复算" in x and "现金缓冲" in x for x in o1["loop"]["acc"]), o1["loop"]["acc"])
+        check("采信反例后结论真的被改：从「直接辞职」改成先试单，且区块标明双重审查",
+              o1["head"] == "先兼职试单三个月，再决定辞不辞" and "AI 据此改了结论" in o1["runs"] and
+              "本地复算 + AI 反例审查" in o1["loop"]["src"] and o1["overflow"] is False,
+              (o1["head"], o1["runs"], o1["loop"]["src"]))
+        kinds_o1 = {x["kind"]: x for x in o1["lessons"]}
+        check("教训落库：本地复算的立刻生效，AI 单条反例只记候补（防污染）",
+              kinds_o1.get("buffer", {}).get("status") == "active" and
+              "动收入前先算清" in kinds_o1.get("buffer", {}).get("rule", "") and
+              kinds_o1.get("market", {}).get("status") == "candidate" and
+              kinds_o1.get("market", {}).get("n") == 1 and
+              "不算证据" in kinds_o1.get("market", {}).get("rule", ""), o1["lessons"])
+        check("第一题生成时教训库还是空的：提示词里没有「教训」补丁",
+              "以前从反例里总结的教训" not in (user_o(c_first) if c_first else ""), user_o(c_first)[-160:] if c_first else "")
+
+        # 2b) 第二题：候补教训先不注入；同类反例再撞到一次 → 转正生效
+        n_hunt_before = st_o["hunt"]
+        await ask_o(L_Q2)
+        c2 = [b for b in seen_o if "只做一件事：先定结论" in sys_o(b)][-1]
+        c2_user = user_o(c2)
+        lessons2 = await page.evaluate("() => NLLoop.list().map(l => ({kind:l.kind, status:l.status, conf:l.conf, n:l.n}))")
+        k2 = {x["kind"]: x for x in lessons2}
+        check("候补教训不写进提示词；已生效的教训会带上（同类题先别踩同样的坑）",
+              "以前从反例里总结的教训" in c2_user and "动收入前先算清" in c2_user and
+              "不算证据" not in c2_user, c2_user[-220:])
+        check("同一类反例在第二个不同问题上再撞到 → 候补转正生效",
+              k2.get("market", {}).get("status") == "active" and k2.get("market", {}).get("n", 0) >= 2,
+              lessons2)
+
+        # 2c) 第三题：转正后的教训写进第 1 步生成提示词
+        await ask_o(L_Q3)
+        c3 = [b for b in seen_o if "只做一件事：先定结论" in sys_o(b)][-1]
+        c3_user = user_o(c3)
+        check("转正后的教训写进下一次生成提示词（市场类反例教训已注入）",
+              "以前从反例里总结的教训" in c3_user and "「半年回本」「别人都赚」不算证据" in c3_user,
+              c3_user[-260:])
+
+        # 2d) 教训库界面：暂停 / 删除按钮可用
+        ui_lib = await page.evaluate("""() => ({
+          summary: (document.querySelector('#secLoop .loop__lib summary') || {}).textContent || '',
+          items: document.querySelectorAll('#secLoop .loop__item--lib').length,
+          toggle: document.querySelectorAll('#secLoop [data-action="loopToggle"]').length,
+          del: document.querySelectorAll('#secLoop [data-action="loopDel"]').length
+        })""")
+        check("教训库可展开：每条都能暂停 / 删除", "教训库" in ui_lib["summary"] and ui_lib["items"] >= 3 and
+              ui_lib["toggle"] == ui_lib["items"] and ui_lib["del"] == ui_lib["items"], ui_lib)
+        await page.evaluate("() => { const b = document.querySelector('#secLoop [data-action=\"loopToggle\"]'); if (b) b.click(); }")
+        await page.wait_for_timeout(200)
+        paused_n = await page.evaluate("() => NLLoop.list().filter(l => l.status === 'paused').length")
+        items_after_toggle = await page.evaluate("() => document.querySelectorAll('#secLoop .loop__item--lib').length")
+        await page.evaluate("() => { const b = document.querySelector('#secLoop [data-action=\"loopDel\"]'); if (b) b.click(); }")
+        await page.wait_for_timeout(200)
+        after_del = await page.evaluate("() => ({n: NLLoop.list().length, items: document.querySelectorAll('#secLoop .loop__item--lib').length})")
+        check("教训库按钮生效：点「暂停」状态变暂停，点「删除」条数减少",
+              paused_n >= 1 and items_after_toggle >= 3 and after_del["n"] <= len(lessons2) - 1 and after_del["items"] == after_del["n"],
+              (paused_n, items_after_toggle, after_del, len(lessons2)))
+
+        # 2e) 关掉「反例审查」开关：重题不再多调一次 AI 找反例
+        h_before = st_o["hunt"]
+        n_before = len([b for b in seen_o if "只做一件事：先定结论" in sys_o(b)])
+        await page.evaluate("""() => {
+          const k = 'nailiang_settings_v1'; const o = JSON.parse(localStorage.getItem(k) || '{}');
+          o.counter = false; localStorage.setItem(k, JSON.stringify(o));
+        }""")
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(400)
+        await ask_o(L_Q4)
+        c4 = [b for b in seen_o if "只做一件事：先定结论" in sys_o(b)][n_before:]
+        check("关掉反例审查开关：不再调 AI 反例审查员，其余步骤照常",
+              st_o["hunt"] == h_before and len(c4) == 2, (st_o["hunt"] - h_before, len(c4)))
+        check("[O] 全程无控制台报错 / CSP 违规",
               len(logs) == 0 and len(await page.evaluate("() => window.__csp || []")) == 0, (logs[:3], await page.evaluate("() => window.__csp || []")))
         await ctx.close()
 

@@ -264,6 +264,14 @@
       </section>
 
       <!-- 08.5 DeepSeek 深挖（仅 AI 模式显示） -->
+      <section class="rsec" id="secLoop">
+        <div class="rsec__head">
+          <h2 class="rsec__title">这次抓到的反例</h2>
+          <p class="rsec__sub">AI 写的不一定对：先找能推翻它的真实反例，采信的回头改结论，再把教训写进下一次生成。</p>
+        </div>
+        <div id="pane-loop"></div>
+      </section>
+
       <section class="rsec" id="secDeep" hidden>
         <div class="rsec__head">
           <h2 class="rsec__title">让 AI 再往深想想</h2>
@@ -464,6 +472,15 @@
       <span class="switch__desc">默认开启。遇到辞职、买房、合伙、金额上万这类重要的题，同一道题并行算两遍：结论一致才照常出，不一致会再让 AI 定夺一次；本地内核有疑点时也会让它回炉核对。结论更稳，但这一步的推理费约多一倍。</span>
     </span>
     <input type="checkbox" id="cfgVerify" class="switch__input" checked>
+    <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+  </label>
+
+  <label class="switch" for="cfgCounter">
+    <span class="switch__text">
+      <span class="switch__title">反例审查（找漏洞 + 沉淀教训）</span>
+      <span class="switch__desc">默认开启，只在重要的题上多调一次 AI：给结论找真实反例，采信的回炉改结论，再把教训写进以后的生成提示词；找不到反例就不写。本地复算（存款能撑几个月、有没有接住原话里的限制）不花钱，始终会跑。关掉后只保留本地复算。</span>
+    </span>
+    <input type="checkbox" id="cfgCounter" class="switch__input" checked>
     <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
   </label>
 

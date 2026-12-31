@@ -292,3 +292,101 @@
     if (dl) dl.textContent = ledger.line();
   }
   document.addEventListener('nl-ledger', renderLedger);
+
+  /* ---------- 反例审查：本轮抓到的反例 / 沉淀的教训 / 教训库 ---------- */
+  function renderLoop(){
+    var pane = $('pane-loop');
+    if (!pane) return;
+    if (typeof NLLoop === 'undefined'){ pane.innerHTML = ''; return; }
+    var st = (lastResult && lastResult.__loop) || null;
+    var lib = NLLoop.list();
+    var stats = NLLoop.stats();
+    var accepted = (st && st.accepted) || [];
+    var rejected = (st && st.rejected) || [];
+    var distilled = (st && st.distilled) || [];
+    var used = (st && st.lessons) || [];
+    var h = '<div class="loop">';
+    h += '<div class="loop__lead">' +
+      '<p class="loop__lead-tx">AI 写的不一定对：先找能推翻它的真实反例——本地拿你的原话和数字直接复算，重题再请 AI 反例审查员找；采信的反例回头改结论，再沉淀成教训写进下一次生成。</p>' +
+      '<span class="loop__src' + (st && st.hunted ? ' loop__src--ai' : '') + '">' +
+        ((st && st.mode === 'ai' && st.hunted) ? '本地复算 + AI 反例审查' : '本地复算') + '</span>' +
+      '</div>';
+    h += '<div class="loop__stats">' +
+      '<div class="loop__stat"><span>本轮采信反例</span><strong>' + accepted.length + ' 条</strong></div>' +
+      '<div class="loop__stat"><span>新沉淀教训</span><strong>' + distilled.length + ' 条</strong></div>' +
+      '<div class="loop__stat"><span>教训库生效</span><strong>' + stats.active + ' 条</strong></div>' +
+      '</div>';
+
+    h += '<div class="loop__block"><div class="loop__bt">这次抓到的反例</div>';
+    if (!accepted.length && !rejected.length){
+      h += '<p class="loop__none">这轮没抓到站得住的反例（没反例也是正常结果）。</p>';
+    } else {
+      h += '<ul class="loop__list">';
+      accepted.forEach(function(c){
+        h += '<li class="loop__item">' +
+          '<div class="loop__meta"><span class="loop__tag">' + (c.source === 'local' ? '本地复算' : 'AI 反例') + '</span>' +
+          '<span class="loop__kind">' + esc(c.label || '其他') + '</span>' +
+          '<span class="loop__ok">采信</span></div>' +
+          '<p class="loop__case">' + esc(c.case || '') + '</p>' +
+          '<p class="loop__why">' + esc(c.why || '') + '</p>' +
+          '<p class="loop__test">怎么验证：' + esc(c.test || '回原话里找对应的事实。') + '</p>' +
+          '</li>';
+      });
+      rejected.forEach(function(c){
+        h += '<li class="loop__item loop__item--rej">' +
+          '<div class="loop__meta"><span class="loop__tag">AI 反例</span>' +
+          '<span class="loop__kind">已驳回</span></div>' +
+          '<p class="loop__case">' + esc(c.case || '（结构不全）') + '</p>' +
+          '<p class="loop__why">驳回原因：' + esc(c.rejected || '不够具体') + '</p>' +
+          '</li>';
+      });
+      h += '</ul>';
+    }
+    h += '</div>';
+
+    var newOnes = [];
+    distilled.forEach(function(x){ if (x && !newOnes.some(function(y){ return y.id === x.id; })) newOnes.push(x); });
+    if (newOnes.length){
+      h += '<div class="loop__block"><div class="loop__bt">这次写进教训库</div><ul class="loop__list">';
+      newOnes.forEach(function(x){
+        var lab = x.status === 'active' ? (x.promoted ? '已生效（凑够两条反例）' : '已生效') : '候补 · 同类问题再撞到一次才生效';
+        h += '<li class="loop__item loop__item--lesson"><div class="loop__meta">' +
+          '<span class="loop__kind">' + esc(x.label || '') + '</span>' +
+          '<span class="loop__ok">' + esc(lab) + '</span></div>' +
+          '<p class="loop__case">' + esc(x.rule || '') + '</p></li>';
+      });
+      h += '</ul></div>';
+    }
+
+    if (used.length){
+      h += '<div class="loop__block"><div class="loop__bt">这次生成前带上了 ' + used.length + ' 条教训</div><ul class="loop__used">';
+      used.forEach(function(x){ h += '<li>' + esc(x.rule || '') + '</li>'; });
+      h += '</ul></div>';
+    }
+
+    h += '<details class="loop__lib"><summary>教训库 · 生效 ' + stats.active + ' · 候补 ' + stats.candidate +
+      (stats.paused ? ' · 暂停 ' + stats.paused : '') + '</summary>';
+    if (!lib.length){
+      h += '<p class="loop__none">还是空的：下一次重题会开始往里攒。</p>';
+    } else {
+      h += '<ul class="loop__list">';
+      lib.forEach(function(l){
+        var stTxt = l.status === 'active' ? (l.stale ? '已过期' : '生效') :
+          (l.status === 'candidate' ? '候补' : (l.status === 'paused' ? '暂停' : '退役'));
+        h += '<li class="loop__item loop__item--lib">' +
+          '<div class="loop__meta"><span class="loop__kind">' + esc(l.label || '') + '</span>' +
+          '<span class="loop__tag">' + stTxt + '</span>' +
+          '<span class="loop__stat2">置信 ' + l.conf + ' · 反例 ' + l.n + ' · 带上 ' + l.injected + ' 次 · 守住 ' + l.obeyed + ' / 违背 ' + l.violated + '</span></div>' +
+          '<p class="loop__case">' + esc(l.rule || '') + '</p>' +
+          '<div class="loop__acts">' +
+            '<button type="button" class="loop__btn" data-action="loopToggle" data-id="' + esc(l.id) + '">' +
+              (l.status === 'paused' ? '重新启用' : '暂停这条') + '</button>' +
+            '<button type="button" class="loop__btn" data-action="loopDel" data-id="' + esc(l.id) + '">删除</button>' +
+          '</div></li>';
+      });
+      h += '</ul>';
+    }
+    h += '</details>';
+    h += '</div>';
+    pane.innerHTML = h;
+  }

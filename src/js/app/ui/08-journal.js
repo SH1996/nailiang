@@ -87,7 +87,8 @@
       myP: (function(){ var el = $('journalBetP'); return el ? parseInt(el.value, 10) : null; })(),
       domain: a.domain || '',
       domainName: a.domainName || '',
-      mode: mode
+      mode: mode,
+      loopIds: (lastResult.__loop && lastResult.__loop.usedIds) ? lastResult.__loop.usedIds.slice() : []
     });
     closeJournal();
     var pin = verdictCard.querySelector('[data-action="journalOpen"]');
@@ -133,6 +134,8 @@
         return;
       }
       if (currentExtras.length) result.__extra = { items: currentExtras.slice() };
+      /* 反例回流（本地）：只做本地复算与沉淀，不调 AI、不改本地引擎输出 */
+      try { if (typeof NLLoop !== 'undefined') result.__loop = NLLoop.runLocal(result, question); } catch (e) {}
       lastResult = result;
       fullText = result.markdown;
       lastScenario = core.scenario(result);
@@ -189,6 +192,7 @@
         : aiFull.merge(cached.A, cached.B, undefined, aiBase);
       if (cached.runs) m.result.__runs = cached.runs;
       if (cached.lessons && cached.lessons.length) m.result.__exp = cached.lessons;
+      if (cached.loop) m.result.__loop = cached.loop;
       applyAiMerge(m);
       setThinkChip('');
       var cachedCtx = cached.C ? aiFull.coreText(cached.C, aiBase) : '';
