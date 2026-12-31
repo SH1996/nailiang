@@ -55,7 +55,6 @@
       var q = promptInput.value.trim();
       if (q && loadConfig().apiKey) startAnalysis(q);
     }
-    if (views.chess && views.chess.classList.contains('active')) renderChess();
   }
 
   /* ---------- 清除本机数据：二次确认，避免误触 ---------- */
@@ -74,14 +73,16 @@
       return;
     }
     disarmClear();
-    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, HOT_KEY, journal.key, 'nailiang_ledger_v1', LIFE_PROF_KEY, 'nailiang_loop_v1'].forEach(function(k){
+    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, HOT_KEY, journal.key, 'nailiang_ledger_v1', LIFE_PROF_KEY, 'nailiang_loop_v1', 'nailiang_life_custom_v1'].forEach(function(k){
       try { localStorage.removeItem(k); } catch (e) {}
     });
     try { if (typeof NLLoop !== 'undefined') NLLoop.clear(); } catch (e) {}
     lifeProfile = null;
     lifeBrowse = { q: '', stage: '', scope: 'prof', page: 1 };
     lifeBrowseKey = '';
-    if (typeof NLLife !== 'undefined') NLLife.setProfile(null);
+    lifeCustomOpen = false; lifeCustomEdit = ''; lifeCustomErr = '';
+    loopSearch = { state:'idle', query:'', items:[], error:'', q:'' };
+    if (typeof NLLife !== 'undefined'){ NLLife.setProfile(null); NLLife.clearCustom(); }
     /* AI 结果缓存（本机跨会话 + 会话内）也一并清掉，避免「清完数据还能秒开旧结论」 */
     [localStorage, sessionStorage].forEach(function(st){
       try {
@@ -129,24 +130,10 @@
     statusDot.className = 'status-dot' + (kind ? ' status-dot--' + kind : '');
   }
 
-  /* ---------- 自动滚动与节流渲染 ---------- */
-  var navScrollTick = false;
-  function syncNavOnScroll(){
-    navScrollTick = false;
-    if (!fabNav || fabNav.hidden || (fabNav && fabNav.classList.contains('is-open'))) return;
-    var list = jumpList();
-    var top = resultContent.getBoundingClientRect().top + 24;
-    var cur = list[0] ? list[0].id : '';
-    for (var i = 0; i < list.length; i++){
-      var el = $(list[i].id);
-      if (el && el.getBoundingClientRect().top <= top) cur = list[i].id;
-    }
-    if (cur && cur !== navActiveId) markJumpActive(cur);
-  }
+  /* ---------- 自动跟读与节流渲染（已去掉右侧目录，页面直接上下滚动） ---------- */
   resultContent.addEventListener('scroll', function(){
     var dist = resultContent.scrollHeight - resultContent.scrollTop - resultContent.clientHeight;
     follow = dist < 72;
-    if (!navScrollTick){ navScrollTick = true; requestAnimationFrame(syncNavOnScroll); }
   }, { passive:true });
 
   function scheduleRender(){

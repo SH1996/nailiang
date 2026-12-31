@@ -150,7 +150,7 @@
       <!-- 00 结论摘要 -->
       <div id="verdictCard" hidden></div>
 
-      <!-- 00.5 对弈入口：把同一个问题像下棋一样走一遍（与报告同级的另一页） -->
+      <!-- 00.5 对弈入口：把同一个问题像下棋一样走一遍（跳转到下面「推演与对弈」里的棋盘） -->
       <button type="button" class="chess-cta" id="chessCta" data-action="openChess" hidden>
         <span class="chess-cta__ic" aria-hidden="true">&#9822;</span>
         <span class="chess-cta__tx">
@@ -177,30 +177,59 @@
           </div>
         </div>
         <div class="md md--report" id="pane-report"></div>
-      </section>
 
       <!-- 本地内核与 AI 报告的分界：以下模块不随视角变化 -->
       <div class="kernel-divider" id="kernelDivider" hidden><span>下面这些不随视角变化</span></div>
 
-      <!-- 02 概率 -->
-      <section class="rsec" id="secProb">
-        <div class="rsec__head">
-          <h2 class="rsec__title">哪条路更靠得住</h2>
-          <p class="rsec__sub">从最稳妥的排到最不稳妥的，先看第一名。</p>
+      <!-- 02–08 已并入「全局总结」：比先后 / 代价 / 做什么 / 会变的 / 怎么想的 不再单独成节 -->
+      <div class="gwrap" id="globalSummary">
+        <div class="gblock" id="secProb">
+          <div class="gblock__head">
+            <h3 class="gblock__title">哪条路更靠得住</h3>
+            <p class="gblock__sub">从最稳妥的排到最不稳妥的，先看第一名。</p>
+          </div>
+          <div id="pane-prob"></div>
         </div>
-        <div id="pane-prob"></div>
+        <div class="gblock" id="secRadar">
+          <div class="gblock__head">
+            <h3 class="gblock__title">这条路的代价压在哪里</h3>
+            <p class="gblock__sub">钱、心情、时间、机会、能不能回头、感情——越靠外，越容易在这里吃亏。</p>
+          </div>
+          <div id="pane-radar"></div>
+        </div>
+        <div class="gblock" id="secSignals">
+          <div class="gblock__head">
+            <h3 class="gblock__title">现在做什么，之后盯什么</h3>
+            <p class="gblock__sub">今天做三件，之后盯住两条信号。打勾会记在这台设备上。</p>
+          </div>
+          <div id="pane-signals"></div>
+        </div>
+        <div class="gblock" id="secSens">
+          <div class="gblock__head">
+            <h3 class="gblock__title">什么一变，答案就会变</h3>
+            <p class="gblock__sub">一次只动一件事，其余不变。拖一拖，看看答案会不会变；也可以补上你自己的变量和说明。</p>
+          </div>
+          <div id="pane-sens"></div>
+        </div>
+        <div class="gblock" id="secInsight">
+          <div class="gblock__head">
+            <h3 class="gblock__title">它是怎么想出来的</h3>
+            <p class="gblock__sub">这个结论是怎么来的：读懂了什么、参照了什么、怎么排的、有多稳。</p>
+          </div>
+          <div id="pane-insight"></div>
+        </div>
+        <!-- 试算与补充：滑块在上一块，变量 / 说明 / 一键重推收在这里 -->
+        <div class="gblock gblock--tune" id="secTune">
+          <div class="gblock__head">
+            <h3 class="gblock__title">试算与补充</h3>
+            <p class="gblock__sub">滑块试算已经在上面；这里可以加上你自己的变量、补充说明，改完一键按新条件重推。</p>
+          </div>
+          <div id="pane-tune"></div>
+        </div>
+      </div>
       </section>
 
-      <!-- 03 情景 -->
-      <section class="rsec" id="secScenario">
-        <div class="rsec__head">
-          <h2 class="rsec__title">往好处想，往坏处想</h2>
-          <p class="rsec__sub">走出这一步，后面大体有三种局面：顺利、不温不火、不顺。</p>
-        </div>
-        <div id="pane-scenario"></div>
-      </section>
-
-      <!-- 03.5 小店算账（仅摆摊/开店类问题显示） -->
+      <!-- 算账（仅摆摊 / 开店类问题显示） -->
       <section class="rsec" id="secShop" hidden>
         <div class="rsec__head">
           <h2 class="rsec__title">这笔账，算得过来吗</h2>
@@ -209,49 +238,77 @@
         <div id="pane-shop"></div>
       </section>
 
-      <!-- 04 推演 -->
-      <section class="rsec" id="secChain">
+      <!-- 推演与对弈：三情景 + 往后看几步 + 对弈，合成一节 -->
+      <section class="rsec rsec--sim" id="secSim">
         <div class="rsec__head">
-          <h2 class="rsec__title">往后看几步</h2>
-          <p class="rsec__sub">一步出去，会分出三种情况；每种情况该怎么办，都写好了。</p>
+          <h2 class="rsec__title">推演与对弈</h2>
+          <p class="rsec__sub">先看三种局面，再选一条路往后走几步；想更较真，就摆上棋盘让 AI 出招问你。</p>
         </div>
-        <div id="pane-chain"></div>
-      </section>
+        <div id="simFocus"></div>
+        <div class="gblock" id="secScenario">
+          <div class="gblock__head">
+            <h3 class="gblock__title">往好处想，往坏处想</h3>
+            <p class="gblock__sub">走出这一步，后面大体有三种局面：顺利、不温不火、不顺。</p>
+          </div>
+          <div id="pane-scenario"></div>
+        </div>
+        <div class="gblock" id="secChain">
+          <div class="gblock__head">
+            <h3 class="gblock__title">往后看几步</h3>
+            <p class="gblock__sub">一步出去，会分出三种情况；每种情况该怎么办，都写好了。</p>
+          </div>
+          <div id="pane-chain"></div>
+        </div>
+        <div class="gblock gblock--chess" id="chessBlock">
+          <div class="gblock__head gblock__head--chess">
+            <div>
+              <h3 class="gblock__title">像下棋一样走一遍</h3>
+              <p class="gblock__sub">AI 出招提问，你据实回答，看这件事的把握是涨是跌。</p>
+            </div>
+            <button type="button" class="btn btn--ghost btn--sm" id="chessRestartBtn" data-action="chessRestart" hidden>换对手</button>
+          </div>
+          <div class="chess-embed">
+            <div class="chess-anchor" id="chessAnchor">
+              <div class="chess-anchor__row">
+                <span class="chess-anchor__tag">对弈 · 锚点问题</span>
+                <button type="button" class="chess-anchor__toggle" id="chessAnchorToggle" data-action="chessAnchorToggle">展开</button>
+              </div>
+              <p class="chess-anchor__q" id="chessAnchorQ"></p>
+            </div>
 
-      <!-- 05 风险 -->
-      <section class="rsec" id="secRadar">
-        <div class="rsec__head">
-          <h2 class="rsec__title">这条路的代价压在哪里</h2>
-          <p class="rsec__sub">钱、心情、时间、机会、能不能回头、感情——越靠外，越容易在这里吃亏。</p>
-        </div>
-        <div id="pane-radar"></div>
-      </section>
+            <div class="chess-eval" id="chessEval">
+              <div class="chess-eval__top">
+                <div class="chess-side chess-side--ai"><i aria-hidden="true"></i>黑 · AI 发问</div>
+                <div class="chess-eval__mid">
+                  <span class="chess-eval__num" id="chessProb">50<small>%</small></span>
+                  <span class="chess-eval__cap">走通概率 <b class="chess-eval__delta" id="chessDelta" hidden></b></span>
+                </div>
+                <div class="chess-side chess-side--me"><i aria-hidden="true"></i>白 · 你来答</div>
+              </div>
+              <div class="chess-eval__bar" role="img" aria-label="走通概率刻度">
+                <i class="chess-eval__fill" id="chessProbFill" style="width:50%"></i>
+                <span class="chess-eval__tick chess-eval__tick--low" aria-hidden="true"></span>
+                <span class="chess-eval__tick chess-eval__tick--high" aria-hidden="true"></span>
+              </div>
+              <div class="chess-eval__scale">
+                <span>将死 &#8804;20%</span>
+                <span class="chess-eval__round" id="chessRound">未开局</span>
+                <span>破局 &#8805;80%</span>
+              </div>
+            </div>
 
-      <!-- 06 清单 -->
-      <section class="rsec" id="secSignals">
-        <div class="rsec__head">
-          <h2 class="rsec__title">现在做什么，之后盯什么</h2>
-          <p class="rsec__sub">今天做三件，之后盯住两条信号。打勾会记在这台设备上。</p>
-        </div>
-        <div id="pane-signals"></div>
-      </section>
+            <div class="chess-feed" id="chessFeed"></div>
+            <div class="chess-final" id="chessFinal" hidden></div>
 
-      <!-- 07 敏感性 -->
-      <section class="rsec" id="secSens">
-        <div class="rsec__head">
-          <h2 class="rsec__title">什么一变，答案就会变</h2>
-          <p class="rsec__sub">一次只动一件事，其余不变。拖一拖，看看答案会不会变。</p>
+            <div class="chess-dock" id="chessDock" hidden>
+              <div class="chess-dock__row">
+                <textarea class="chess-input" id="chessInput" rows="1" maxlength="600" placeholder="按你的真实情况回答这个问题…" enterkeyhint="send"></textarea>
+                <button type="button" class="btn btn--primary chess-send" id="chessSend" data-action="chessSend">回答</button>
+              </div>
+              <div class="chess-dock__hint" id="chessHint">按真实情况答，越具体越认账：数字、时间点、已经做过的事、退路。</div>
+            </div>
+          </div>
         </div>
-        <div id="pane-sens"></div>
-      </section>
-
-      <!-- 08 内核 -->
-      <section class="rsec" id="secInsight">
-        <div class="rsec__head">
-          <h2 class="rsec__title">它是怎么想出来的</h2>
-          <p class="rsec__sub">这个结论是怎么来的：读懂了什么、参照了什么、怎么排的、有多稳。</p>
-        </div>
-        <div id="pane-insight"></div>
       </section>
 
       <!-- 09 人生账本：本地大账词库按碰上的可能排序，和这次决定挂钩 -->
@@ -305,58 +362,6 @@
     </div>
   </section>
 
-  <!-- ============ 对弈页（与报告同级的另一页）：把同一个问题当棋局走一遍 ============ -->
-  <section class="view" id="view-chess">
-    <div class="result-header chess-head">
-      <div class="result-row">
-        <button type="button" class="btn btn--ghost btn--sm" data-action="chessBack">&#8592; 报告</button>
-        <div class="result-row__actions">
-          <button type="button" class="btn btn--ghost btn--sm" id="chessRestartBtn" data-action="chessRestart" hidden>换对手</button>
-          <button type="button" class="btn btn--ghost btn--sm" data-action="settings">设置</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="chess-anchor" id="chessAnchor">
-      <div class="chess-anchor__row">
-        <span class="chess-anchor__tag">对弈 · 锚点问题</span>
-        <button type="button" class="chess-anchor__toggle" id="chessAnchorToggle" data-action="chessAnchorToggle">展开</button>
-      </div>
-      <p class="chess-anchor__q" id="chessAnchorQ"></p>
-    </div>
-
-    <div class="chess-eval" id="chessEval">
-      <div class="chess-eval__top">
-        <div class="chess-side chess-side--ai"><i aria-hidden="true"></i>黑 · AI 发问</div>
-        <div class="chess-eval__mid">
-          <span class="chess-eval__num" id="chessProb">50<small>%</small></span>
-          <span class="chess-eval__cap">走通概率 <b class="chess-eval__delta" id="chessDelta" hidden></b></span>
-        </div>
-        <div class="chess-side chess-side--me"><i aria-hidden="true"></i>白 · 你来答</div>
-      </div>
-      <div class="chess-eval__bar" role="img" aria-label="走通概率刻度">
-        <i class="chess-eval__fill" id="chessProbFill" style="width:50%"></i>
-        <span class="chess-eval__tick chess-eval__tick--low" aria-hidden="true"></span>
-        <span class="chess-eval__tick chess-eval__tick--high" aria-hidden="true"></span>
-      </div>
-      <div class="chess-eval__scale">
-        <span>将死 &#8804;20%</span>
-        <span class="chess-eval__round" id="chessRound">未开局</span>
-        <span>破局 &#8805;80%</span>
-      </div>
-    </div>
-
-    <div class="chess-feed scroll-y" id="chessFeed"></div>
-    <div class="chess-final" id="chessFinal" hidden></div>
-
-    <div class="chess-dock" id="chessDock" hidden>
-      <div class="chess-dock__row">
-        <textarea class="chess-input" id="chessInput" rows="1" maxlength="600" placeholder="按你的真实情况回答这个问题…" enterkeyhint="send"></textarea>
-        <button type="button" class="btn btn--primary chess-send" id="chessSend" data-action="chessSend">回答</button>
-      </div>
-      <div class="chess-dock__hint" id="chessHint">按真实情况答，越具体越认账：数字、时间点、已经做过的事、退路。</div>
-    </div>
-  </section>
 
 </div>
 
@@ -598,18 +603,3 @@
   </div>
 </div>
 
-<!-- 章节导航：右下角毛玻璃悬浮胶囊，上下滑切章，点开选章 -->
-<div class="fab-catcher" id="fabCatcher" data-action="navClose"></div>
-<div class="fab-nav" id="fabNav" hidden>
-  <div class="fab-menu" id="fabMenu" role="dialog" aria-label="选择章节">
-    <div class="fab-menu__title">跳到章节</div>
-    <div id="fabList"></div>
-  </div>
-  <button type="button" class="fab-pill" id="fabPill" data-action="navToggle" role="button" aria-haspopup="dialog" aria-label="章节切换：上下滑动切章，点开选章">
-    <span class="fab-pill__n" id="fabNum">01</span>
-    <span class="fab-pill__sep"></span>
-    <span class="fab-pill__name" id="fabName">结论</span>
-    <span class="fab-pill__hint">上下滑<br>切章</span>
-    <span class="fab-pill__arrow" aria-hidden="true">▴</span>
-  </button>
-</div>

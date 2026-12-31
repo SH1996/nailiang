@@ -9,7 +9,7 @@
 深度内核按需加载 / 报告文案拼接 / 复制导出 / 离线可用 / XSS 转义 /
 响应式无横向溢出 / CSP 无违规 / 宽松 JSON 解析 / 对弈模式端到端 /
 弹层焦点 / 云端与设置失败反馈 / 清除本机数据 / 两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠 / 万级人生账本与年龄精挑 /
-分步降档与跨会话缓存 / 反例回流（本地复算 + AI 反例审查 + 教训生效与防污染）（共 245 项）。
+分步降档与跨会话缓存 / 反例回流（本地复算 + AI 反例审查 + 教训生效与防污染）/ 页面级重构（全局合并 · 推演换路 · 试算重推 · 人生账补充 · 反例联网搜索 · 对弈内嵌）（共 258 项）。
 """
 import asyncio
 import http.server
@@ -157,12 +157,12 @@ async def main():
         })''')
         check("只看结论：正文收起、结论卡仍在", "only-verdict" in only_on["cls"] and only_on["visibleSecs"] == 0 and only_on["verdictVisible"], only_on)
         check("只看结论：按钮文案切换", "展开" in only_on["label"], only_on["label"])
-        fab_hidden = await page.evaluate("() => getComputedStyle(document.getElementById('fabNav')).display")
-        check("只看结论：章节胶囊一并隐藏", fab_hidden == "none", fab_hidden)
+        fab_gone = await page.evaluate("() => !document.getElementById('fabNav') && !document.getElementById('fabList')")
+        check("右侧章节目录弹窗已去掉", fab_gone, fab_gone)
         await page.evaluate("() => document.querySelector('[data-action=\"onlyVerdict\"]').click()")
         await page.wait_for_timeout(200)
         all_back = await page.evaluate("() => [...document.querySelectorAll('.rsec')].filter(s => s.offsetParent !== null).length")
-        check("再点一次恢复 8 节", all_back >= 7, all_back)
+        check("再点一次恢复完整推演（全局 / 推演与对弈 / 人生账 / 反例）", all_back >= 4, all_back)
 
         # 复制 / 导出（CSP 下 blob 下载是否可用）
         await page.evaluate("() => document.querySelector('[data-action=\"copy\"]').click()")
@@ -305,8 +305,8 @@ async def main():
         await wait_verdict(page)
         await page.wait_for_timeout(900)
         g = await page.evaluate("""() => ({
-          bars: document.querySelectorAll('#resultContent .rsec > .triage').length,
-          quiet: [...document.querySelectorAll('#resultContent .rsec.is-quiet')].map(s => s.id),
+          bars: document.querySelectorAll('#resultContent .triage').length,
+          quiet: [...document.querySelectorAll('#resultContent .is-quiet')].map(s => s.id),
           tags: [...document.querySelectorAll('#resultContent .triage__tag')].map(x => x.textContent),
           hints: [...document.querySelectorAll('#resultContent .viz-card__hint, #resultContent .ker__lead')].map(x => x.textContent),
           csp: window.__csp
@@ -605,11 +605,11 @@ async def main():
             await page.click('[data-action="start"]')
             if wait_ai:
                 await page.wait_for_function(
-                    "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && "
+                    "() => document.querySelectorAll('#resultContent .triage').length === 8 && "
                     "!!document.querySelector('.verdict__src')", timeout=30000)
             else:
                 await page.wait_for_function(
-                    "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8", timeout=30000)
+                    "() => document.querySelectorAll('#resultContent .triage').length === 8", timeout=30000)
 
         await ask(qa)
         await page.wait_for_timeout(500)
@@ -631,11 +631,13 @@ async def main():
           chips: [...document.querySelectorAll('.followup-chip')].map(x => x.textContent),
           echo: (document.querySelector('.verdict__echo') || {}).textContent || '',
           facts: (document.querySelector('.verdict__facts') || {}).textContent || '',
-          chainActive: (document.querySelector('#pane-chain .chain-pick__item.is-active b') || {}).textContent || '',
+          chainActive: (document.querySelector('#simFocus .sim-pick__item.is-active b') || {}).textContent || '',
           radarActive: (document.querySelector('#pane-radar .radar__chip.is-active') || {}).textContent || '',
           stopShown: !document.getElementById('stopBtn').hidden,
-          jumpNos: [...document.querySelectorAll('#fabList .fab-item__n')].map(x => x.textContent),
-          jumpNames: [...document.querySelectorAll('#fabList .fab-item__t')].map(x => x.textContent),
+          mergedGlobal: ['secProb','secRadar','secSignals','secSens','secInsight'].map(id => !!document.querySelector('#secReport #' + id)).filter(Boolean).length,
+          mergedSim: !!document.querySelector('#secSim #secScenario') && !!document.querySelector('#secSim #secChain') && !!document.querySelector('#secSim #chessBlock'),
+          standaloneOld: ['secProb','secRadar','secSignals','secSens','secInsight','secScenario','secChain'].filter(id => { const e = document.getElementById(id); return e && e.classList.contains('rsec'); }).length,
+          hasFab: !!document.getElementById('fabNav'),
           lifeTitle: (document.querySelector('#secLife .rsec__title') || {}).textContent || '',
           lifeLead: (document.querySelector('#pane-life .life__lead-tx') || {}).textContent || '',
           lifeSrc: (document.querySelector('#pane-life .life__src') || {}).textContent || '',
@@ -663,9 +665,9 @@ async def main():
         check("AI 重排四条路后，往后几步与代价雷达默认落在最可能的那条路（B）",
               h["chainActive"] == "B" and h["radarActive"].startswith("B"), (h["chainActive"], h["radarActive"]))
         check("AI 全部生成完后不再留着「停止」按钮", h["stopShown"] is False, h["stopShown"])
-        check("章节胶囊编号与正文小节号对齐（结论 00、全局 01、怎么想的 08）",
-              h["jumpNos"][:3] == ["00", "01", "02"] and
-              h["jumpNos"][h["jumpNames"].index("怎么想的")] == "08", list(zip(h["jumpNos"], h["jumpNames"])))
+        check("页面级合并：5 个模块收进「全局总结」、3 块收进「推演与对弈」，旧独立节与右侧目录都已去掉",
+              h["mergedGlobal"] == 5 and h["mergedSim"] and h["standaloneOld"] == 0 and not h["hasFab"],
+              (h["mergedGlobal"], h["mergedSim"], h["standaloneOld"], h["hasFab"]))
         check("敏感性与内核由 AI 生成",
               h["sensTitle"] == "结论最怕「现金缓冲」偏薄" and "不是新预测" in h["sensFoot"] and
               "8 万存款和没稳定客户" in h["insLead"], (h["sensTitle"], h["sensFoot"], h["insLead"]))
@@ -684,9 +686,9 @@ async def main():
         check("和这次决定相关的账在人生账本里被标出来（辞职→应急 / 空窗 / 社保 / 副业）",
               "应急备用金" in rel_names and "失业空窗期开销" in rel_names and
               "自己交社保医保" in rel_names and "副业试错成本" in rel_names, rel_names)
-        check("章节导航里有「人生账」且排序在「怎么想的」之后",
-              "人生账" in h["jumpNames"] and
-              h["jumpNames"].index("人生账") == h["jumpNames"].index("怎么想的") + 1, h["jumpNames"])
+        sec_order = await page.evaluate("() => { const ids = ['secReport','secSim','secLife','secLoop']; const els = ids.map(id => document.getElementById(id)); return { all: els.every(Boolean), asc: els.every((e, i) => i === 0 || !!(els[i-1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)) }; }")
+        check("结果页按「全局总结 → 推演与对弈 → 人生账 → 反例」顺序上下滚动",
+              sec_order["all"] and sec_order["asc"], sec_order)
         check("追问建议由 AI 生成（3 条）", len(h["chips"]) == 3 and "8 万存款具体能撑几个月？" in h["chips"], h["chips"])
         check("AI 三步提示词齐全（定结论 → 走一遍 → 补底细），旧的两组编号已去掉",
               any("只做一件事：先定结论" in x for x in seen_sys) and
@@ -844,12 +846,12 @@ async def main():
           shopVisible: !document.getElementById('secShop').hidden,
           out: (document.getElementById('shopOut') || {}).textContent || '',
           domain: (document.querySelector('#pane-insight .metric__val') || {}).textContent || '',
-          jump: [...document.querySelectorAll('#fabList .fab-item__t')].map(x => x.textContent),
+          hasFab: !!document.getElementById('fabNav'),
           overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
         })""")
         check("摆摊问题进「摆摊与开店」领域", i3["shopVisible"] and i3["domain"] == "摆摊与开店", (i3["shopVisible"], i3["domain"]))
         check("保本算账：默认 23 份/天，日赚 10500", "23" in i3["out"] and "10500" in i3["out"], i3["out"][:50])
-        check("章节导航出现「算账」", "算账" in i3["jump"], i3["jump"])
+        check("算账面板随摆摊问题出现（无右侧目录，直接滚动可见）", i3["shopVisible"] and not i3["hasFab"], i3)
         check("摆摊算账面板无横向溢出", not i3["overflow"])
         await page.fill("#shopFixed", "6000")
         await page.dispatch_event("#shopFixed", "input")
@@ -1046,7 +1048,7 @@ async def main():
         await page.evaluate("() => document.getElementById('promptInput').blur()")
         await page.click('[data-action="start"]')
         await page.wait_for_function(
-            "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && !!document.querySelector('.verdict__src')",
+            "() => document.querySelectorAll('#resultContent .triage').length === 8 && !!document.querySelector('.verdict__src')",
             timeout=30000)
         await page.wait_for_timeout(400)
 
@@ -1370,8 +1372,8 @@ async def main():
               nums: (document.querySelector('.verdict__nums') || {}).textContent || '',
               report: (document.getElementById('pane-report') || {}).innerText || '',
               domain: (document.querySelector('#pane-insight .metric__val') || {}).textContent || '',
-              secProb: (document.querySelector('#secProb .rsec__title') || {}).textContent || '',
-              secChain: (document.querySelector('#secChain .rsec__title') || {}).textContent || '',
+              secProb: (document.querySelector('#secProb .gblock__title') || {}).textContent || '',
+              secChain: (document.querySelector('#secChain .gblock__title') || {}).textContent || '',
               chain: (document.getElementById('pane-chain') || {}).textContent || '',
               flat: (document.querySelector('.scen--flat') || {}).innerText || '',
               bestPath: (document.querySelector('.verdict__path') || {}).textContent || '',
@@ -1726,7 +1728,7 @@ async def main():
         await page.fill("#promptInput", "我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。")
         await page.evaluate("() => document.getElementById('promptInput').blur()")
         await page.click('[data-action="start"]')
-        await page.wait_for_function("() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && !!document.querySelector('.verdict__src')", timeout=30000)
+        await page.wait_for_function("() => document.querySelectorAll('#resultContent .triage').length === 8 && !!document.querySelector('.verdict__src')", timeout=30000)
         await page.wait_for_timeout(500)
 
         # 重新推演途中点旧结果页按钮：以前会空值崩溃
@@ -1744,7 +1746,7 @@ async def main():
         await page.wait_for_timeout(300)
         await page.fill("#promptInput", "我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。")
         await page.click('[data-action="start"]')
-        await page.wait_for_function("() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && !!document.querySelector('.verdict__src')", timeout=30000)
+        await page.wait_for_function("() => document.querySelectorAll('#resultContent .triage').length === 8 && !!document.querySelector('.verdict__src')", timeout=30000)
         await page.wait_for_timeout(400)
 
         # 对弈模式端到端：选对手 → 开局 → 三答 → 破局终局 → 复盘 → 返回
@@ -1936,7 +1938,7 @@ async def main():
             await page.evaluate("() => document.getElementById('promptInput').blur()")
             await page.click('[data-action="start"]')
             await page.wait_for_function(
-                "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && "
+                "() => document.querySelectorAll('#resultContent .triage').length === 8 && "
                 "!!document.querySelector('.verdict__src')", timeout=30000)
             await page.wait_for_timeout(400)
 
@@ -2110,7 +2112,7 @@ async def main():
         await page.evaluate("() => document.getElementById('promptInput').blur()")
         await page.click('[data-action="start"]')
         await page.wait_for_function(
-            "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && "
+            "() => document.querySelectorAll('#resultContent .triage').length === 8 && "
             "!!document.querySelector('.verdict__src')", timeout=30000)
         await page.wait_for_timeout(600)
 
@@ -2142,7 +2144,7 @@ async def main():
         await page.evaluate("() => document.getElementById('promptInput').blur()")
         await page.click('[data-action="start"]')
         await page.wait_for_function(
-            "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && "
+            "() => document.querySelectorAll('#resultContent .triage').length === 8 && "
             "!!document.querySelector('.verdict__src')", timeout=30000)
         await page.wait_for_timeout(600)
         n_after = await page.evaluate("""() => ({
@@ -2167,7 +2169,7 @@ async def main():
         await page.evaluate("() => document.getElementById('promptInput').blur()")
         await page.click('[data-action="start"]')
         await page.wait_for_function(
-            "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && "
+            "() => document.querySelectorAll('#resultContent .triage').length === 8 && "
             "!!document.querySelector('.verdict__src')", timeout=30000)
         await page.wait_for_timeout(400)
         off_c = [b for b in seen_n[n_before:] if "只做一件事：先定结论" in n_sys(b)]
@@ -2195,12 +2197,12 @@ async def main():
           stats: [...document.querySelectorAll('#secLoop .loop__stat span')].map(x => x.textContent),
           lib: (document.querySelector('#secLoop .loop__lib summary') || {}).textContent || '',
           kind: document.querySelectorAll('#secLoop .loop__stat').length,
-          jump: [...document.querySelectorAll('#fabList .fab-item__t')].map(x => x.textContent),
+          hasFab: !!document.getElementById('fabNav'),
           overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
         })""")
         check("本地模式也跑反例复算：区块与教训库都能看到",
               o_loc["sec"] and o_loc["kind"] == 3 and "本轮采信反例" in o_loc["stats"] and
-              "教训库" in o_loc["lib"] and "反例" in o_loc["jump"] and o_loc["overflow"] is False, o_loc)
+              "教训库" in o_loc["lib"] and not o_loc["hasFab"] and o_loc["overflow"] is False, o_loc)
         await page.set_viewport_size({"width": 320, "height": 700})
         await page.wait_for_timeout(250)
         o_320 = await page.evaluate("() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1")
@@ -2314,7 +2316,7 @@ async def main():
             await page.evaluate("() => document.getElementById('promptInput').blur()")
             await page.click('[data-action="start"]')
             await page.wait_for_function(
-                "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && "
+                "() => document.querySelectorAll('#resultContent .triage').length === 8 && "
                 "!!document.querySelector('.verdict__src')", timeout=30000)
             await page.wait_for_timeout(500)
 
@@ -2422,6 +2424,179 @@ async def main():
               st_o["hunt"] == h_before and len(c4) == 2, (st_o["hunt"] - h_before, len(c4)))
         check("[O] 全程无控制台报错 / CSP 违规",
               len(logs) == 0 and len(await page.evaluate("() => window.__csp || []")) == 0, (logs[:3], await page.evaluate("() => window.__csp || []")))
+        await ctx.close()
+
+        # ---------- P. 页面级重构：合并 / 换路 / 重推 / 人生账 / 联网搜索 / 对弈 ----------
+        print("\n[P] 页面级重构：全局合并 / 推演换路 / 试算重推 / 人生账补充 / 联网搜索 / 对弈内嵌")
+        ctx, page, logs, reqs = await new_page(browser, DESKTOP)
+        web = {"hits": 0, "ok": True}
+
+        async def _web_route(route):
+            web["hits"] += 1
+            url = route.request.url
+            if not web["ok"]:
+                await route.abort()
+                return
+            if "zh.wikipedia.org" in url:
+                body = {"query": {"search": [
+                    {"title": "自由职业者的现金流管理", "snippet": "离职创业前通常需要准备 6 到 12 个月的生活费，客户不稳定时更要留足现金缓冲。"},
+                    {"title": "副业转全职的常见失败原因", "snippet": "没有稳定客户就辞职，是很多人失败的直接原因。"},
+                ]}}
+            elif "api.duckduckgo.com" in url:
+                body = {"Heading": "Freelance", "AbstractText": "自由职业者需要自己承担收入波动和社保成本。", "RelatedTopics": [
+                    {"Text": "Freelance survival: build a cash buffer before quitting your job.", "FirstURL": "https://duckduckgo.com/Freelance"},
+                ]}
+            else:
+                body = {"hits": [
+                    {"title": "Ask HN: Should I quit my job to freelance?", "url": "https://news.ycombinator.com/item?id=123",
+                     "story_text": "I have six months of savings and no stable clients yet."},
+                ]}
+            await route.fulfill(status=200, content_type="application/json", body=json.dumps(body, ensure_ascii=False))
+
+        await page.route("https://zh.wikipedia.org/**", _web_route)
+        await page.route("https://api.duckduckgo.com/**", _web_route)
+        await page.route("https://hn.algolia.com/**", _web_route)
+        await page.goto(base, wait_until="load")
+        await page.wait_for_timeout(300)
+        await page.fill("#promptInput", "我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。")
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await wait_verdict(page)
+        await page.wait_for_timeout(1200)
+
+        st = await page.evaluate("""() => ({
+          secOrder: [...document.querySelectorAll('#resultContent > .rsec')].map(s => s.id),
+          globalBlocks: [...document.querySelectorAll('#globalSummary > .gblock')].map(s => s.id),
+          simBlocks: [...document.querySelectorAll('#secSim > .gblock')].map(s => s.id),
+          dividerCount: document.querySelectorAll('#kernelDivider').length,
+          hasFab: !!document.getElementById('fabNav'),
+          scrollable: document.getElementById('resultContent').scrollHeight > document.getElementById('resultContent').clientHeight,
+          simItems: document.querySelectorAll('#simFocus .sim-pick__item').length
+        })""")
+        order_p = [x for x in st["secOrder"] if x != "secShop"]
+        check("页面级合并：5 个模块 + 试算补充收进「全局总结」，三情景 / 往后看 / 对弈收进「推演与对弈」",
+              order_p[:4] == ["secReport", "secSim", "secLife", "secLoop"] and
+              st["globalBlocks"] == ["secProb", "secRadar", "secSignals", "secSens", "secInsight", "secTune"] and
+              st["simBlocks"] == ["secScenario", "secChain", "chessBlock"] and st["dividerCount"] == 1, st)
+        check("去掉右侧目录后结果直接上下滚动，旧目录节点不再存在",
+              not st["hasFab"] and st["scrollable"] and st["simItems"] >= 2, st)
+
+        before = await page.evaluate("""() => ({
+          active: document.querySelector('#simFocus .sim-pick__item.is-active b').textContent,
+          scen: document.getElementById('pane-scenario').innerText,
+          chain: document.getElementById('pane-chain').innerText
+        })""")
+        await page.evaluate("() => document.querySelectorAll('#simFocus .sim-pick__item')[1].click()")
+        await page.wait_for_timeout(300)
+        after = await page.evaluate("""() => ({
+          active: document.querySelector('#simFocus .sim-pick__item.is-active b').textContent,
+          scen: document.getElementById('pane-scenario').innerText,
+          chain: document.getElementById('pane-chain').innerText,
+          scope: (document.querySelector('#pane-scenario .scen-scope') || {}).innerText || ''
+        })""")
+        check("选另一条路：三情景与往后看同步换成这条路，并标明看的是哪条路",
+              after["active"] != before["active"] and "看这条路的三种局面" in after["scope"] and
+              after["active"] in after["scope"] and after["chain"] != before["chain"] and len(after["scen"]) > 50,
+              (after["active"], after["scope"]))
+
+        await page.evaluate("() => document.querySelector('[data-action=\"tuneAddVar\"]').click()")
+        await page.wait_for_timeout(200)
+        await page.fill('#pane-tune [data-tune-var="name"]', "每月固定开销")
+        await page.fill('#pane-tune [data-tune-var="value"]', "6500 元")
+        await page.fill('#tuneNote', "手上 8 万，已经接过两单小活。")
+        await page.evaluate("() => { window.__oldReport = document.getElementById('pane-report').firstChild; document.querySelector('[data-action=\"tuneRerun\"]').click(); }")
+        await page.wait_for_function("() => window.__oldReport && window.__oldReport.parentNode === null && document.querySelector('.tune__ok')", timeout=30000)
+        await page.wait_for_timeout(800)
+        tu = await page.evaluate("""() => ({
+          name: (document.querySelector('#pane-tune [data-tune-var="name"]') || {}).value || '',
+          val: (document.querySelector('#pane-tune [data-tune-var="value"]') || {}).value || '',
+          note: (document.getElementById('tuneNote') || {}).value || '',
+          ok: (document.querySelector('.tune__ok') || {}).textContent || '',
+          verdict: document.getElementById('verdictCard').innerText.slice(0, 40)
+        })""")
+        check("自定义变量 + 补充说明改完一键重推：结论重新渲染，补充内容保留",
+              tu["name"] == "每月固定开销" and tu["val"] == "6500 元" and "两单小活" in tu["note"] and
+              "已带上" in tu["ok"] and len(tu["verdict"]) > 0, tu)
+
+        l0 = await page.evaluate("() => document.querySelector('#pane-life .life__stat--wide').innerText")
+        await page.evaluate("() => document.querySelector('[data-action=\"lifeAddOpen\"]').click()")
+        await page.wait_for_timeout(200)
+        await page.fill("#lifeCFName", "测试留学保证金")
+        await page.fill("#lifeCFLo", "1000")
+        await page.fill("#lifeCFHi", "1000")
+        await page.fill("#lifeCFP", "99")
+        await page.fill("#lifeCFNote", "按四年本科粗估")
+        await page.evaluate("() => document.querySelector('[data-action=\"lifeSave\"]').click()")
+        await page.wait_for_timeout(500)
+        l1 = await page.evaluate("""() => ({
+          stat: document.querySelector('#pane-life .life__stat--wide').innerText,
+          rows: [...document.querySelectorAll('#lifeMine .life__mine-row')].map(x => x.innerText),
+          api: NLLife.customList().map(x => ({id:x.id, t:x.t, lo:x.lo, hi:x.hi})),
+          stored: JSON.parse(localStorage.getItem('nailiang_life_custom_v1') || '[]').length
+        })""")
+        check("人生账手动添加大项：落库、带「手动补充」标，并自动并进总账",
+              len(l1["rows"]) == 1 and "测试留学保证金" in l1["rows"][0] and "手动补充" in l1["rows"][0] and
+              len(l1["api"]) == 1 and l1["stat"] != l0 and l1["stored"] == 1, (l1["rows"], l1["api"]))
+        await page.evaluate("() => document.querySelector('#lifeMine [data-action=\"lifeEdit\"]').click()")
+        await page.wait_for_timeout(200)
+        await page.fill("#lifeCFName", "改过的留学保证金")
+        await page.fill("#lifeCFLo", "1200")
+        await page.fill("#lifeCFHi", "1500")
+        await page.evaluate("() => document.querySelector('[data-action=\"lifeSave\"]').click()")
+        await page.wait_for_timeout(400)
+        l2 = await page.evaluate("""() => ({ rows: [...document.querySelectorAll('#lifeMine .life__mine-row')].map(x => x.innerText), api: NLLife.customList() })""")
+        check("人生账修改已补充的大项：原条目更新且总账重算",
+              len(l2["api"]) == 1 and l2["api"][0]["t"] == "改过的留学保证金" and l2["api"][0]["lo"] == 1200 and
+              l2["api"][0]["hi"] == 1500 and "1200–1500" in l2["rows"][0], l2["rows"])
+        await page.evaluate("() => document.querySelector('#lifeMine [data-action=\"lifeDel\"]').click()")
+        await page.wait_for_timeout(400)
+        l3 = await page.evaluate("""() => ({ rows: document.querySelectorAll('#lifeMine .life__mine-row').length, api: NLLife.customList().length, empty: (document.querySelector('#lifeMine .life__mine-empty') || {}).textContent || '' })""")
+        check("人生账删除补充项：列表清空并回到空态提示", l3["rows"] == 0 and l3["api"] == 0 and "还没有" in l3["empty"], l3)
+
+        await page.evaluate("() => document.querySelector('[data-action=\"loopWebSearch\"]').click()")
+        await page.wait_for_function("() => document.querySelectorAll('#secLoop .loop__webres-item').length > 0", timeout=15000)
+        await page.wait_for_timeout(300)
+        ws = await page.evaluate("""() => ({
+          items: [...document.querySelectorAll('#secLoop .loop__webres-item')].map(x => x.innerText.slice(0, 60)),
+          q: (document.querySelector('#secLoop .loop__webq') || {}).textContent || '',
+          links: [...document.querySelectorAll('#secLoop .loop__weblinks a')].map(a => [a.textContent, a.getAttribute('target'), a.getAttribute('rel')])
+        })""")
+        check("反例联网搜索：并行查维基 / DuckDuckGo / HN，汇总结果并标出来源",
+              web["hits"] >= 3 and len(ws["items"]) >= 3 and "搜的是" in ws["q"] and
+              any("维基百科" in x for x in ws["items"]) and any("Hacker News" in x for x in ws["items"]), (web, ws))
+        check("联网搜索结果都是新窗口外链，带 noopener，并给出必应 / 百度手工搜索入口",
+              len(ws["links"]) == 2 and all(x[1] == "_blank" and "noopener" in (x[2] or "") for x in ws["links"]), ws["links"])
+        web["ok"] = False
+        await page.evaluate("() => document.querySelector('[data-action=\"loopWebSearch\"]').click()")
+        await page.wait_for_function("() => !document.querySelector('#secLoop .loop__webres-item') && document.querySelector('#secLoop .loop__none')", timeout=15000)
+        await page.wait_for_timeout(300)
+        wf = await page.evaluate("""() => ({ none: (document.querySelector('#secLoop .loop__none') || {}).textContent || '', btn: (document.querySelector('#secLoop [data-action=\"loopWebSearch\"]') || {}).textContent || '' })""")
+        check("联网搜索全部失败时给出中文兜底和手工搜索链接，按钮可重试",
+              len(wf["none"]) > 4 and "搜索类似案例" in wf["btn"], wf)
+        logs.clear()
+
+        await page.evaluate("() => document.querySelector('#view-result [data-action=\"openChess\"]').click()")
+        await page.wait_for_timeout(500)
+        ch = await page.evaluate("""() => {
+          const r = document.getElementById('chessBlock').getBoundingClientRect();
+          return {
+            view: document.querySelector('.view.active').id,
+            visible: r.top < innerHeight && r.bottom > 0,
+            dockPos: getComputedStyle(document.getElementById('chessDock')).position,
+            feedOver: getComputedStyle(document.getElementById('chessFeed')).overflowY,
+            scrollTop: document.getElementById('resultContent').scrollTop
+          };
+        }""")
+        check("对弈并进「推演与对弈」：点入口不再切页，直接滚到棋盘，棋盘随文档流展开",
+              ch["view"] == "view-result" and ch["visible"] and ch["dockPos"] == "static" and
+              ch["feedOver"] == "visible" and ch["scrollTop"] > 0, ch)
+
+        await page.set_viewport_size({"width": 320, "height": 700})
+        await page.wait_for_timeout(400)
+        ov = await page.evaluate("""() => ({ doc: document.documentElement.scrollWidth - document.documentElement.clientWidth, rc: document.getElementById('resultContent').scrollWidth - document.getElementById('resultContent').clientWidth })""")
+        check("320px 窄屏合并后的页面与结果区都不横向溢出", ov["doc"] <= 1 and ov["rc"] <= 1, ov)
+        csp = await page.evaluate("() => window.__csp")
+        check("[P] 全程无控制台报错 / CSP 违规", len(logs) == 0 and len(csp) == 0, (logs[:3], csp[:3]))
         await ctx.close()
 
         # ---------- F. 静态资源 ----------

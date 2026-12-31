@@ -43,10 +43,10 @@ function ScenarioEngine(){
   /* 这些句子字段自带句号，直接拼「，局面…」或再补「。」会出「。，」「。。」 */
   function noTail(s){ return String(s || '').replace(/[。．.；;，,\s]+$/g, ''); }
 
-  this.build = function(result){
+  this.build = function(result, focusIdx){
     if (!result || !result.paths || !result.prob) return null;
     var paths = result.paths, prob = result.prob;
-    var bi = prob.bestIdx || 0;
+    var bi = (typeof focusIdx === 'number' && focusIdx >= 0 && focusIdx < paths.length) ? focusIdx : (prob.bestIdx || 0);
     var best = paths[bi] || paths[0];
     var risk = result.risks ? result.risks[bi] : null;
     var fragile = fragileDims(risk ? risk.dims : null);

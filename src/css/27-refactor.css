@@ -1,0 +1,420 @@
+/* ===== 27-refactor.css · 页面级重构：全局合并块 / 推演与对弈 / 试算补充 / 自定义账目 / 联网案例 =====
+   全部使用主题变量；暗色、青玉、暖檀、素纸四套主题都跟随；320px 不横向溢出。 */
+
+/* ---------- 全局总结里的合并块 ---------- */
+.gwrap{
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+  margin-top:20px;
+}
+.gblock{
+  position:relative;
+  min-width:0;
+  padding:14px 0 0;
+  border-top:1px solid var(--border-1);
+}
+.gblock:first-child{ padding-top:4px; border-top:0; }
+.gblock__head{ margin-bottom:12px; }
+.gblock__head--chess{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+}
+.gblock__head--chess > div{ min-width:0; }
+.gblock__title{
+  margin:0;
+  font-size:var(--fs-md);
+  font-weight:700;
+  line-height:1.4;
+  letter-spacing:-.01em;
+  color:var(--text-1);
+}
+.gblock__sub{
+  margin:6px 0 0;
+  font-size:var(--fs-xs);
+  line-height:1.65;
+  color:var(--text-3);
+}
+.gblock__sub:empty{ display:none; }
+.gblock.is-quiet:not(.is-open) > :not(.gblock__head):not(.triage){ display:none; }
+.gblock > .triage{ margin-bottom:10px; }
+
+/* 试算与补充 */
+.gblock--tune{
+  margin-top:6px;
+  padding:14px;
+  border:1px solid var(--border-1);
+  border-radius:var(--r-md);
+  background:var(--surface-1);
+}
+.gblock--tune .gblock__head{ margin-bottom:10px; }
+.tune{ display:flex; flex-direction:column; gap:12px; min-width:0; }
+.tune__block{ min-width:0; }
+.tune__bt{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:4px 8px;
+  margin-bottom:7px;
+  font-size:var(--fs-sm);
+  font-weight:600;
+  color:var(--text-1);
+}
+.tune__bt span{
+  font-weight:400;
+  font-size:10.5px;
+  line-height:1.5;
+  color:var(--text-4);
+}
+.tune__none{
+  margin:0;
+  font-size:var(--fs-xs);
+  line-height:1.65;
+  color:var(--text-3);
+}
+.tune__chips{ display:flex; flex-wrap:wrap; gap:6px; }
+.tune__chip{
+  display:inline-flex;
+  align-items:center;
+  padding:3px 9px;
+  border:1px solid var(--border-gold);
+  border-radius:var(--r-full);
+  background:rgba(223,181,113,.08);
+  font-size:11px;
+  line-height:1.5;
+  color:var(--gold-300);
+}
+[data-theme="paper"] .tune__chip{ color:#6b4a10; }
+.tune__vars{ display:flex; flex-direction:column; gap:7px; margin-bottom:8px; }
+.tune__var{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1.2fr) auto;
+  align-items:center;
+  gap:6px;
+  min-width:0;
+}
+.tune__var .input{ min-width:0; padding-top:8px; padding-bottom:8px; font-size:13px; }
+.tune__eq{ color:var(--text-4); font-size:12px; }
+.tune__del{
+  width:30px; height:30px; border-radius:9px; cursor:pointer;
+  border:1px solid var(--border-1); background:transparent;
+  color:var(--text-3); font-size:16px; line-height:1;
+}
+.tune__del:hover{ color:var(--danger-500, #d9534f); border-color:rgba(217,83,79,.45); }
+.tune__note{ width:100%; min-height:64px; font-size:13px; line-height:1.65; resize:vertical; }
+.tune__acts{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; }
+.tune__go{ min-height:40px; border-radius:12px; }
+.tune__ok{ font-size:11px; line-height:1.5; color:var(--ok-400, #7bd6a0); }
+
+/* ---------- 推演与对弈：统一路径选择 ---------- */
+.sim-pick{
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+  margin-bottom:14px;
+  padding:10px 12px;
+  border:1px solid var(--border-1);
+  border-radius:var(--r-md);
+  background:var(--surface-1);
+}
+.sim-pick__lab{
+  font-family:var(--font-mono);
+  font-size:9.5px;
+  letter-spacing:.08em;
+  color:var(--text-4);
+}
+.sim-pick__items{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  min-width:0;
+}
+.sim-pick__item{
+  display:inline-flex;
+  align-items:baseline;
+  gap:5px;
+  max-width:100%;
+  padding:6px 10px;
+  border:1px solid var(--border-1);
+  border-radius:10px;
+  background:transparent;
+  color:var(--text-2);
+  font-size:11.5px;
+  line-height:1.45;
+  text-align:left;
+  cursor:pointer;
+  transition:border-color .16s ease, background .16s ease, color .16s ease;
+}
+.sim-pick__item b{ color:var(--gold-300); font-weight:700; }
+.sim-pick__item span{ min-width:0; overflow-wrap:anywhere; }
+.sim-pick__item.is-active{
+  border-color:var(--border-gold);
+  background:rgba(223,181,113,.1);
+  color:var(--text-1);
+}
+[data-theme="paper"] .sim-pick__item b,
+[data-theme="paper"] .sim-pick__item.is-active b{ color:#6b4a10; }
+.scen-scope{
+  margin:0 0 8px;
+  padding:7px 10px;
+  border-left:2px solid var(--border-gold);
+  border-radius:0 8px 8px 0;
+  background:var(--surface-2);
+  font-size:11.5px;
+  line-height:1.6;
+  color:var(--text-2);
+  overflow-wrap:anywhere;
+}
+.scen-scope b{ color:var(--gold-300); }
+[data-theme="paper"] .scen-scope b{ color:#6b4a10; }
+#secSim > .gblock{ margin-top:18px; }
+
+/* ---------- 对弈嵌入「推演与对弈」 ---------- */
+.gblock--chess{ margin-top:8px; }
+.chess-embed{
+  min-width:0;
+  overflow:hidden;
+  border:1px solid var(--border-1);
+  border-radius:var(--r-md);
+  background:var(--surface-1);
+}
+.chess-embed .chess-anchor{
+  padding:10px 14px 11px;
+  background:var(--surface-2);
+  border-bottom:1px solid var(--border-1);
+}
+.chess-embed .chess-eval{
+  padding:12px 14px 10px;
+  background:var(--surface-1);
+  border-bottom:1px solid var(--border-1);
+}
+.chess-embed .chess-feed{
+  overflow:visible;
+  max-height:none;
+  padding:14px;
+  gap:10px;
+  background:transparent;
+}
+.chess-embed .chess-final{
+  overflow:visible;
+  max-height:none;
+  padding:14px;
+  background:transparent;
+}
+.chess-embed .chess-dock{
+  position:static;
+  padding:10px 14px 12px;
+  background:var(--surface-2);
+  border-top:1px solid var(--border-1);
+  box-shadow:none;
+}
+.chess-embed .chess-choose{ padding:16px 14px 14px; border-radius:16px; }
+.chess-embed .chess-pick-list{ gap:7px; }
+.chess-embed .chess-final__card{ border-radius:16px; padding:16px 14px 14px; }
+.chess-embed .chess-review-bar{ margin-bottom:2px; }
+
+/* ---------- 人生账本：手动补充大项 ---------- */
+.life__tag--mine{
+  color:var(--gold-300);
+  border-color:var(--border-gold);
+  background:rgba(223,181,113,.08);
+}
+[data-theme="paper"] .life__tag--mine{ color:#6b4a10; }
+.life__mine{
+  margin-top:12px;
+  padding:11px 12px;
+  border:1px dashed var(--border-2, var(--border-1));
+  border-radius:var(--r-sm);
+  background:var(--surface-1);
+}
+.life__mine-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.life__mine-title{ min-width:0; display:flex; flex-direction:column; gap:2px; }
+.life__mine-title b{ font-size:var(--fs-sm); color:var(--text-1); }
+.life__mine-title span{ font-size:10.5px; line-height:1.5; color:var(--text-4); }
+.life__mine-empty{
+  margin:8px 0 0;
+  font-size:11.5px;
+  line-height:1.65;
+  color:var(--text-3);
+}
+.life__mine-list{
+  list-style:none;
+  margin:9px 0 0;
+  padding:0;
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+}
+.life__mine-row{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:8px;
+  padding:8px 10px;
+  border:1px solid var(--border-1);
+  border-radius:10px;
+  background:var(--surface-2);
+  min-width:0;
+}
+.life__mine-main{ min-width:0; flex:1 1 auto; }
+.life__mine-name{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:4px 7px;
+  font-size:var(--fs-sm);
+  font-weight:600;
+  color:var(--text-1);
+  overflow-wrap:anywhere;
+}
+.life__mine-row .life__meta{ margin-top:3px; font-size:10.5px; line-height:1.55; color:var(--text-3); }
+.life__mine-acts{ flex:0 0 auto; display:flex; gap:5px; }
+.life__mini{
+  border:1px solid var(--border-1);
+  background:transparent;
+  color:var(--text-2);
+  padding:4px 8px;
+  border-radius:8px;
+  font-size:11px;
+  line-height:1.4;
+  cursor:pointer;
+}
+.life__mini:hover{ border-color:var(--border-gold); color:var(--text-1); }
+.life__mini--del:hover{ color:var(--danger-500, #d9534f); border-color:rgba(217,83,79,.45); }
+.life__form{
+  margin-top:10px;
+  padding-top:10px;
+  border-top:1px solid var(--border-1);
+}
+.life__form-grid{
+  display:grid;
+  grid-template-columns:repeat(2, minmax(0,1fr));
+  gap:8px;
+}
+.life__field{ display:flex; flex-direction:column; gap:4px; min-width:0; }
+.life__field--wide{ grid-column:1 / -1; }
+.life__field > span{ font-size:10.5px; line-height:1.4; color:var(--text-3); }
+.life__field .input{ min-width:0; width:100%; padding-top:8px; padding-bottom:8px; font-size:13px; }
+.life__form-err{
+  margin:7px 0 0;
+  font-size:11.5px;
+  line-height:1.5;
+  color:var(--danger-500, #d9534f);
+}
+.life__form-acts{ display:flex; justify-content:flex-end; gap:8px; margin-top:10px; }
+.life__form-acts .btn{ min-height:38px; }
+
+/* ---------- 反例：联网搜索类似案例 ---------- */
+.loop__webtop{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:8px;
+}
+.loop__webtop .loop__bt{ margin-bottom:0; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; }
+.loop__webtop .loop__bt span{ font-weight:400; font-size:10.5px; color:var(--text-4); }
+.loop__webbtn{
+  flex:0 0 auto;
+  padding:5px 11px;
+  border:1px solid var(--border-gold);
+  border-radius:var(--r-full);
+  background:rgba(223,181,113,.08);
+  color:var(--gold-300);
+  font-size:11.5px;
+  line-height:1.5;
+  cursor:pointer;
+  transition:background .16s ease, transform .12s ease;
+}
+.loop__webbtn:hover{ background:rgba(223,181,113,.16); }
+.loop__webbtn:active{ transform:scale(.97); }
+.loop__webbtn:disabled{ opacity:.6; cursor:default; }
+[data-theme="paper"] .loop__webbtn{ color:#6b4a10; }
+.loop__webq{
+  margin:0 0 7px;
+  font-size:11px;
+  line-height:1.55;
+  color:var(--text-3);
+  overflow-wrap:anywhere;
+}
+.loop__webres{
+  list-style:none;
+  margin:0;
+  padding:0;
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+}
+.loop__webres-item{
+  padding:9px 11px;
+  border:1px solid var(--border-1);
+  border-radius:10px;
+  background:var(--surface-2);
+  min-width:0;
+}
+.loop__webres-title{
+  display:inline;
+  font-size:12.5px;
+  font-weight:600;
+  line-height:1.55;
+  color:var(--text-1);
+  text-decoration:none;
+  overflow-wrap:anywhere;
+}
+.loop__webres-title:hover{ color:var(--gold-300); text-decoration:underline; }
+[data-theme="paper"] .loop__webres-title:hover{ color:#6b4a10; }
+.loop__webres-src{
+  display:inline-block;
+  margin-left:6px;
+  padding:1px 6px;
+  border:1px solid var(--border-1);
+  border-radius:var(--r-full);
+  font-size:9.5px;
+  line-height:1.5;
+  color:var(--text-4);
+  white-space:nowrap;
+  vertical-align:1px;
+}
+.loop__webres-snip{
+  margin:5px 0 0;
+  font-size:11.5px;
+  line-height:1.65;
+  color:var(--text-3);
+  overflow-wrap:anywhere;
+}
+.loop__weblinks{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 10px;
+  margin-top:8px;
+  font-size:10.5px;
+  line-height:1.5;
+  color:var(--text-4);
+}
+.loop__weblinks a{ color:var(--gold-300); text-decoration:underline; }
+[data-theme="paper"] .loop__weblinks a{ color:#6b4a10; }
+
+@media (max-width:359px){
+  .life__form-grid{ grid-template-columns:1fr; }
+  .tune__var{ grid-template-columns:minmax(0,1fr) auto; }
+  .tune__var .tune__eq{ display:none; }
+  .tune__var .tune__del{ justify-self:end; }
+  .sim-pick__items{ flex-direction:column; }
+  .sim-pick__item{ width:100%; }
+  .gblock__head--chess{ flex-direction:column; align-items:stretch; }
+  .life__mine-top{ flex-direction:column; align-items:stretch; }
+  .life__mine-row{ flex-direction:column; }
+  .life__mine-acts{ justify-content:flex-end; }
+}
+
+/* 雷达扫描光晕是固定 300px 的装饰，窄屏只裁掉光晕，不撑出横向滚动 */
+.radar{ overflow-x:clip; }

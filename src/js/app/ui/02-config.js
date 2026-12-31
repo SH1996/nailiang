@@ -1,14 +1,13 @@
 /* ===== ui/02-config.js · 配置、主题与热点话题 ===== */
   function $(id){ return document.getElementById(id); }
-  var views = { home:$('view-home'), transition:$('view-transition'), result:$('view-result'), chess:$('view-chess') };
+  var views = { home:$('view-home'), transition:$('view-transition'), result:$('view-result') };
   var resultContent = $('resultContent'), placeholder = $('placeholder');
   var verdictCard = $('verdictCard');
   var reportTitle = $('reportTitle'), reportSub = $('reportSub');
   var statusDot = $('statusDot'), statusText = $('statusText');
   var stopBtn = $('stopBtn'), copyBtn = $('copyBtn'), topProgress = $('topProgress');
   var exportBtn = $('exportBtn');
-  var fabNav = $('fabNav'), fabPill = $('fabPill'), fabNum = $('fabNum');
-  var fabName = $('fabName'), fabMenu = $('fabMenu'), fabList = $('fabList'), fabCatcher = $('fabCatcher');
+  var fabNav = null, fabPill = null, fabNum = null, fabName = null, fabMenu = null, fabList = null, fabCatcher = null;
   var overlay = $('overlay'), sheet = $('settingsSheet');
   var cfgBase = $('cfgBaseUrl'), cfgKey = $('cfgApiKey'), cfgModel = $('cfgModel');
   var cfgPrefetch = $('cfgPrefetch');
@@ -38,6 +37,15 @@
   var running = false;
   var follow = true;
   var currentExtras = [];     // 首页「补充三样」收集到的条目
+  /* 全局总结里的「试算与补充」：自定义变量 / 补充说明 */
+  var tuneNotes = '';
+  var tuneVars = [];          // [{ name, value }]
+  var tuneApplied = false;    // 这次结果是否按这些补充重推过
+  var lifeCustomOpen = false; // 人生账本手动补充表单是否展开
+  var lifeCustomEdit = '';    // 正在编辑的自定义账目 id
+  var lifeCustomErr = '';
+  /* 反例区块的联网搜索状态 */
+  var loopSearch = { state:'idle', query:'', items:[], error:'', q:'' };
   var journalDays = 30;       // 钉住决定时选的回访天数
   var renderScheduled = false;
   var pendingStart = false;

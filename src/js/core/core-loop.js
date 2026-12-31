@@ -604,6 +604,123 @@ function NLCounterLoop(){
     return st;
   };
 
+
+  /* ---------- 联网搜索类似真实案例（反例区块的「联网搜索」） ----------
+     用公开、免 Key、允许跨域的接口并行搜：
+       · 维基百科中文站 API（真实事件 / 案例 / 条目）
+       · DuckDuckGo Instant Answer（摘要与相关条目）
+       · Hacker News Algolia（科技 / 创业 / 商业真实讨论）
+     全部失败时返回空列表与提示，页面给出可点的浏览器搜索链接，不假装搜到了内容。 */
+  function decodeEnt(x){
+    return String(x || '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ');
+  }
+  function stripHtml(x){
+    return decodeEnt(String(x || '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+  }
+  function fetchJSON(url, ms){
+    return new Promise(function(resolve){
+      if (typeof fetch !== 'function'){ resolve(null); return; }
+      var done = false;
+      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = setTimeout(function(){
+        if (done) return; done = true;
+        if (ctrl){ try { ctrl.abort(); } catch (e) {} }
+        resolve(null);
+      }, ms || 8000);
+      try {
+        fetch(url, { method:'GET', headers:{ 'Accept':'application/json' }, signal:ctrl ? ctrl.signal : undefined })
+          .then(function(r){ return r && r.ok ? r.json() : null; })
+          .then(function(j){ if (!done){ done = true; clearTimeout(timer); resolve(j); } })
+          .catch(function(){ if (!done){ done = true; clearTimeout(timer); resolve(null); } });
+      } catch (e){
+        if (!done){ done = true; clearTimeout(timer); resolve(null); }
+      }
+    });
+  }
+  this.webQueryOf = function(question, st){
+    var q = String(question || '').replace(/[\u0000-\u001f]/g, ' ').replace(/[，。？！?!,.;；:：、"'「」“”（）()]/g, ' ').replace(/\s+/g, ' ').trim();
+    var kinds = [];
+    ((st && st.accepted) || []).forEach(function(c){
+      var lb = c && c.label;
+      if (lb && lb !== '其他' && kinds.indexOf(lb) < 0) kinds.push(lb);
+    });
+    var core = q.slice(0, 30);
+    return kinds.length ? (core + ' ' + kinds[0]) : core;
+  };
+  this.webSearch = function(question, st){
+    var q = this.webQueryOf(question, st);
+    if (!q) return Promise.resolve({ query:'', items:[], ok:false, error:'没有问题可搜' });
+    var enc = encodeURIComponent(q);
+    var wik = 'https://zh.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + enc + '&srlimit=4&format=json&origin=*';
+    var ddg = 'https://api.duckduckgo.com/?q=' + enc + '&format=json&no_html=1&skip_disambig=1';
+    var hn = 'https://hn.algolia.com/api/v1/search?query=' + enc + '&tags=story&hitsPerPage=4';
+    return Promise.all([fetchJSON(wik, 9000), fetchJSON(ddg, 9000), fetchJSON(hn, 9000)]).then(function(res){
+      var out = [], seen = {};
+      function add(it){
+        if (!it || !it.title || !it.url) return;
+        var key = String(it.title).toLowerCase();
+        if (seen[key]) return;
+        seen[key] = 1;
+        out.push({
+          title: clip(it.title, 80),
+          snippet: clip(it.snippet || '', 160),
+          url: it.url,
+          source: it.source || '网页'
+        });
+      }
+      var w = res[0];
+      if (w && w.query && Array.isArray(w.query.search)){
+        w.query.search.forEach(function(x){
+          add({
+            title: stripHtml(x.title), snippet: stripHtml(x.snippet), source: '维基百科',
+            url: 'https://zh.wikipedia.org/wiki/' + encodeURIComponent(String(x.title || '').replace(/ /g, '_'))
+          });
+        });
+      }
+      var d = res[1];
+      if (d){
+        if (d.AbstractText){
+          add({
+            title: d.Heading || q, snippet: d.AbstractText, source: 'DuckDuckGo',
+            url: d.AbstractURL || 'https://duckduckgo.com/?q=' + enc
+          });
+        }
+        (d.RelatedTopics || []).forEach(function(t){
+          if (!t) return;
+          if (t.FirstURL && t.Text){
+            var parts = String(t.Text).split(' - ');
+            add({ title: parts[0] || t.Text, snippet: parts.slice(1).join(' - ') || t.Text, url: t.FirstURL, source: 'DuckDuckGo' });
+          } else if (Array.isArray(t.Topics)){
+            t.Topics.slice(0, 2).forEach(function(x2){
+              if (x2 && x2.FirstURL && x2.Text){
+                var p2 = String(x2.Text).split(' - ');
+                add({ title: p2[0] || x2.Text, snippet: p2.slice(1).join(' - ') || x2.Text, url: x2.FirstURL, source: 'DuckDuckGo' });
+              }
+            });
+          }
+        });
+      }
+      var h = res[2];
+      if (h && Array.isArray(h.hits)){
+        h.hits.forEach(function(x){
+          if (!x || !x.title) return;
+          var snip = stripHtml(x.story_text || x.comment_text || '');
+          if (!snip) snip = (x.points ? x.points + ' 个赞' : '') + (x.num_comments != null ? ' · ' + x.num_comments + ' 条讨论' : '');
+          add({
+            title: x.title, snippet: snip, source: 'Hacker News',
+            url: x.url || ('https://news.ycombinator.com/item?id=' + x.objectID)
+          });
+        });
+      }
+      var ok = !!(w || d || h);
+      return {
+        query: q, items: out.slice(0, 6), ok: ok,
+        error: ok ? '' : '联网搜索暂时连不上（网络或接口被拦），可以点下面的链接去浏览器搜。'
+      };
+    });
+  };
+
   /* ---------- 教训库管理 / 统计 ---------- */
   this.list = function(){
     var data = load(), t = now();

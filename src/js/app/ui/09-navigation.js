@@ -1,4 +1,4 @@
-/* ===== ui/09-navigation.js · 镜头切换、章节定位、分节跳转与维度分诊 ===== */
+/* ===== ui/09-navigation.js · 镜头切换、路径聚焦、分节文案与总渲染 ===== */
   /* ---------- 镜头切换：有缓存直接秒开，没有就插队生成 ---------- */
   function setLens(next){
     if (!next) return;
@@ -64,112 +64,50 @@
     updatePrefetchBtn();
   }
 
-  /* ---------- 章节定位 ---------- */
+  /* ---------- 章节定位：只做滚动，不再有右侧目录弹窗 ---------- */
   function scrollToSection(id){
     var el = $(id);
     if (!el) return;
     var top = el.getBoundingClientRect().top - resultContent.getBoundingClientRect().top + resultContent.scrollTop - 10;
     resultContent.scrollTop = Math.max(0, top);
     follow = false;
-    markJumpActive(id);
   }
+  /* 兼容旧调用：目录已移除 */
+  function renderJumpBar(){}
+  function openNav(){}
+  function closeNav(){}
 
-  /* ---------- 分节跳转栏 ---------- */
-  var JUMP_SECTIONS = [
-    { id:'verdictCard', label:'结论' },
-    { id:'secReport', label:'全局' },
-    { id:'secProb', label:'比先后' },
-    { id:'secScenario', label:'最好最坏' },
-    { id:'secShop', label:'算账' },
-    { id:'secChain', label:'往后看' },
-    { id:'secRadar', label:'代价' },
-    { id:'secSignals', label:'做什么' },
-    { id:'secSens', label:'会变的' },
-    { id:'secInsight', label:'怎么想的' },
-    { id:'secLife', label:'人生账' },
-    { id:'secLoop', label:'反例' }
-  ];
-  /* 当前可跳转章节（AI 模式末尾多一个「追问」） */
-  function jumpList(){
-    var list = JUMP_SECTIONS.filter(function(sec){
-      var el = $(sec.id);
-      return !(el && el.hidden);
+  /* ---------- 推演与对弈：多路径聚焦（情景 + 往后看 + 对弈同一节） ---------- */
+  function simScenarioFor(idx){
+    if (!lastResult) return null;
+    var baseIdx = (lastResult.prob && typeof lastResult.prob.bestIdx === 'number') ? lastResult.prob.bestIdx : 0;
+    if (idx === baseIdx && lastScenario) return lastScenario;
+    try { return core.scenario(lastResult, idx); } catch (e) { return lastScenario; }
+  }
+  function renderSimFocus(){
+    var box = $('simFocus');
+    if (!box || !lastResult || !Array.isArray(lastResult.paths)) return;
+    var paths = lastResult.paths;
+    var cur = Math.max(0, Math.min(paths.length - 1, chainFocus || 0));
+    var h = '<div class="sim-pick" role="tablist" aria-label="选择一条路查看后续">' +
+      '<span class="sim-pick__lab">选一条路看后续</span><div class="sim-pick__items">';
+    paths.forEach(function(x, i){
+      h += '<button type="button" class="sim-pick__item' + (i === cur ? ' is-active' : '') +
+        '" role="tab" aria-selected="' + (i === cur ? 'true' : 'false') + '"' +
+        ' data-action="simFocus" data-index="' + i + '">' +
+        '<b>' + esc(x.id) + '</b><span>' + esc(x.t) + '</span></button>';
     });
-    if (mode === 'ai') list.push({ id:'followupZone', label:'追问' });
-    return list;
+    h += '</div></div>';
+    box.innerHTML = h;
   }
-  var navActiveId = 'verdictCard';
-  /* 正文小节从 01 开始编号（结论卡不算小节）：胶囊的编号跟正文保持一致，
-     结论卡记作 00，其余按可见小节依次 01、02……，不再整体比正文大一号。 */
-  function jumpNo(list, idx){
-    if (list[idx] && list[idx].id === 'verdictCard') return '00';
-    var n = 0;
-    for (var i = 0; i <= idx; i++){
-      if (list[i] && list[i].id !== 'verdictCard') n++;
-    }
-    return ('0' + n).slice(-2);
+  function renderSim(){
+    if (!lastResult) return;
+    var idx = Math.max(0, Math.min((lastResult.paths || []).length - 1, chainFocus || 0));
+    renderSimFocus();
+    var sc = simScenarioFor(idx);
+    $('pane-scenario').innerHTML = sc ? viz.scenarioBoard(sc, lastResult, idx) : vizEmpty('情景分析未就绪');
+    $('pane-chain').innerHTML = viz.chainTimeline(lastResult, idx, sc);
   }
-  function renderJumpBar(){
-    if (!fabNav) return;
-    var list = jumpList();
-    var h = '';
-    list.forEach(function(s, i){
-      h += '<button type="button" class="fab-item" data-action="navPick" data-target="' + s.id + '">' +
-           '<span class="fab-item__n">' + jumpNo(list, i) + '</span>' +
-           '<span class="fab-item__t">' + s.label + '</span></button>';
-    });
-    if (fabList) fabList.innerHTML = h;
-    fabNav.hidden = false;
-    markJumpActive(navActiveId);
-  }
-  function markJumpActive(id){
-    navActiveId = id;
-    var list = jumpList();
-    var idx = 0;
-    for (var i = 0; i < list.length; i++){ if (list[i].id === id){ idx = i; break; } }
-    if (fabNum) fabNum.textContent = jumpNo(list, idx);
-    if (fabName) fabName.textContent = (list[idx] && list[idx].label) || '';
-    if (fabList){
-      var items = fabList.querySelectorAll('.fab-item');
-      for (var k = 0; k < items.length; k++) items[k].classList.toggle('is-active', items[k].getAttribute('data-target') === id);
-    }
-  }
-  function openNav(){
-    if (!fabNav) return;
-    renderJumpBar();
-    fabNav.classList.add('is-open');
-    fabMenu && fabMenu.classList.add('is-open');
-    fabCatcher && fabCatcher.classList.add('is-open');
-  }
-  function closeNav(){
-    fabNav && fabNav.classList.remove('is-open');
-    fabMenu && fabMenu.classList.remove('is-open');
-    fabCatcher && fabCatcher.classList.remove('is-open');
-  }
-  /* 在胶囊上上下滑动 → 上一章 / 下一章 */
-  (function bindFabSwipe(){
-    if (!fabPill) return;
-    var sy = null, moved = false;
-    fabPill.addEventListener('touchstart', function(e){
-      if (e.touches.length !== 1) return;
-      sy = e.touches[0].clientY; moved = false;
-    }, { passive:true });
-    fabPill.addEventListener('touchmove', function(e){
-      if (sy === null || !e.touches.length) return;
-      if (Math.abs(e.touches[0].clientY - sy) > 5) moved = true;
-    }, { passive:true });
-    fabPill.addEventListener('touchend', function(e){
-      if (sy === null) return;
-      var dy = (e.changedTouches && e.changedTouches.length) ? (e.changedTouches[0].clientY - sy) : 0;
-      sy = null;
-      if (!moved || Math.abs(dy) < 14) return;  /* 没滑动 = 点击，交给 navToggle */
-      var list = jumpList();
-      var idx = 0;
-      for (var i = 0; i < list.length; i++){ if (list[i].id === navActiveId){ idx = i; break; } }
-      var ni = idx + (dy < 0 ? 1 : -1);
-      if (ni >= 0 && ni < list.length) scrollToSection(list[ni].id);
-    }, { passive:true });
-  })();
 
   /* 小节标题也按问法微调：二选一不叫「四条路」，找原因不叫「要不要做」 */
   function adaptSectionCopy(res){
@@ -178,8 +116,8 @@
     function setCopy(secId, title, sub){
       var sec = $(secId);
       if (!sec) return;
-      var t = sec.querySelector('.rsec__title');
-      var s = sec.querySelector('.rsec__sub');
+      var t = sec.querySelector('.rsec__title, .gblock__title');
+      var s = sec.querySelector('.rsec__sub, .gblock__sub');
       if (t && title) t.textContent = title;
       if (s && sub) s.textContent = sub;
     }
@@ -223,28 +161,29 @@
   function renderAllViz(){
     if (!lastResult) return;
     adaptSectionCopy(lastResult);
-    // 概率视图
+    // 概率视图（并入全局）
     $('pane-prob').innerHTML = viz.probChart(lastResult);
-    // 风险雷达
+    // 风险雷达（并入全局）
     renderRadar();
-    // 推演时间线
-    $('pane-chain').innerHTML = viz.chainTimeline(lastResult, chainFocus, lastScenario);
-    // 情景
-    $('pane-scenario').innerHTML = lastScenario ? viz.scenarioBoard(lastScenario, lastResult) : vizEmpty('情景分析未就绪');
-    // 信号看板
+    // 情景 + 推演（合并成「推演与对弈」）
+    renderSim();
+    // 信号看板（并入全局）
     renderSignals();
-    // 敏感性
+    // 敏感性（并入全局）+ 试算与补充
     renderSens();
+    renderTune();
     // 小店保本算账：只有摆摊/开店类问题才出现
     renderShop();
-    // 内核透视
+    // 内核透视（并入全局）
     $('pane-insight').innerHTML = viz.insightCards(lastResult);
     // 人生账本：本地人生大账词库按可能排，和这次决定挂钩
     renderLife();
     // 反例审查：本轮抓到的反例、沉淀的教训与教训库
     renderLoop();
-    // 维度分诊：哪些节这次值得先看
+    // 维度分诊：哪些块这次值得先看
     applyTriage();
     // DeepSeek 深挖（仅 AI 模式）
     renderDeep();
+    // 对弈（嵌在「推演与对弈」里）
+    if (typeof renderChess === 'function') renderChess();
   }

@@ -125,8 +125,56 @@
         break;
 
       case 'chainFocus':
+      case 'simFocus':
         chainFocus = parseInt(el.getAttribute('data-index'), 10) || 0;
-        if (lastResult) $('pane-chain').innerHTML = viz.chainTimeline(lastResult, chainFocus, lastScenario);
+        if (lastResult) renderSim();
+        break;
+
+      case 'tuneAddVar':
+        collectTuneDOM();
+        tuneVars.push({ name:'', value:'' });
+        renderTune();
+        break;
+      case 'tuneDelVar':
+        collectTuneDOM();
+        tuneVars.splice(parseInt(el.getAttribute('data-idx'), 10) || 0, 1);
+        renderTune();
+        break;
+      case 'tuneRerun':
+        runTuneRerun();
+        break;
+
+      case 'loopWebSearch':
+        runLoopWebSearch();
+        break;
+
+      case 'lifeAddOpen':
+        lifeCustomOpen = !lifeCustomOpen;
+        lifeCustomEdit = '';
+        lifeCustomErr = '';
+        renderLifeCustom();
+        break;
+      case 'lifeEdit':
+        lifeCustomEdit = el.getAttribute('data-id') || '';
+        lifeCustomOpen = true;
+        lifeCustomErr = '';
+        renderLifeCustom();
+        break;
+      case 'lifeDel':
+        if (typeof NLLife !== 'undefined'){
+          NLLife.removeCustom(el.getAttribute('data-id') || '');
+          if (lifeCustomEdit === (el.getAttribute('data-id') || '')){ lifeCustomEdit = ''; lifeCustomOpen = false; }
+          rebuildLifeFromCustom();
+        }
+        break;
+      case 'lifeSave':
+        saveLifeCustom(el.getAttribute('data-id') || '');
+        break;
+      case 'lifeCancel':
+        lifeCustomOpen = false;
+        lifeCustomEdit = '';
+        lifeCustomErr = '';
+        renderLifeCustom();
         break;
 
       case 'prefetchAll':
@@ -227,6 +275,9 @@
         setAiZones(false);
         promptInput.value = '';
         resetExtras();
+        tuneNotes = ''; tuneVars = []; tuneApplied = false;
+        lifeCustomOpen = false; lifeCustomEdit = ''; lifeCustomErr = '';
+        loopSearch = { state:'idle', query:'', items:[], error:'', q:'' };
         topProgress.classList.add('u-hidden');
         stopBtn.hidden = true;
         copyBtn.hidden = true;
@@ -440,6 +491,19 @@
       lifeBrowse.q = e.target.value || '';
       lifeBrowse.page = 1;
       renderLifeBrowse();
+    }
+    if (e.target && e.target.id === 'tuneNote'){
+      tuneNotes = e.target.value;
+    }
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-tune-var')){
+      var vi = parseInt(e.target.getAttribute('data-idx'), 10) || 0;
+      if (!tuneVars[vi]) tuneVars[vi] = { name:'', value:'' };
+      var fld = e.target.getAttribute('data-tune-var');
+      if (fld === 'name') tuneVars[vi].name = e.target.value;
+      else if (fld === 'value') tuneVars[vi].value = e.target.value;
+    }
+    if (e.target && (e.target.id === 'lifeCFName' || e.target.id === 'lifeCFLo' || e.target.id === 'lifeCFHi')){
+      var le = $('lifeCErr'); if (le) le.hidden = true;
     }
   });
 

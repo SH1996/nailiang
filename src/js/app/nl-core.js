@@ -101,8 +101,8 @@ function NLCore(){
   };
 
   /* ---------- 情景压力测试 ---------- */
-  this.scenario = function(result){
-    return scenarioEngine.build(result || (_lastResult && _lastResult.result));
+  this.scenario = function(result, focusIdx){
+    return scenarioEngine.build(result || (_lastResult && _lastResult.result), focusIdx);
   };
 
   /* ---------- 敏感性分析 ---------- */

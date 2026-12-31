@@ -71,6 +71,68 @@ function LifeLedger(){
      首屏不必为 5 万笔账等解析；数据到了由 NLData.LIFE_RAW 注入并 rebuild() */
   var RAW = (typeof window !== 'undefined' && window.NLData && window.NLData.LIFE_RAW) || [];
 
+  /* ---------- 手动补充的大账（本机保存，自动并入总账） ----------
+     用户自己加 / 改的生活大项：名目、金额区间（万）、阶段、把握、备注。
+     不改词库原始数据，只作为「自定义账目」并进 items / 主列表 / 总额 / 分级。 */
+  var CUSTOM_KEY = 'nailiang_life_custom_v1';
+  var CUSTOM = [];
+  function cStore(){
+    try { if (typeof localStorage !== 'undefined' && localStorage) return localStorage; } catch (e) {}
+    return null;
+  }
+  function loadCustom(){
+    CUSTOM = [];
+    try {
+      var raw = cStore() ? cStore().getItem(CUSTOM_KEY) : '';
+      var arr = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(arr)) arr.forEach(function(o){ var c = normCustom(o); if (c && c.id) CUSTOM.push(c); });
+    } catch (e){ CUSTOM = []; }
+  }
+  function saveCustomStore(){
+    try { if (cStore()) cStore().setItem(CUSTOM_KEY, JSON.stringify(CUSTOM)); } catch (e) {}
+  }
+  function normCustom(o){
+    if (!o || typeof o !== 'object') return null;
+    var t = clean(o.t, 24);
+    if (!t) return null;
+    var lo = Number(o.lo), hi = Number(o.hi);
+    if (!isFinite(lo) || lo < 0) lo = 0;
+    if (!isFinite(hi) || hi < lo) hi = lo;
+    if (lo > 100000) lo = 100000;
+    if (hi > 100000) hi = 100000;
+    var p = clampP(Number(o.p) || 50);
+    var stage = STAGE_NAME[o.stage] ? o.stage : (o.stage ? 'mid' : 'mid');
+    return {
+      id: String(o.id || ''), t: t, lo: roundMoney(lo), hi: roundMoney(hi),
+      stage: stage, p: p, note: clean(o.note, 60), custom: true
+    };
+  }
+  function newCustomId(){
+    return 'my_' + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100).toString(36);
+  }
+  function matchCustom(c, q){
+    if (!q) return false;
+    var t = String(c.t || '').toLowerCase();
+    if (!t) return false;
+    if (q.indexOf(t) >= 0) return true;
+    for (var i = 0; i + 2 <= t.length; i++){
+      if (q.indexOf(t.slice(i, i + 2)) >= 0) return true;
+    }
+    return false;
+  }
+  function customVariant(c, q, city, std){
+    var hit = matchCustom(c, q);
+    var p = clampP(c.p + (hit ? 5 : 0));
+    var lv = tierOf(c.hi);
+    return {
+      id: c.id, t: c.t, stage: c.stage, stageName: STAGE_NAME[c.stage] || '中年',
+      p: p, pBase: c.p, lv: lv, lvName: LV_NAME[lv], lo: c.lo, hi: c.hi,
+      costText: costText(c.lo, c.hi), note: c.note, rel: hit, special: false,
+      custom: true, span: AGE_SPAN[c.stage] || [30, 45],
+      city: city.id, cityName: city.name, std: std.id, stdName: std.name
+    };
+  }
+
   /* ---------- 时间轴：每个阶段大致对应多少岁 ----------
      用来判断一笔账「离现在有多远」。主列表只留离现在近的账，
      终老、出生这些隔了几十年的账不再挤到前面。 */
@@ -204,6 +266,7 @@ function LifeLedger(){
     /* 词库规模 = 账目数 × 城市档 × 生活标准档 */
     LIBSIZE = BASES.length * CITIES.length * STDS.length;
   }
+  loadCustom();
   rebuild();
 
   /* 按当前档位把一个基础账目换算成一笔具体的账 */
@@ -343,6 +406,7 @@ function LifeLedger(){
     var items = BASES.map(function(b){
       return variantOf(b, city, std, matchBase(b, q));
     });
+    CUSTOM.forEach(function(c){ items.push(customVariant(c, q, city, std)); });
     items.sort(function(a, b){
       return b.p - a.p || b.hi - a.hi || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     });
@@ -374,7 +438,7 @@ function LifeLedger(){
       x.dir = t.dir;
       /* 跟这次有关的账多半就发生在眼前；阶段标得偏了也只说「跟这次同期」，不写「N 年前」误导 */
       x.when = (x.rel && t.dist > 0) ? '跟这次同期' : whenText(t.dist, t.dir);
-      x.score = pickScore(x, t.dist);
+      x.score = pickScore(x, t.dist) + (x.custom ? 0.7 : 0);
     });
 
     var rankedRels = rels.slice();
@@ -387,6 +451,7 @@ function LifeLedger(){
        按精选分取前 14，最近的、金额最大的排最上面 */
     var NEAR = 5, PICK = 14, REL_FAR = 15;
     var pool = items.filter(function(x){
+      if (x.custom) return true;
       if (x.rel) return x.dist <= REL_FAR;
       return !x.special && x.dist <= NEAR;
     });
@@ -435,6 +500,8 @@ function LifeLedger(){
       totalHi: totalHi,
       count: LIBSIZE,
       baseCount: BASES.length,
+      customCount: CUSTOM.length,
+      custom: CUSTOM.map(function(c){ return { id:c.id, t:c.t, lo:c.lo, hi:c.hi, stage:c.stage, p:c.p, note:c.note }; }),
       profile: {
         city: city.id, cityName: city.name, std: std.id, stdName: std.name,
         cityDesc: city.desc, stdDesc: std.desc, inferred: pf.inferred
@@ -460,6 +527,8 @@ function LifeLedger(){
       totalHi: life.totalHi,
       count: life.count,
       baseCount: life.baseCount,
+      customCount: life.customCount || 0,
+      custom: life.custom || [],
       profile: life.profile,
       ai: false,
       picks: null,
@@ -541,6 +610,15 @@ function LifeLedger(){
         }
       }
     }
+    if (!opts.city && !opts.std){
+      CUSTOM.forEach(function(c){
+        if (opts.stage && c.stage !== opts.stage) return;
+        var hay = (c.t + ' ' + c.note + ' ' + (STAGE_NAME[c.stage] || '')).toLowerCase();
+        for (var w2 = 0; w2 < words.length; w2++){ if (hay.indexOf(words[w2]) < 0) return; }
+        total++;
+        if (out.length < limit) out.push(customVariant(c, '', CITY_BY_ID['t3'], STD_BY_ID['s2']));
+      });
+    }
     out.sort(function(a, b){ return b.p - a.p || b.hi - a.hi; });
     return { total: total, items: out, limit: limit, keyword: q };
   };
@@ -562,6 +640,11 @@ function LifeLedger(){
           items.push(variantOf(o.b, CITIES[c], STDS[t], false));
         }
       }
+    });
+    var pf2 = resolveProfile('', profile);
+    CUSTOM.forEach(function(c){
+      if (stage && c.stage !== stage) return;
+      items.push(customVariant(c, '', pf2.city, pf2.std));
     });
     return { total: items.length, items: items, expanded: true };
   };
@@ -606,6 +689,39 @@ function LifeLedger(){
     });
     lines.push('请从上面挑 6~8 笔：至少 2 笔「跟这次有关」的，加上离现在近、金额大的几笔；按离现在近 + 金额大 + 跟这次有关排。');
     return lines.join('\n');
+  };
+
+  /* ---------- 手动补充账目 API ---------- */
+  this.customList = function(){
+    return CUSTOM.map(function(c){
+      return { id:c.id, t:c.t, lo:c.lo, hi:c.hi, stage:c.stage, stageName:STAGE_NAME[c.stage] || '', p:c.p, note:c.note };
+    });
+  };
+  this.saveCustom = function(o){
+    var c = normCustom(o);
+    if (!c) return { ok:false, error:'先写一个名目' };
+    if (!c.id){
+      c.id = newCustomId();
+      if (CUSTOM.length >= 50) return { ok:false, error:'最多先记 50 笔' };
+      CUSTOM.push(c);
+    } else {
+      var idx = -1;
+      for (var i = 0; i < CUSTOM.length; i++) if (CUSTOM[i].id === c.id){ idx = i; break; }
+      if (idx < 0) return { ok:false, error:'这笔账已经不在了' };
+      CUSTOM[idx] = c;
+    }
+    saveCustomStore();
+    return { ok:true, item:{ id:c.id, t:c.t, lo:c.lo, hi:c.hi, stage:c.stage, stageName:STAGE_NAME[c.stage] || '', p:c.p, note:c.note } };
+  };
+  this.removeCustom = function(id){
+    var before = CUSTOM.length;
+    CUSTOM = CUSTOM.filter(function(c){ return c.id !== id; });
+    if (CUSTOM.length !== before) saveCustomStore();
+    return CUSTOM.length !== before;
+  };
+  this.clearCustom = function(){
+    CUSTOM = [];
+    try { if (cStore()) cStore().removeItem(CUSTOM_KEY); } catch (e) {}
   };
 
   /* 词库数据到达（life.js 加载完成）后注入并重建索引；重复调用安全 */

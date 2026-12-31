@@ -30,7 +30,7 @@
       if (!sec) return;
       var item = t.map[key];
       if (!item) return;
-      var head = sec.querySelector('.rsec__head');
+      var head = sec.querySelector('.rsec__head, .gblock__head');
       var bar = triageBarOf(sec);
       if (!bar){
         bar = document.createElement('div');
@@ -186,9 +186,99 @@
       lifeBrowse = { q: '', stage: '', scope: 'prof', page: 1 };
     }
     pane.innerHTML = viz.lifeBoard(life);
+    renderLifeCustom();
     var inp = $('lifeSearch');
     if (inp && inp.value !== lifeBrowse.q) inp.value = lifeBrowse.q;
     renderLifeBrowse();
+  }
+
+  /* ---------- 人生账本 · 手动补充大项（保存后自动并入总账） ---------- */
+  function renderLifeCustom(){
+    var box = $('lifeMine');
+    if (!box || !lastResult || !lastResult.life) return;
+    var list = (typeof NLLife !== 'undefined') ? NLLife.customList() : [];
+    var edit = null;
+    if (lifeCustomEdit) list.forEach(function(x){ if (x.id === lifeCustomEdit) edit = x; });
+    if (lifeCustomEdit && !edit){ lifeCustomEdit = ''; lifeCustomOpen = false; }
+    var h = '<div class="life__mine">';
+    h += '<div class="life__mine-top"><div class="life__mine-title"><b>我补充的大项</b>' +
+      '<span>手动加 / 改的生活大账，保存后自动并进总额和排序里</span></div>' +
+      '<button type="button" class="btn btn--ghost btn--sm" data-action="lifeAddOpen">' +
+      ((lifeCustomOpen && !edit) ? '收起' : '＋ 添加一笔大账') + '</button></div>';
+    if (list.length){
+      h += '<ul class="life__mine-list">';
+      list.forEach(function(x){
+        h += '<li class="life__mine-row"><div class="life__mine-main">' +
+          '<div class="life__mine-name">' + esc(x.t) +
+            '<span class="life__tag life__tag--mine">手动补充</span>' +
+            '<span class="life__tier">约 ' + esc(x.lo === x.hi ? x.lo : (x.lo + '–' + x.hi)) + ' 万</span></div>' +
+          '<div class="life__meta">' + esc(x.stageName || '') +
+            (x.note ? ' · ' + esc(x.note) : '') + ' · 把握 ' + x.p + '%</div></div>' +
+          '<div class="life__mine-acts">' +
+            '<button type="button" class="life__mini" data-action="lifeEdit" data-id="' + esc(x.id) + '">修改</button>' +
+            '<button type="button" class="life__mini life__mini--del" data-action="lifeDel" data-id="' + esc(x.id) + '">删除</button>' +
+          '</div></li>';
+      });
+      h += '</ul>';
+    } else if (!lifeCustomOpen){
+      h += '<p class="life__mine-empty">还没有补充的账目。比如「孩子留学保证金」「父母长期护理」，加进来会立刻算进总账。</p>';
+    }
+    if (lifeCustomOpen){
+      var d = edit || { t:'', lo:'', hi:'', p:60, stage:'mid', note:'' };
+      var stages = (typeof NLLife !== 'undefined') ? NLLife.stages() : [];
+      h += '<div class="life__form">' +
+        '<div class="life__form-grid">' +
+          '<label class="life__field life__field--wide" for="lifeCFName"><span>名目</span>' +
+            '<input class="input" id="lifeCFName" type="text" maxlength="20" placeholder="比如：孩子留学保证金" value="' + esc(d.t) + '"></label>' +
+          '<label class="life__field" for="lifeCFLo"><span>金额低（万）</span>' +
+            '<input class="input" id="lifeCFLo" type="number" inputmode="decimal" min="0" step="any" placeholder="比如 20" value="' + esc(d.lo) + '"></label>' +
+          '<label class="life__field" for="lifeCFHi"><span>金额高（万）</span>' +
+            '<input class="input" id="lifeCFHi" type="number" inputmode="decimal" min="0" step="any" placeholder="留空按低值" value="' + esc(d.hi) + '"></label>' +
+          '<label class="life__field" for="lifeCFStage"><span>人生阶段</span>' +
+            '<select class="input" id="lifeCFStage">' +
+              stages.map(function(st){ return '<option value="' + st.id + '"' + (st.id === d.stage ? ' selected' : '') + '>' + esc(st.name) + '</option>'; }).join('') +
+            '</select></label>' +
+          '<label class="life__field" for="lifeCFP"><span>碰上的把握（%）</span>' +
+            '<input class="input" id="lifeCFP" type="number" inputmode="numeric" min="1" max="99" step="1" value="' + esc(d.p) + '"></label>' +
+          '<label class="life__field life__field--wide" for="lifeCFNote"><span>一句话说明（可选）</span>' +
+            '<input class="input" id="lifeCFNote" type="text" maxlength="40" placeholder="比如：按四年本科加生活费粗估" value="' + esc(d.note) + '"></label>' +
+        '</div>' +
+        '<p class="life__form-err" id="lifeCErr"' + (lifeCustomErr ? '' : ' hidden') + '>' + esc(lifeCustomErr) + '</p>' +
+        '<div class="life__form-acts">' +
+          '<button type="button" class="btn btn--ghost btn--sm" data-action="lifeCancel">取消</button>' +
+          '<button type="button" class="btn btn--primary btn--sm" data-action="lifeSave" data-id="' + esc(edit ? edit.id : '') + '">' + (edit ? '保存修改' : '保存并算进总账') + '</button>' +
+        '</div>' +
+      '</div>';
+    }
+    h += '</div>';
+    box.innerHTML = h;
+  }
+  function rebuildLifeFromCustom(){
+    if (!lastResult || !lastResult.life || typeof NLLife === 'undefined') return;
+    var cur = lastResult.life.profile || { city:'t3', std:'s2' };
+    var fresh = NLLife.build(currentQuestion, lastResult.analysis, { city:cur.city, std:cur.std });
+    if (lastResult.life.aiRaw) fresh = NLLife.mergeAi(fresh, lastResult.life.aiRaw);
+    lastResult.life = fresh;
+    lifeBrowse.page = 1;
+    renderLife();
+  }
+  function saveLifeCustom(id){
+    if (typeof NLLife === 'undefined') return;
+    var name = ($('lifeCFName') && $('lifeCFName').value || '').trim();
+    var lo = parseFloat($('lifeCFLo') && $('lifeCFLo').value);
+    var hiRaw = $('lifeCFHi') ? $('lifeCFHi').value : '';
+    var hi = parseFloat(hiRaw);
+    var p = parseInt($('lifeCFP') && $('lifeCFP').value, 10);
+    var stage = $('lifeCFStage') ? $('lifeCFStage').value : 'mid';
+    var note = ($('lifeCFNote') && $('lifeCFNote').value || '').trim();
+    if (!name){ lifeCustomErr = '先写一个名目'; renderLifeCustom(); return; }
+    if (!isFinite(lo) || lo < 0){ lifeCustomErr = '金额填一个不小于 0 的数（单位：万）'; renderLifeCustom(); return; }
+    if (!isFinite(hi)) hi = lo;
+    if (hi < lo){ lifeCustomErr = '高值不能小于低值'; renderLifeCustom(); return; }
+    var r = NLLife.saveCustom({ id:id || '', t:name, lo:lo, hi:hi, p:isFinite(p) ? p : 60, stage:stage, note:note });
+    if (!r.ok){ lifeCustomErr = r.error || '没保存成功'; renderLifeCustom(); return; }
+    lifeCustomErr = ''; lifeCustomOpen = false; lifeCustomEdit = '';
+    rebuildLifeFromCustom();
   }
   /* 换档位：同一道题按新档位重算金额与概率，AI 点名的账与关系文案保留 */
   function setLifeProfile(patch){
@@ -211,6 +301,82 @@
       if (nd) nd.open = true;
       renderLifeBrowse();
     }
+  }
+
+  /* ---------- 试算与补充：自定义变量 + 补充说明 + 一键重推 ---------- */
+  function renderTune(){
+    var pane = $('pane-tune');
+    if (!pane) return;
+    if (!lastResult){ pane.innerHTML = ''; return; }
+    var rows = (lastSens && lastSens.rows) || [];
+    var chips = [];
+    rows.forEach(function(r){
+      var lv = sensLevels[r.id] || 0;
+      if (lv) chips.push(r.label + ' → ' + (lv < 0 ? r.lowLabel : r.highLabel));
+    });
+    var h = '<div class="tune">';
+    h += '<div class="tune__block"><div class="tune__bt">当前试算假设 <span>来自上面「什么一变」的滑块</span></div>';
+    h += chips.length
+      ? '<div class="tune__chips">' + chips.map(function(x){ return '<span class="tune__chip">' + esc(x) + '</span>'; }).join('') + '</div>'
+      : '<p class="tune__none">滑块都还在原位；拖动上面的滑块可以当场试算，重推时也会带上你拖到的方向。</p>';
+    h += '</div>';
+    h += '<div class="tune__block"><div class="tune__bt">自定义变量 <span>比如「每月固定开销 = 6500 元」「能接受的试错期 = 3 个月」</span></div>';
+    if (tuneVars.length){
+      h += '<div class="tune__vars">';
+      tuneVars.forEach(function(v, i){
+        h += '<div class="tune__var" data-idx="' + i + '">' +
+          '<input class="input" type="text" maxlength="20" data-tune-var="name" data-idx="' + i + '" placeholder="变量名" value="' + esc(v.name || '') + '" aria-label="变量名">' +
+          '<span class="tune__eq">=</span>' +
+          '<input class="input" type="text" maxlength="30" data-tune-var="value" data-idx="' + i + '" placeholder="值 / 说明" value="' + esc(v.value || '') + '" aria-label="变量值">' +
+          '<button type="button" class="tune__del" data-action="tuneDelVar" data-idx="' + i + '" aria-label="删掉这个变量">×</button>' +
+          '</div>';
+      });
+      h += '</div>';
+    }
+    h += '<button type="button" class="btn btn--ghost btn--sm" data-action="tuneAddVar">＋ 加一个变量</button></div>';
+    h += '<div class="tune__block"><label class="tune__bt" for="tuneNote">补充说明 <span>补充事实、限制或你已经做过的事，重推时一起算进去</span></label>' +
+      '<textarea class="textarea tune__note" id="tuneNote" maxlength="240" rows="2" placeholder="比如：每月固定开销 6500，手上 8 万，已经接过两单小活。">' + esc(tuneNotes) + '</textarea></div>';
+    h += '<div class="tune__acts"><button type="button" class="btn btn--primary tune__go" data-action="tuneRerun">按这些修改重新推演</button>' +
+      (tuneApplied ? '<span class="tune__ok">上一次推演已带上这些补充</span>' : '') + '</div>';
+    h += '</div>';
+    pane.innerHTML = h;
+  }
+  function collectTuneDOM(){
+    var rows = document.querySelectorAll('#pane-tune .tune__var');
+    if (rows.length){
+      var next = [];
+      for (var i = 0; i < rows.length; i++){
+        var ni = rows[i].querySelector('[data-tune-var="name"]');
+        var vi = rows[i].querySelector('[data-tune-var="value"]');
+        next.push({ name: ni ? ni.value.trim() : '', value: vi ? vi.value.trim() : '' });
+      }
+      tuneVars = next;
+    }
+    var ta = $('tuneNote');
+    if (ta) tuneNotes = ta.value;
+  }
+  function tuneExtraList(){
+    collectTuneDOM();
+    var extra = [];
+    tuneVars.forEach(function(v){
+      if (v.name && v.value) extra.push('自定义变量：' + v.name + ' = ' + v.value);
+      else if (v.name) extra.push('自定义变量：' + v.name);
+    });
+    if (String(tuneNotes || '').trim()) extra.push('补充说明：' + String(tuneNotes).trim());
+    var rows = (lastSens && lastSens.rows) || [];
+    var sl = [];
+    rows.forEach(function(r){
+      var lv = sensLevels[r.id] || 0;
+      if (lv) sl.push(r.label + '偏向' + (lv < 0 ? r.lowLabel : r.highLabel));
+    });
+    if (sl.length) extra.push('试算假设：' + sl.join('；'));
+    return extra;
+  }
+  function runTuneRerun(){
+    if (!lastResult || !currentQuestion) return;
+    var extra = tuneExtraList();
+    tuneApplied = true;
+    startAnalysis(currentQuestion, { extra: extra, keepTune: true });
   }
 
   function renderSens(){
@@ -294,6 +460,32 @@
   document.addEventListener('nl-ledger', renderLedger);
 
   /* ---------- 反例审查：本轮抓到的反例 / 沉淀的教训 / 教训库 ---------- */
+  var loopSearchToken = 0;
+  function runLoopWebSearch(){
+    if (loopSearch.state === 'loading') return;
+    var q = currentQuestion || '';
+    loopSearch = { state:'loading', query:'', items:[], error:'', q:q };
+    renderLoop();
+    var token = ++loopSearchToken;
+    var st = lastResult && lastResult.__loop;
+    var p = (typeof NLLoop !== 'undefined' && NLLoop.webSearch)
+      ? NLLoop.webSearch(q, st)
+      : Promise.resolve({ query:'', items:[], ok:false, error:'这个版本不支持联网搜索' });
+    Promise.resolve(p).then(function(res){
+      if (token !== loopSearchToken || q !== currentQuestion) return;
+      res = res || {};
+      loopSearch = {
+        state:'done', query:res.query || '',
+        items:Array.isArray(res.items) ? res.items : [],
+        error:res.error || '', q:q
+      };
+      renderLoop();
+    }).catch(function(){
+      if (token !== loopSearchToken || q !== currentQuestion) return;
+      loopSearch = { state:'done', query:'', items:[], error:'联网搜索失败，稍后再试。', q:q };
+      renderLoop();
+    });
+  }
   function renderLoop(){
     var pane = $('pane-loop');
     if (!pane) return;
@@ -316,6 +508,38 @@
       '<div class="loop__stat"><span>新沉淀教训</span><strong>' + distilled.length + ' 条</strong></div>' +
       '<div class="loop__stat"><span>教训库生效</span><strong>' + stats.active + ' 条</strong></div>' +
       '</div>';
+
+    /* 联网搜索类似真实案例 */
+    var ws = loopSearch || { state:'idle', query:'', items:[], error:'', q:'' };
+    if (ws.q && ws.q !== currentQuestion) ws = { state:'idle', query:'', items:[], error:'', q:'' };
+    var bq = ws.query || (typeof NLLoop !== 'undefined' && NLLoop.webQueryOf ? NLLoop.webQueryOf(currentQuestion, st) : String(currentQuestion || '').slice(0, 30));
+    var encQ = encodeURIComponent(bq || String(currentQuestion || '').slice(0, 30));
+    h += '<div class="loop__block loop__web">';
+    h += '<div class="loop__webtop"><div class="loop__bt">联网搜索类似案例 <span>去公开信息里找真实发生过、和这次相似的事</span></div>' +
+      '<button type="button" class="loop__webbtn" data-action="loopWebSearch"' + (ws.state === 'loading' ? ' disabled' : '') + '>' +
+      (ws.state === 'loading' ? '搜索中…' : '联网搜索类似案例') + '</button></div>';
+    if (ws.state === 'loading'){
+      h += '<p class="loop__none">正在网上找相似的真实案例，稍等一下…</p>';
+    } else if (ws.state === 'done'){
+      if (ws.items && ws.items.length){
+        h += '<p class="loop__webq">搜的是「' + esc(ws.query || bq) + '」，找到 ' + ws.items.length + ' 条：</p>';
+        h += '<ul class="loop__webres">';
+        ws.items.forEach(function(it){
+          h += '<li class="loop__webres-item">' +
+            '<a class="loop__webres-title" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(it.title) + '</a>' +
+            '<span class="loop__webres-src">' + esc(it.source || '网页') + '</span>' +
+            (it.snippet ? '<p class="loop__webres-snip">' + esc(it.snippet) + '</p>' : '') +
+            '</li>';
+        });
+        h += '</ul>';
+      } else {
+        h += '<p class="loop__none">' + esc(ws.error || '这次没搜到贴得上的公开案例，可以换个关键词自己去浏览器搜。') + '</p>';
+      }
+    }
+    h += '<div class="loop__weblinks"><span>也可以直接去搜：</span>' +
+      '<a href="https://www.bing.com/search?q=' + encQ + '" target="_blank" rel="noopener noreferrer">必应</a>' +
+      '<a href="https://www.baidu.com/s?wd=' + encQ + '" target="_blank" rel="noopener noreferrer">百度</a></div>';
+    h += '</div>';
 
     h += '<div class="loop__block"><div class="loop__bt">这次抓到的反例</div>';
     if (!accepted.length && !rejected.length){

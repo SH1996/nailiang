@@ -359,16 +359,6 @@ function Viz(){
 
     var h = '<div class="viz-card">';
 
-    // 换一条路看
-    h += '<div class="chain-pick" role="tablist" aria-label="换一条路看">';
-    paths.forEach(function(x, i){
-      h += '<button type="button" class="chain-pick__item' + (i === focusIdx ? ' is-active' : '') +
-           '" role="tab" aria-selected="' + (i === focusIdx ? 'true' : 'false') + '"' +
-           ' data-action="chainFocus" data-index="' + i + '">' +
-           '<b>' + esc(x.id) + '</b><span>' + esc(shorten(x.t, 9)) + '</span></button>';
-    });
-    h += '</div>';
-
     var aiC = (result.__ai && result.__ai.chain) || null;
     var risk = result.risks && result.risks[focusIdx];
     if (aiC && aiC.leads && aiC.leads[focusIdx]){
@@ -419,10 +409,12 @@ function Viz(){
 
   /* ---------- 4. 三情景卡片 ----------
      乐观/中性/悲观，概率来自情景引擎基于脆弱度的推导 */
-  this.scenarioBoard = function(sc, result){
+  this.scenarioBoard = function(sc, result, focusIdx){
     if (!sc || !result || !Array.isArray(result.paths)) return '';
     var h = '<div class="viz-card">';
-    var aiSc = (result && result.__ai && result.__ai.scenario) || null;
+    var isBase = (typeof focusIdx !== 'number') || !result.prob || focusIdx === result.prob.bestIdx;
+    var aiSc = (isBase && result && result.__ai && result.__ai.scenario) || null;
+    h += '<p class="scen-scope">看这条路的三种局面：<b>' + esc(sc.baseId || '?') + '</b> · ' + esc(shorten(sc.baseTitle || '', 22)) + '</p>';
     h += '<p class="viz-card__hint">' + esc(aiSc && aiSc.hint ? aiSc.hint : voice.scenarioHint(sc, result)) + '</p>';
     h += '<div class="scen-grid">';
     sc.scenarios.forEach(function(s){
@@ -679,6 +671,7 @@ function Viz(){
           '<span class="life__tier">' + esc(x.lvName) + '</span>' +
           (x.rel ? '<span class="life__tag">跟这次有关</span>' : '') +
           (x.special ? '<span class="life__tag life__tag--sp">特殊情况</span>' : '') +
+          (x.custom ? '<span class="life__tag life__tag--mine">手动补充</span>' : '') +
         '</div>' +
         '<div class="life__meta"><span class="life__stage">' + esc(x.stageName) + '</span>' +
           (showWhen && x.when ? '<span class="life__when">' + esc(x.when) + '</span>' : '') +
@@ -755,6 +748,9 @@ function Viz(){
       '<div class="life__stat"><span>当前档位</span><strong>' + esc(fmtInt(L.items.length)) + ' 笔</strong></div>' +
       '<div class="life__stat"><span>跟这次有关</span><strong>' + esc(L.nRel) + ' 笔</strong></div>' +
       '</div>';
+
+    /* 手动补充的大账：添加 / 编辑后自动并入总账 */
+    h += '<div id="lifeMine"></div>';
 
     /* 花钱等级：轻 / 中 / 重 / 巨 */
     h += '<div class="life__tiers" aria-label="按花钱等级分">';

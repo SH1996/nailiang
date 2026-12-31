@@ -1,6 +1,6 @@
 /* ===== ui/06-run.js · 开始推演、过渡动画、视角状态机与预取 ===== */
   /* ---------- 开始推演 ---------- */
-  function startAnalysis(question){
+  function startAnalysis(question, opts){
     /* 空输入曾经静默失败：按钮像坏了一样。先明确提示，再聚焦输入框。 */
     if (!question || !String(question).trim()){
       var pe = $('promptError');
@@ -12,6 +12,11 @@
 
     currentQuestion = question;
     currentExtras = collectExtras();
+    if (opts && Array.isArray(opts.extra) && opts.extra.length) currentExtras = currentExtras.concat(opts.extra);
+    if (!(opts && opts.keepTune)){
+      tuneNotes = ''; tuneVars = []; tuneApplied = false;
+    }
+    loopSearch = { state:'idle', query:'', items:[], error:'', q:'' };
     resetChess();
     var ctaReset = $('chessCta'); if (ctaReset) ctaReset.hidden = true;
     rememberQuestion(question, mode);
@@ -103,7 +108,6 @@
     /* 回填最近推演的快照结论；本地与 AI 两条路径都会走到这里 */
     var sv = snapshotVerdictText(lastResult);
     if (sv && currentQuestion) updateRecentVerdict(currentQuestion, sv, mode);
-    renderJumpBar();
     /* 自动写入云端历史（仅当用户在设置里配了 Token） */
     var full = buildShareText();
     cloudAppend(currentQuestion, full || sv, mode);
@@ -152,15 +156,10 @@
   /* ---------- 报告外壳：视角名只在选中的 chip 上出现一次 ---------- */
   function setReportShell(meta, st){
     if (!reportTitle) return;
-    if (mode === 'ai'){
-      /* 标题固定叫「报告」，不再把视角名重复成小节标题；
-         视角说明与生成进度分别由 lensHint / lensStatus 承担。 */
-      reportTitle.textContent = '全局看一遍';
-      reportSub.textContent = '';
-    } else {
-      reportTitle.textContent = '全局看一遍';
-      reportSub.textContent = '几条路各是什么，以及最稳妥的那条怎么一步步走。';
-    }
+    reportTitle.textContent = '全局总结';
+    reportSub.textContent = mode === 'ai'
+      ? '几条路怎么排、代价在哪、今天做什么、什么会改变答案，都收在这一节里。'
+      : '几条路各是什么、怎么走，以及代价 / 清单 / 试算 / 推导，都收在这一节里。';
   }
 
   function renderReportForLens(){

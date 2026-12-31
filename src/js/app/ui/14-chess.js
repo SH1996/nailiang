@@ -321,21 +321,19 @@
     if (feed) feed.scrollTop = feed.scrollHeight;
   }
 
+  /* 对弈已并入结果页的「推演与对弈」一节：点击入口只滚到棋盘，不再切页 */
   function openChess(){
     if (!currentQuestion) return;
     if (chess.question && chess.question !== currentQuestion){
       chessResetAll();
     }
     if (!chess.question) chess.question = currentQuestion;
-    showView('chess');
-    if (typeof closeNav === 'function') closeNav();
-    if (fabNav) fabNav.hidden = true;
     renderChess();
+    scrollToSection('chessBlock');
   }
 
   function chessBack(){
-    showView('result');
-    if (fabNav) fabNav.hidden = false;
+    scrollToSection('secReport');
     updateChessCta();
   }
 

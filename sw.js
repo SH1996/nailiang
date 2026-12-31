@@ -10,14 +10,14 @@
    ============================================================ */
 'use strict';
 
-var VERSION = 'f4273341f9';
+var VERSION = 'bfbd57ed71';
 var CACHE = 'nailiang-' + VERSION;
 var CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './dict.js?v=f4273341f9',
-  './life.js?v=f4273341f9',
+  './dict.js?v=bfbd57ed71',
+  './life.js?v=bfbd57ed71',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png'
