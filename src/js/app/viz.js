@@ -63,8 +63,11 @@ function Viz(){
     }
 
     /* 为什么：两三句短话，不堆数字 */
+    var whyLead = tie ? '它和第二名几乎打平'
+      : (gap <= 9 ? '它只比第二名高一点'
+        : (gap <= 15 ? '它比第二名稳一些，但不是压倒性的' : '它比第二名领先不少'));
     h += '<ul class="verdict__why">';
-    h += '<li>它' + esc(gw.short) + (tie ? '。先别急着定下来。' : '。') + '</li>';
+    h += '<li>' + esc(whyLead) + (tie ? '。先别急着定下来。' : '。') + '</li>';
     if (aiV && aiV.note){
       h += '<li>' + esc(aiV.note) + '</li>';
     } else {
@@ -95,9 +98,13 @@ function Viz(){
       if (sRisk && sRisk.dims){
         Object.keys(sRisk.dims).forEach(function(k){ if (sRisk.dims[k] > sv){ sv = sRisk.dims[k]; sk = k; } });
       }
-      h += '<div class="verdict__stay">不做的账：<b>' + esc(shorten(stay.t, 16)) + '</b> 也有代价' +
-        (sk ? '——最吃亏的地方是容易' + esc(say.cost(sk)) : '') + '。' +
-        (stayIsBest ? '「不动」本身也是一种选择，别把它当成没选。' : '') + '</div>';
+      if (stayIsBest){
+        h += '<div class="verdict__stay">不做的账也要算清：你选的<b>' + esc(shorten(stay.t, 16)) + '</b> 也有代价' +
+          (sk ? '——最吃亏的地方是容易' + esc(say.cost(sk)) : '') + '。「不动」本身也是一种选择，别把它当成没选。</div>';
+      } else {
+        h += '<div class="verdict__stay">不做的账：<b>' + esc(shorten(stay.t, 16)) + '</b> 也有代价' +
+          (sk ? '——最吃亏的地方是容易' + esc(say.cost(sk)) : '') + '。</div>';
+      }
     }
 
     /* 补充三问：让你看见「你填的确实被算进去了」 */
@@ -131,10 +138,18 @@ function Viz(){
         if (typeof av === 'number') dif = Math.max(dif, Math.abs(v - av));
       });
       var sameBest = echo.localBestIdx === result.prob.bestIdx;
-      h += '<div class="verdict__echo"><b>第二意见 · 本地模型</b>：它和 AI 的判断' +
-        (dif <= 8 ? '基本一致。'
-          : (sameBest ? '排出来的第一名相同，只是把握大小不同——这道题对假设比较敏感。'
-            : '连第一名都不一样——这道题对假设很敏感，别只看一个数。')) + '</div>';
+      if (echo.aligned === false){
+        /* AI 重写了四条路，两边编号对不上：直接说本地更看好哪条，不硬比第一名 */
+        h += '<div class="verdict__echo"><b>第二意见 · 本地模型</b>：它单独算了一遍，更看好「' +
+          esc(shorten(echo.localBestTitle || '', 22)) + '」' +
+          (typeof echo.localBestP === 'number' ? '（' + echo.localBestP + '%）' : '') +
+          '。AI 重排了四条路，两边的分法不同，当个参照。</div>';
+      } else {
+        h += '<div class="verdict__echo"><b>第二意见 · 本地模型</b>：它和 AI 的判断' +
+          (dif <= 8 ? '基本一致。'
+            : (sameBest ? '排出来的第一名相同，只是把握大小不同——这道题对假设比较敏感。'
+              : '连第一名都不一样——这道题对假设很敏感，别只看一个数。')) + '</div>';
+      }
     }
 
     /* 数字全部收进折叠：想看再点开 */
@@ -465,8 +480,11 @@ function Viz(){
       h += '<b>先弄清这件事：' + esc(top.label) + '</b>' +
            '<span>它一变，答案就跟着换。这是最该先去弄清楚的一件事。</span>';
     } else {
+      var basePath = null;
+      result.paths.forEach(function(pp){ if (pp.id === sens.baseBestId) basePath = pp; });
       h += '<b>答案比较稳</b>' +
-           '<span>不管哪件事变了，最稳妥的做法都还是 ' + esc(sens.baseBestId) + '，只是把握大小会变。</span>';
+           '<span>不管哪件事变了，最稳妥的做法都还是「' +
+           esc(basePath ? shorten(basePath.t, 18) : sens.baseBestId) + '」，只是把握大小会变。</span>';
     }
     h += '</div>';
 

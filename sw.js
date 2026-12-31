@@ -10,13 +10,13 @@
    ============================================================ */
 'use strict';
 
-var VERSION = '9dd9425de7';
+var VERSION = 'bdd8715a3a';
 var CACHE = 'nailiang-' + VERSION;
 var CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './dict.js?v=9dd9425de7',
+  './dict.js?v=bdd8715a3a',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png'

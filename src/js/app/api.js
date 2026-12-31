@@ -150,10 +150,10 @@ function AIBridge(){
         if (res.ok) return res;
         return res.text().then(function(txt){
           /* 400 且是在挑 max_tokens / response_format 的毛病：去掉该字段自动重发一次，不打扰用户 */
-          if (res.status === 400){
+          if (res.status === 400 || res.status === 422){
             var strip = '';
             if (pl.max_tokens && /max_tokens/i.test(txt)) strip = 'max_tokens';
-            else if (pl.response_format && /response_format|json_object|json mode/i.test(txt)) strip = 'response_format';
+            else if (pl.response_format && /response_format|json_object|json mode|json\s*模式|不支持.*json/i.test(txt)) strip = 'response_format';
             if (strip){
               var pl2 = {};
               Object.keys(pl).forEach(function(k){ if (k !== strip) pl2[k] = pl[k]; });

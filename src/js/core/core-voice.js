@@ -290,7 +290,9 @@ function Triage(){
 
     // 分诊：至多收 2 节，且只收分数明显偏低的；报告与概率永远不静默
     var quietCandidates = items.filter(function(x){
-      return x.key !== 'report' && x.key !== 'prob' && x.key !== 'chain' && x.score < 58;
+      /* 报告、概率、往后几步、今天做什么 这四节永远不收起：
+         用户最需要的就是「现在做什么」，不能因为分数低就藏起来 */
+      return x.key !== 'report' && x.key !== 'prob' && x.key !== 'chain' && x.key !== 'signals' && x.score < 58;
     }).sort(function(x, y){ return x.score - y.score; });
 
     var quietMap = {};

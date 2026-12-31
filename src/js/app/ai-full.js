@@ -36,7 +36,14 @@ function AiFull(){
   }
   function num(v){
     if (v === null || v === undefined || v === '') return null;
-    var n = Number(v);
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    /* 模型常把数字写成 "22%"、"约 22 个点"、全角数字：能读出一个数就收下 */
+    var s = String(v)
+      .replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[－−]/g, '-').replace(/\s+/g, '');
+    var m = s.match(/-?\d+(?:\.\d+)?/);
+    if (!m) return null;
+    var n = Number(m[0]);
     return isFinite(n) ? n : null;
   }
   function argmax(arr){
@@ -59,8 +66,9 @@ function AiFull(){
   }
   function byId(list, id, idx){
     if (!Array.isArray(list)) return null;
+    var want = String(id == null ? '' : id).trim().toUpperCase();
     for (var i = 0; i < list.length; i++){
-      if (list[i] && list[i].id === id) return list[i];
+      if (list[i] && String(list[i].id == null ? '' : list[i].id).trim().toUpperCase() === want) return list[i];
     }
     return list[idx] || null;
   }
@@ -237,7 +245,7 @@ function AiFull(){
       '',
       '硬性要求（按重要程度排序）：',
       '1. sens.knobs 正好 4 个，由你按这个问题挑：必须是「一变就影响结论」的四个真实假设（钱够不够、对方态度、时间、市场或身体条件……），不要硬套「现金缓冲」；id 用短的小写英文（如 buffer / market / health / support，四个各不相同），按影响力从大到小排。每个 base 必须原样照抄上方给出的四个概率；low / high 是把它推到最不利 / 最有利一端的分布（4 个整数、合计 100）；lowBest / highBest 是两端排第一的那条路（A~D）。',
-      '2. triage 的 8 节各写一句 ≤30 字的理由，必须引用这次的具体数字或用户原话；focus:false 的最多 2 节（report、prob 必须为 true；chain 一律 focus:true，页面会把三种情况画成一棵树）。',
+      '2. triage 的 8 节各写一句 ≤30 字的理由，必须引用这次的具体数字或用户原话；radar 讲最可能那条路最吃紧的代价（页面默认展示它）；signals 讲今天第一件事；focus:false 的最多 2 节（report、prob 必须为 true；chain 一律 focus:true，页面会把三种情况画成一棵树）。',
       '3. followups 写 3 条用户视角的口语追问，每条 ≤22 字，指向一个具体数字、假设或最坏情景；不要泛泛地问「我该怎么办」。',
       '4. insight.steps 正好 4 步，每步 title ≤12 字、text ≤60 字，用大白话覆盖：读懂问题、参照经验、怎么算的、有多可信；不堆术语。',
       '5. 严格按标注的字数上限，整段 JSON 控制在 1000 字以内。',

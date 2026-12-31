@@ -97,13 +97,23 @@
     return list;
   }
   var navActiveId = 'verdictCard';
+  /* 正文小节从 01 开始编号（结论卡不算小节）：胶囊的编号跟正文保持一致，
+     结论卡记作 00，其余按可见小节依次 01、02……，不再整体比正文大一号。 */
+  function jumpNo(list, idx){
+    if (list[idx] && list[idx].id === 'verdictCard') return '00';
+    var n = 0;
+    for (var i = 0; i <= idx; i++){
+      if (list[i] && list[i].id !== 'verdictCard') n++;
+    }
+    return ('0' + n).slice(-2);
+  }
   function renderJumpBar(){
     if (!fabNav) return;
     var list = jumpList();
     var h = '';
     list.forEach(function(s, i){
       h += '<button type="button" class="fab-item" data-action="navPick" data-target="' + s.id + '">' +
-           '<span class="fab-item__n">' + ('0' + (i + 1)).slice(-2) + '</span>' +
+           '<span class="fab-item__n">' + jumpNo(list, i) + '</span>' +
            '<span class="fab-item__t">' + s.label + '</span></button>';
     });
     if (fabList) fabList.innerHTML = h;
@@ -115,7 +125,7 @@
     var list = jumpList();
     var idx = 0;
     for (var i = 0; i < list.length; i++){ if (list[i].id === id){ idx = i; break; } }
-    if (fabNum) fabNum.textContent = ('0' + (idx + 1)).slice(-2);
+    if (fabNum) fabNum.textContent = jumpNo(list, idx);
     if (fabName) fabName.textContent = (list[idx] && list[idx].label) || '';
     if (fabList){
       var items = fabList.querySelectorAll('.fab-item');

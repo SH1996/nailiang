@@ -90,6 +90,11 @@
 
   /* ---------- 一次结果可渲染 ---------- */
   function afterResultReady(){
+    /* 变化树与代价雷达默认落在最可能的那条路上（AI 会重排四条路，最可能的不一定是 A） */
+    if (lastResult && lastResult.prob && typeof lastResult.prob.bestIdx === 'number'){
+      chainFocus = lastResult.prob.bestIdx;
+      radarFocus = lastResult.prob.bestIdx;
+    }
     renderAllViz();
     renderVerdict();
     /* 回填最近推演的快照结论；本地与 AI 两条路径都会走到这里 */
@@ -229,21 +234,27 @@
         if (!st.chat) st.chat = [];
         st.chat.push({ role:'assistant', content:st.text });
         if (isPrimary){
-          running = false;
-          stopBtn.hidden = true;
-          topProgress.classList.add('u-hidden');
+          var aiStill = !!(mode === 'ai' && aiState && !aiState.settled);
           primaryBridge = null;
-          if (st.text.trim()) setStatus('推演完成 · ' + (meta ? meta.label : 'AI'), 'done');
-          else setStatus('已结束，但没有内容', 'stopped');
+          if (aiStill){
+            /* 其余几节还在补：别急着说「推演完成」，进度和停止按钮都留着 */
+            if (st.text.trim()) setStatus('报告已好，其余几节还在补…');
+          } else {
+            running = false;
+            stopBtn.hidden = true;
+            topProgress.classList.add('u-hidden');
+            if (st.text.trim()) setStatus('推演完成 · ' + (meta ? meta.label : 'AI'), 'done');
+            else setStatus('已结束，但没有内容', 'stopped');
+          }
         }
         if (id === lens) renderReportForLens();
         renderLensGrid();
-        if (isPrimary) prefetchRest();
-        if (isPrimary && aiState && !aiState.settled) stopBtn.hidden = false;
+        if (isPrimary && !(mode === 'ai' && aiState && !aiState.settled)) prefetchRest();
         if (onFinish) onFinish();
       },
       onError: function(info){
         st.bridge = null;
+        var aiStillErr = !!(mode === 'ai' && aiState && !aiState.settled);
         if (info.type === 'abort'){
           running = false;
           stopBtn.hidden = true;
@@ -251,6 +262,11 @@
           primaryBridge = null;
           if (isPrimary) setThinkChip('');
           st.state = st.text.trim() ? 'done' : 'idle';
+          /* 报告还没吐字就被停掉：别留下空白，直接摆这份问题对应的本地报告 */
+          if (!st.text.trim() && mode === 'ai' && id === 'full' && lastResult && lastResult.markdown){
+            st.state = 'done';
+            st.text = lastResult.markdown;
+          }
           if (st.text.trim() && !st.chat.some(function(m){ return m.role === 'assistant' && m.content === st.text; })){
             st.chat.push({ role:'assistant', content:st.text });
           }
@@ -261,20 +277,25 @@
         }
         st.state = 'error';
         st.err = info;
-        if (isPrimary) setThinkChip('');
+        if (isPrimary && !aiStillErr) setThinkChip('');
         if (id === lens){
           paneReport.innerHTML = '<div class="report-err">这个视角没生成成功：' + esc(info.title) +
             '<br><span>点一下上面的「' + esc(meta ? meta.label : '') + '」可以重试；也可以先看别的视角。</span></div>';
           copyBtn.hidden = true;
           if (exportBtn) exportBtn.hidden = copyBtn.hidden;
         }
+        primaryBridge = null;
         if (isPrimary){
-          running = false;
-          stopBtn.hidden = true;
-          topProgress.classList.add('u-hidden');
-          primaryBridge = null;
-          setStatus('出错了', 'error');
-          showError(info);
+          if (!aiStillErr){
+            running = false;
+            stopBtn.hidden = true;
+            topProgress.classList.add('u-hidden');
+            setStatus('出错了', 'error');
+            showError(info);
+          } else {
+            /* 报告没写成，但另外两步还在补；等它们回来再收尾，不弹全屏报错打断 */
+            setStatus('报告没写成，其余几节还在补…', 'error');
+          }
         }
         renderLensGrid();
         if (onFinish) onFinish();

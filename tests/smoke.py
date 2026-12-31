@@ -485,19 +485,31 @@ async def main():
           chips: [...document.querySelectorAll('.followup-chip')].map(x => x.textContent),
           echo: (document.querySelector('.verdict__echo') || {}).textContent || '',
           facts: (document.querySelector('.verdict__facts') || {}).textContent || '',
+          chainActive: (document.querySelector('#pane-chain .chain-pick__item.is-active b') || {}).textContent || '',
+          radarActive: (document.querySelector('#pane-radar .radar__chip.is-active') || {}).textContent || '',
+          stopShown: !document.getElementById('stopBtn').hidden,
+          jumpNos: [...document.querySelectorAll('#fabList .fab-item__n')].map(x => x.textContent),
+          jumpNames: [...document.querySelectorAll('#fabList .fab-item__t')].map(x => x.textContent),
           csp: window.__csp
         })""")
         check("AI 模式结论由 AI 生成（标题/结论句/数字）",
               h["headline"] == "先别裸辞，用三个月接单验证再走" and h["prob"].startswith("44") and
               "AI" in h["srcNote"], (h["headline"], h["prob"], h["srcNote"]))
         check("8 节来源全部标「AI 生成」", len(h["srcs"]) == 8 and all(x == "AI 生成" for x in h["srcs"]), h["srcs"])
-        check("AI 模式同时给出本地第二意见（并标出差异）",
-              "第二意见 · 本地模型" in h["echo"] and ("基本一致" in h["echo"] or "不一样" in h["echo"]), h["echo"][:60])
+        check("AI 模式同时给出本地第二意见（重排后按标题对齐，对不上就说本地更看好哪条）",
+              "第二意见 · 本地模型" in h["echo"] and "更看好「先不辞，业余先接一单」" in h["echo"] and
+              "两边的分法不同" in h["echo"], h["echo"][:80])
         check("概率/概率说明由 AI 生成", "8 万存款" in h["probHint"] and "先稳住主业业余试单" in h["pnames"], (h["probHint"], h["pnames"]))
         check("情景/推演/风险/清单由 AI 生成",
-              "走 B 这条路" in h["scHint"] and "立刻辞职：代价高" in h["chLead"] and
-              "第 4 步才需要" in h["chFoot"] and "财务和可逆" in h["radarHint"] and "先做今天那一件" in h["sigHint"],
+              "走 B 这条路" in h["scHint"] and "先稳住主业：代价中" in h["chLead"] and
+              "第 4 步才需要" in h["chFoot"] and "最吃紧的是时间" in h["radarHint"] and "先做今天那一件" in h["sigHint"],
               (h["scHint"][:20], h["chLead"][:20], h["radarHint"][:20], h["sigHint"][:20]))
+        check("AI 重排四条路后，往后几步与代价雷达默认落在最可能的那条路（B）",
+              h["chainActive"] == "B" and h["radarActive"].startswith("B"), (h["chainActive"], h["radarActive"]))
+        check("AI 全部生成完后不再留着「停止」按钮", h["stopShown"] is False, h["stopShown"])
+        check("章节胶囊编号与正文小节号对齐（结论 00、全局 01、怎么想的 08）",
+              h["jumpNos"][:3] == ["00", "01", "02"] and
+              h["jumpNos"][h["jumpNames"].index("怎么想的")] == "08", list(zip(h["jumpNos"], h["jumpNames"])))
         check("敏感性与内核由 AI 生成",
               h["sensTitle"] == "结论最怕「现金缓冲」偏薄" and "不是新预测" in h["sensFoot"] and
               "8 万存款和没稳定客户" in h["insLead"], (h["sensTitle"], h["sensFoot"], h["insLead"]))
@@ -1419,6 +1431,23 @@ async def main():
         check("宽松解析全站共用：深挖半个字符串补回", (loose["note"] or "").startswith("怕现"), loose)
         check("可视化库对空结果不抛异常", loose["safe"], loose)
         check("保本算账拒绝负数输入（钳制为 0）", loose["shopOk"] and loose["beDay"] >= 0 and loose["vol"] == 0, loose)
+
+        pct = await page.evaluate("""() => {
+          const q = '我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。';
+          const ps = [22,44,18,16];
+          const base = { result: {
+            paths: ps.map((v,i)=>({id:'ABCD'[i], t:'草稿路'+i, p:v})),
+            prob: { bestIdx:1, posteriors:ps.slice(), priors:[25,25,25,25] },
+            analysis: { question:q, domain:'career', domainName:'职业与事业' }
+          }, scenario:null, sens:null };
+          const C = { facts:['存款 8 万'], verdict:{headline:'先稳住主业再试单', path:'先稳住主业再试单', note:'8 万存款撑着', honest:'x', tags:[{k:'代价',v:'中'},{k:'第二名',v:'A 20%'}]},
+            paths: ps.map((v,i)=>({id:'abcd'[i], t:'测试路'+i, p:(v+'%')})),
+            prob: { hint:'hint', rows: ps.map((v,i)=>({id:'abcd'[i], prior:'25%', post:(v+'%')})) } };
+          const m = new AiFull().merge(C, null, null, base);
+          const sum = (m.result.prob.posteriors||[]).reduce((a,b)=>a+b,0);
+          return { ok: m.anyAi, sum: sum, titles: m.result.paths.map(x=>x.t), src: m.result.__ai && m.result.__ai.srcNote };
+        }""")
+        check("AI 把概率写成 '22%'、id 写成小写也能收下", pct["ok"] and pct["sum"] == 100 and pct["titles"][0].startswith("测试路"), pct)
 
         # 弹层焦点：打开设置焦点进入，Escape 关闭后归还
         await page.evaluate("() => document.querySelector('[data-action=\"settings\"]').click()")

@@ -175,10 +175,19 @@
           var stAbort = aiState;
           aiState = null;
           stAbort.bridges.forEach(function(b){ try { b.abort(); } catch (e) {} });
-          applyAiMerge(aiFull.merge(null, null, null, aiBase));
-          /* 停在第 1 步（定结论）还没回来时，报告镜头还没起笔：补一个本地口径的报告 */
-          if (mode === 'ai' && lens === 'full' && (!lensStore['full'] || lensStore['full'].state === 'idle')){
-            startLens('full', true);
+          /* 已经回来的第 1 步结论别丢：停在第 2/3 步时仍保留 AI 的四条路与判断 */
+          applyAiMerge(aiFull.merge(stAbort.C, stAbort.O, stAbort.M, aiBase));
+          /* 报告镜头还没起笔或还没出字：直接摆本地报告，不再替用户悄悄发一个新请求 */
+          if (mode === 'ai' && lens === 'full'){
+            var stFull = lensState('full');
+            if (stFull.state === 'idle' || !stFull.text.trim()){
+              stFull.state = 'done';
+              stFull.text = (lastResult && lastResult.markdown) || '';
+              stFull.chat = [];
+              stFull.err = null;
+              renderLensGrid();
+              renderReportForLens();
+            }
           }
         }
         running = false;

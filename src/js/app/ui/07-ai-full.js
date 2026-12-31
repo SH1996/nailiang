@@ -133,19 +133,22 @@
     if (!st || !aiBase) return;
     var merged = aiFull.merge(st.C, st.O, st.M, aiBase);
     applyAiMerge(merged);
+    var lst = lensStore[lens];
+    var lensBusy = !!(lst && lst.state === 'streaming');
     if (!merged.anyAi){
       setStatus('AI 没有返回可用结果 · 已回退本地内核', 'error');
+    } else if (lensBusy){
+      setStatus('AI 各节已生成，报告还在写…');
     } else {
-      var lst = lensStore[lens];
-      if (lst && lst.state === 'streaming'){
-        setStatus('AI 各节已生成，报告还在写…');
-      } else {
-        setStatus(merged.fallbacks.length ? 'AI 已生成（部分回退本地）' : 'AI 已生成全部环节 · 可继续追问', 'done');
-      }
+      setStatus(merged.fallbacks.length ? 'AI 已生成（部分回退本地）' : 'AI 已生成全部环节 · 可继续追问', 'done');
       aiFullCacheSet(st.q, { C: st.C, O: st.O, M: st.M });
+      /* 报告已好或没在写：整个推演到此真正结束，收起进度与停止按钮 */
+      running = false;
+      stopBtn.hidden = true;
+      topProgress.classList.add('u-hidden');
+      setThinkChip('');
+      if (typeof prefetchRest === 'function') prefetchRest();
     }
-    var lst = lensStore[lens];
-    if (!(lst && lst.state === 'streaming')) setThinkChip('');
   }
 
   function applyAiMerge(m){
@@ -159,13 +162,36 @@
     aiSectionFallback = {};
     (m.fallbacks || []).forEach(function(k){ aiSectionFallback[k] = true; });
     aiAny = !!m.anyAi;
-    /* 第二意见：本地模型独立算过一遍，把两组数字的差摆出来 */
+    /* 第二意见：本地模型独立算过一遍。
+       AI 会重写四条路，两边的一条路不一定落在同一个编号上：
+       先比较两边第一名的标题是不是同一件事，对不上就只摆本地更看好哪条，不硬说「第一名不同」。 */
     if (m.result && aiBase && aiBase.result && aiBase.result.prob){
       var lp = aiBase.result.prob, lpaths = aiBase.result.paths || [];
+      function normTitle(x){ return String(x || '').replace(/[，,。；;、！!？?：:\s「」“”"']/g, ''); }
+      function bigrams(x){
+        var out = {};
+        for (var i = 0; i < x.length - 1; i++) out[x.slice(i, i + 2)] = 1;
+        return out;
+      }
+      function titleDice(a, b){
+        a = normTitle(a); b = normTitle(b);
+        if (!a || !b) return 0;
+        if (a === b) return 1;
+        var ba = bigrams(a), bb = bigrams(b), inter = 0, na = 0, nb = 0, k;
+        for (k in ba) { na++; if (bb[k]) inter++; }
+        for (k in bb) nb++;
+        return (na + nb) ? (2 * inter / (na + nb)) : 0;
+      }
+      var lBest = lpaths[lp.bestIdx] || null;
+      var aiBest = (m.result.paths && m.result.prob) ? m.result.paths[m.result.prob.bestIdx] : null;
+      var sameTitle = lBest && aiBest ? titleDice(lBest.t, aiBest.t) >= 0.34 : false;
       m.result.__localEcho = {
         localIds: lpaths.map(function(x){ return x.id; }),
         localPosteriors: (lp.posteriors || []).slice(),
-        localBestIdx: lp.bestIdx
+        localBestIdx: lp.bestIdx,
+        localBestTitle: lBest ? lBest.t : '',
+        localBestP: (lp.posteriors && typeof lp.posteriors[lp.bestIdx] === 'number') ? lp.posteriors[lp.bestIdx] : null,
+        aligned: sameTitle
       };
     }
     afterResultReady();
