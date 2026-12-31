@@ -191,9 +191,9 @@ function LifeLedger(){
     ['social','自己交社保医保','work',1,4,45,'辞职 离职 裸辞 自由职业 社保 医保 断缴 自己交 灵活就业 五险','断了要补，自己交一个月一千多',26,0],
     ['upskill','技能培训与考证','work',0.5,3,52,'转行 培训 考证 学技能 课程 进修 换赛道 学习 证书','想转行先交学费，考完才算数',18,0],
     ['side_gig','副业试错成本','work',0.2,2,40,'副业 兼职 自由职业 接单 试水 摆摊 试单 自媒体','先用小钱试单，别一上来就砸大钱',22,0],
-    ['startup_cap','创业或开店本金','work',8,50,20,'创业 开店 摆摊 合伙 加盟 入伙 做生意 启动 启动资金','房租装修进货押金，一次投下去',38,1],
-    ['startup_loss','创业失败亏掉的钱','work',5,40,14,'创业 开店 摆摊 合伙 加盟 亏损 失败 生意 赔','最坏不是不赚，是本钱回不来',34,1],
-    ['shop_rent','店面租金与转让费','work',3,30,16,'开店 店面 租店 转让费 租金 摆摊 加盟 门店','押金转让费装修，开门前先花一笔',38,1],
+    ['startup_cap','创业或开店本金','work',8,50,20,'创业 开店 开一家 开个 开一家店 奶茶店 咖啡店 小店 摆摊 合伙 加盟 入伙 做生意 启动 启动资金','房租装修进货押金，一次投下去',38,1],
+    ['startup_loss','创业失败亏掉的钱','work',5,40,14,'创业 开店 开一家 开个 奶茶店 咖啡店 小店 摆摊 合伙 加盟 亏损 失败 生意 赔','最坏不是不赚，是本钱回不来',34,1],
+    ['shop_rent','店面租金与转让费','work',3,30,16,'开店 开一家 奶茶店 咖啡店 小店 店面 租店 转让费 租金 摆摊 加盟 门店','押金转让费装修，开门前先花一笔',38,1],
     ['relocate','换城市搬迁','work',1,5,42,'搬家 换城市 外地 离开 搬迁 回老家 异地','押金、运费、重新安家，一趟几万',14,0],
     ['invest_loss','投资被套或亏损','work',1,30,44,'投资 股票 基金 理财 亏损 套牢 补仓 入股 闲钱','亏的不只是本金，还有心态',12,0],
     ['betray','合伙翻脸或欠款','work',3,30,16,'合伙 借钱 欠款 担保 借条 入股 翻脸 分红 股份','熟人账最难要，最好先写清楚',26,1],
@@ -487,6 +487,96 @@ function LifeLedger(){
     ['end_keepsake','遗物整理与纪念物','end',0.05,1,30,'遗物 纪念 整理 去世 后事 遗照','整理遗物，请人帮忙也要花钱',0,0]
   ];
 
+  /* ---------- 时间轴：每个阶段大致对应多少岁 ----------
+     用来判断一笔账「离现在有多远」。主列表只留离现在近的账，
+     终老、出生这些隔了几十年的账不再挤到前面。 */
+  var AGE_SPAN = {
+    born:[0,6], school:[6,18], work:[18,26], family:[25,36],
+    kids:[28,45], mid:[38,58], old:[55,82], end:[70,95]
+  };
+  var AGE_WORDS = [
+    [/孩子.{0,3}(结婚|婚房|婚礼|成家)/, 55],
+    [/孩子.{0,3}(上大学|大学|留学|考研)/, 48],
+    [/孩子.{0,3}(上高中|高中|高考)/, 44],
+    [/刚毕业|应届|校招|实习|第一份工作|刚工作|大学毕业/, 23],
+    [/刚结婚|新婚|领证|订婚|结婚|婚礼|彩礼|嫁妆/, 28],
+    [/备孕|怀孕|产检|孕检|月子|待产|生孩子|生娃/, 30],
+    [/孩子.{0,2}上幼儿园|孩子.{0,2}幼儿园|带娃/, 33],
+    [/孩子.{0,2}上小学|孩子.{0,2}小学|学区房/, 36],
+    [/孩子.{0,2}上初中|孩子.{0,2}初中/, 41],
+    [/孩子.{0,2}上高中|孩子.{0,2}高中/, 44],
+    [/孩子.{0,2}上大学|孩子.{0,2}大学|孩子.{0,2}留学/, 48],
+    [/退休|退休金/, 62],
+    [/奔三|三十出头/, 31],
+    [/奔四|四十出头/, 41],
+    [/奔五|五十出头/, 51],
+    [/奔六|六十出头/, 61]
+  ];
+  /* 问题里没提年龄、也没对上账时，按主题猜这个人大概处在哪一段 */
+  var TOPIC_STAGE = [
+    ['kids',   /生孩子|生娃|怀孕|备孕|月子|育儿|带娃|奶粉|孩子|儿子|女儿|幼儿园|小学|学区房|补习|二胎|托育/],
+    ['family', /结婚|婚礼|彩礼|嫁妆|订婚|领证|相亲|对象|恋爱|买房|房贷|装修|买车|搬家/],
+    ['work',   /辞职|离职|裸辞|跳槽|换工作|工作|上班|工资|加班|副业|失业|裁员|实习|毕业|应届|校招|打工|老板|同事/],
+    ['mid',    /中年|转行|创业|开店|合伙|生意|投资|理财|保险|体检|父母|老人/],
+    ['old',    /养老|退休|退休金|晚年|养生|广场舞/],
+    ['end',    /去世|丧事|葬礼|后事|墓地|临终/],
+    ['school', /高考|考研|留学|上大学|学费|读书|专业|志愿/],
+    ['born',   /产检|孕期|试管婴儿|新生儿/]
+  ];
+
+  function stageMid(id){
+    var s = AGE_SPAN[id] || [30, 45];
+    return Math.round((s[0] + s[1]) / 2);
+  }
+  function ageInfoOf(question){
+    var q = String(question || '');
+    var re = /(\d{2})\s*岁/g, m, other = null, own = null;
+    var kin = /(?:妈|爸|母|父|老婆|老公|爱人|对象|岳|婆|公|爷|奶|外婆|外公|孩子|儿子|女儿|娃|宝宝|哥|姐|弟|妹|他|她|朋友|同事|同学|领导|老师)/;
+    while ((m = re.exec(q))){
+      var n = Number(m[1]);
+      if (n < 1 || n > 100) continue;
+      var pre = q.slice(Math.max(0, m.index - 4), m.index);
+      if (kin.test(pre)){ if (other == null) other = n; continue; }
+      if (n >= 14 && n <= 88 && own == null) own = n;
+    }
+    if (own != null) return { age: own, src: '你说自己 ' + own + ' 岁' };
+    if (other != null){
+      var g = Math.max(22, Math.min(62, other - 28));
+      return { age: g, src: '按家人 ' + other + ' 岁推算你约 ' + g + ' 岁' };
+    }
+    for (var i = 0; i < AGE_WORDS.length; i++){
+      var hit = q.match(AGE_WORDS[i][0]);
+      if (hit) return { age: AGE_WORDS[i][1], src: '按「' + hit[0] + '」推算' };
+    }
+    return { age: null, src: '' };
+  }
+  function topicStageOf(q){
+    for (var i = 0; i < TOPIC_STAGE.length; i++){
+      if (TOPIC_STAGE[i][1].test(q)) return TOPIC_STAGE[i][0];
+    }
+    return '';
+  }
+  /* 一笔账离现在的年龄差：0 = 眼下这几年；dir 表示在前方还是已经过了 */
+  function timeOf(span, age){
+    var sp = span || [30, 45];
+    if (age < sp[0]) return { dist: sp[0] - age, dir: 'ahead' };
+    if (age > sp[1]) return { dist: age - sp[1], dir: 'past' };
+    return { dist: 0, dir: 'now' };
+  }
+  function whenText(dist, dir){
+    if (dist === 0) return '眼下这几年';
+    if (dir === 'ahead') return dist <= 1 ? '一两年内' : '约 ' + dist + ' 年后';
+    return dist <= 2 ? '刚过去' : dist + ' 年前';
+  }
+  /* 精选分：跟这次有关 + 离现在近 + 金额大 + 本来概率高
+     （只用来排主列表，不改变词库里「碰上的可能」） */
+  function pickScore(x, dist){
+    return (x.rel ? 0.55 : 0) +
+      0.50 / (1 + dist / 8) +
+      0.40 * Math.min(1, Math.log(1 + x.hi) / Math.log(121)) +
+      0.08 * x.p / 100;
+  }
+
   function fmtNum(n){
     if (n >= 10) return String(Math.round(n));
     var s = (Math.round(n * 10) / 10).toFixed(1);
@@ -515,11 +605,13 @@ function LifeLedger(){
   /* 词库只解析一次 */
   var BASES = RAW.map(function(r){
     var kw = String(r[6] || '').split(/\s+/).filter(function(x){ return !!x; });
-    return {
+    var b = {
       id: r[0], t: r[1], stage: r[2], stageName: STAGE_NAME[r[2]] || '',
       lo: r[3], hi: r[4], p: r[5], kw: kw, note: r[7] || '',
       add: r[8] || 0, special: !!r[9]
     };
+    b.span = spanOf(b);
+    return b;
   });
   var BASE_BY_ID = {};
   BASES.forEach(function(b){ BASE_BY_ID[b.id] = b; });
@@ -540,15 +632,65 @@ function LifeLedger(){
       id: b.id, t: b.t, stage: b.stage, stageName: b.stageName,
       p: p, pBase: pBase, lv: lv, lvName: LV_NAME[lv], lo: lo, hi: hi,
       costText: costText(lo, hi), note: b.note, rel: rel, special: b.special,
+      span: b.span,
       city: city.id, cityName: city.name, std: std.id, stdName: std.name
     };
   }
 
-  function matchBase(b, q){
-    for (var i = 0; i < b.kw.length; i++){
-      if (q.indexOf(b.kw[i].toLowerCase()) >= 0) return true;
+  /* 每笔账按名目细化的年龄窗口：同一阶段里，「孩子婚房」是 50 岁后的事，
+     「孩子奶粉」是 30 岁前后的事，不能都按一个阶段年龄段算 */
+  function spanOf(b){
+    var t = b.t;
+    /* 学区房、择校是家长视角的账，不是自己上学时的账 */
+    if (/学区房|择校/.test(t)) return [30, 48];
+    if (b.stage === 'kids'){
+      if (/婚房|婚礼|彩礼|嫁妆|结婚/.test(t)) return [52, 62];
+      if (/大学|留学|读研|深造|游学|交换/.test(t)) return [45, 54];
+      if (/创业|买车|工作|租房|待业|生娃|帮衬|孙/.test(t)) return [48, 60];
+      if (/二胎/.test(t)) return [30, 42];
+      if (/奶粉|婴幼儿|童装|童鞋|儿童床|幼儿园|早教|托育|育儿嫂|疫苗|看病|住院|生日会|玩具|重疾|涂氟|窝沟|近视防控|感统|脊柱|青春期|网课|文具|书包|接送|夏令营|研学|考级|乐器|旅行|教育金|延时|心理咨询|近视手术|学习桌/.test(t)) return [30, 45];
+      return [32, 47];
     }
-    return false;
+    if (b.stage === 'family'){
+      if (/离婚|再婚|二婚|重组/.test(t)) return [32, 48];
+      if (/第二套|二套|换房|改善/.test(t)) return [38, 52];
+      if (/老家盖房|老家翻修/.test(t)) return [36, 55];
+    }
+    if (b.stage === 'born'){
+      if (/二胎|试管|冻卵|领养|双胞胎|单亲|高龄/.test(t)) return [28, 40];
+    }
+    return AGE_SPAN[b.stage] || [30, 45];
+  }
+
+  /* 命中词里只算主语、不算内容的词；带这些主语的账目要再对上一个具体事才算命中 */
+  var SUBJ_WORDS = /^(孩子|子女|儿子|女儿|娃|宝宝|孙|孙子|孙女)$/;
+  /* 名目带这些主体时，问题里也得点到；光是一个泛词撞上不算 */
+  var KID_WORDS = /孩子|子女|儿子|女儿|娃|宝宝|孙|小孩|闺女|二胎|备孕|怀孕|月子|生育|生娃/;
+  var SUBJ_GATES = [
+    [/再婚|二婚|重组/, /再婚|二婚|重组/],
+    [/离婚|抚养费/, /离婚|抚养/],
+    [/二胎/, /二胎|第二胎/],
+    [/试管|冻卵|领养|双胞胎|单亲/, /试管|冻卵|领养|双胞胎|单亲/]
+  ];
+  function matchBase(b, q){
+    var hit = false, content = false;
+    for (var i = 0; i < b.kw.length; i++){
+      var w = b.kw[i].toLowerCase();
+      if (w && q.indexOf(w) >= 0){
+        hit = true;
+        if (!SUBJ_WORDS.test(w)) content = true;
+      }
+    }
+    if (!hit) return false;
+    /* 只撞上「孩子 / 子女」这类主语词、没说具体哪件事，不算命中 */
+    if (!content) return false;
+    /* 孩子的账，问题里得真有孩子在说 */
+    var kidItem = b.stage === 'kids' || /孩子|子女|孙/.test(b.t);
+    if (kidItem && !KID_WORDS.test(q)) return false;
+    for (var g = 0; g < SUBJ_GATES.length; g++){
+      if (SUBJ_GATES[g][0].test(b.t) && !SUBJ_GATES[g][1].test(q)) return false;
+    }
+    return true;
   }
 
   /* 从问题里推断城市档位与生活标准；没提就按「二线 · 普通」 */
@@ -596,7 +738,10 @@ function LifeLedger(){
     return inferProfile(question);
   }
 
-  /* ---------- 按用户原话算一次：命中词抬高可能，排序按「碰上的可能」从高到低 ---------- */
+  /* ---------- 按用户原话算一次：命中词抬高可能，排序按「碰上的可能」从高到低 ----------
+     主列表（list）另按「离现在近 + 金额大 + 跟这次有关」精挑：
+     先定这个人大概多大（自己说的 > 家人岁数推算 > 对上的账所在阶段 > 问题主题 > 30 岁），
+     只留离现在 5 年内的账，把终老、上学、出生这些隔了几十年的账请出主列表。 */
   this.build = function(question, analysis, profile){
     var q = String(question || '').toLowerCase();
     var pf = resolveProfile(question, profile);
@@ -609,6 +754,56 @@ function LifeLedger(){
     });
 
     var rels = items.filter(function(x){ return x.rel; });
+
+    /* 定锚点年龄：年龄差决定一笔账「离得近不近」 */
+    var ai = ageInfoOf(question);
+    var anchor = ai.age, anchorSrc = ai.src;
+    if (anchor == null && rels.length){
+      var cnt = {};
+      rels.forEach(function(x){ cnt[x.stage] = (cnt[x.stage] || 0) + 1; });
+      var bestStage = '', bestN = 0;
+      for (var st in cnt){ if (cnt[st] > bestN){ bestN = cnt[st]; bestStage = st; } }
+      if (bestStage){
+        anchor = stageMid(bestStage);
+        anchorSrc = '按这次对上的账落在「' + STAGE_NAME[bestStage] + '」阶段推算';
+      }
+    }
+    if (anchor == null){
+      var ts = topicStageOf(question);
+      if (ts){ anchor = stageMid(ts); anchorSrc = '按问题提到的主题推算'; }
+    }
+    if (anchor == null){ anchor = 30; anchorSrc = '没提年龄，按 30 岁左右先估'; }
+
+    items.forEach(function(x){
+      var t = timeOf(x.span, anchor);
+      x.dist = t.dist;
+      x.dir = t.dir;
+      x.when = whenText(t.dist, t.dir);
+      x.score = pickScore(x, t.dist);
+    });
+
+    var rankedRels = rels.slice();
+    rankedRels.sort(function(a, b){
+      return b.score - a.score || b.hi - a.hi || b.p - a.p;
+    });
+
+    /* 主列表候选池 = 跟这次有关、且不在几十年外的  ∪ 离现在 5 年内、不是特殊情形的账
+       （离婚 / 创业失败 / 大病 / 留学这些特殊情况，只有问题对上了才摆出来）
+       按精选分取前 14，最近的、金额最大的排最上面 */
+    var NEAR = 5, PICK = 14, REL_FAR = 15;
+    var pool = items.filter(function(x){
+      if (x.rel) return x.dist <= REL_FAR;
+      return !x.special && x.dist <= NEAR;
+    });
+    /* 问题本身就是问很远的那件事（如给老人看墓地）：相关账全放回来 */
+    if (!pool.some(function(x){ return x.rel; })){
+      rels.forEach(function(x){ if (pool.indexOf(x) < 0) pool.push(x); });
+    }
+    pool.sort(function(a, b){
+      return b.score - a.score || b.hi - a.hi || b.p - a.p || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    });
+    var list = pool.slice(0, PICK);
+
     var tierCount = [0, 0, 0, 0];
     var sumLo = 0, sumHi = 0;
     items.forEach(function(x){
@@ -617,33 +812,29 @@ function LifeLedger(){
       sumHi += x.pBase * x.hi / 100;
     });
 
-    /* 展示集合 = 最可能的前 10 笔 ∪ 跟这次有关的（保证「挂钩」的账不会被概率排序挤掉） */
-    var shown = {}, list = [];
-    items.slice(0, 10).forEach(function(x){ shown[x.id] = 1; list.push(x); });
-    rels.slice(0, 6).forEach(function(x){ if (!shown[x.id]){ shown[x.id] = 1; list.push(x); } });
-    list.sort(function(a, b){ return b.p - a.p || b.hi - a.hi; });
-
     var totalLo = roundTotal(sumLo);
     var totalHi = roundTotal(sumHi);
     var lead;
     if (rels.length){
-      var names = rels.slice(0, 4).map(function(x){ return x.t; });
+      var names = rankedRels.slice(0, 4).map(function(x){ return x.t; });
       var relLine = rels.length <= 8
         ? '和这次决定直接相关的有 ' + rels.length + ' 笔：' + names.join('、') + (rels.length > 4 ? ' 等' : '') + '。'
         : '和这次决定挂上钩的大账有 ' + rels.length + ' 笔，最靠前的几笔是：' + names.join('、') + ' 等。';
       lead = '按本地人生账本粗估，这一生要过手的大账约 ' + totalLo + '–' + totalHi + ' 万。' + relLine;
     } else {
-      var topNames = items.slice(0, 3).map(function(x){ return x.t; });
+      var topNames = list.slice(0, 3).map(function(x){ return x.t; });
       lead = '按本地人生账本粗估，这一生要过手的大账约 ' + totalLo + '–' + totalHi + ' 万。' +
-        '最可能碰上的是' + topNames.join('、') + '；按你问的这件事，暂时没对上特别的大账。';
+        '离你现在最近、金额又大的账是' + topNames.join('、') + '；按你问的这件事，暂时没对上特别的大账。';
     }
 
     return {
       lead: lead,
       items: items,
-      list: list.slice(0, 16),
-      rels: rels.slice(0, 6).map(function(x){ return x.id; }),
+      list: list,
+      rels: rankedRels.slice(0, 8).map(function(x){ return x.id; }),
       nRel: rels.length,
+      age: anchor,
+      ageSrc: anchorSrc,
       tierCount: tierCount,
       totalLo: totalLo,
       totalHi: totalHi,
@@ -658,7 +849,7 @@ function LifeLedger(){
     };
   };
 
-  /* ---------- AI 回来后的合并：只收词库里有的 id；排序仍按本地算出的可能 ---------- */
+  /* ---------- AI 回来后的合并：只收词库里有的 id；排序仍按「离现在近 + 金额大 + 相关」 ---------- */
   this.mergeAi = function(life, raw){
     if (!life) return null;
     var out = {
@@ -667,6 +858,8 @@ function LifeLedger(){
       list: life.list,
       rels: life.rels,
       nRel: life.nRel,
+      age: life.age,
+      ageSrc: life.ageSrc,
       tierCount: life.tierCount,
       totalLo: life.totalLo,
       totalHi: life.totalHi,
@@ -685,6 +878,9 @@ function LifeLedger(){
       if (!p || typeof p !== 'object') return;
       var id = String(p.id || '').trim();
       if (!id || whyById[id] || !byId[id] || pickIds.length >= 8) return;
+      var bx = byId[id];
+      /* 离现在几十年的远方账（又不是跟这次有关的），AI 点名也不往主列表里拉 */
+      if (!bx.rel && typeof bx.dist === 'number' && bx.dist > 15) return;
       pickIds.push(id);
       whyById[id] = clean(p.why, 48);
     });
@@ -699,7 +895,8 @@ function LifeLedger(){
       return { id: p.id, why: p.why };
     }) };
 
-    /* 展示集合 = 本地前 10 ∪ 跟这次有关 ∪ AI 点名的，全部按可能从高到低 */
+    /* 展示集合 = 本地精挑的 ∪ AI 点名的，按精选分从高到低
+       （AI 只能在本地候选里挑，所以不会再冒出隔了几十年的远方账） */
     var shown = {}, list = [];
     function add(x){
       if (!x || shown[x.id]) return;
@@ -709,11 +906,15 @@ function LifeLedger(){
       if (whyById[x.id]) it.why = whyById[x.id];
       list.push(it);
     }
-    out.items.slice(0, 10).forEach(add);
-    out.items.forEach(function(x){ if (x.rel) add(x); });
+    (out.list || []).forEach(add);
     pickIds.forEach(function(id){ add(byId[id]); });
-    list.sort(function(a, b){ return b.p - a.p || b.hi - a.hi; });
-    out.list = list.slice(0, 18);
+    if (list.length < 10){
+      out.items.slice(0, 10).forEach(function(x){ if (x.dist <= 8) add(x); });
+    }
+    list.sort(function(a, b){
+      return (b.score || 0) - (a.score || 0) || b.hi - a.hi || b.p - a.p;
+    });
+    out.list = list.slice(0, 20);
     return out;
   };
 
@@ -787,26 +988,28 @@ function LifeLedger(){
     };
   };
 
-  /* 给 AI 第 3 步的候选清单（id 固定，AI 只能从中挑） */
+  /* 给 AI 第 3 步的候选清单（id 固定，AI 只能从中挑）
+     候选来自主列表「离现在近 + 金额大 + 跟这次有关」的精选，再补几笔词库里概率高的 */
   this.aiShortlist = function(life){
     if (!life || !life.items) return '';
     var seen = {};
     var picked = [];
     function take(x){
-      if (!x || seen[x.id] || picked.length >= 16) return;
+      if (!x || seen[x.id] || picked.length >= 20) return;
       seen[x.id] = 1;
       picked.push(x);
     }
-    life.items.slice(0, 12).forEach(take);
-    life.items.forEach(function(x){ if (x.rel) take(x); });
+    (life.list || []).forEach(take);
+    life.items.slice(0, 6).forEach(take);
     var lines = [];
     lines.push('【本地人生账本词库 · 这一生会碰上的大账（只能从下面挑 id，不许编新名目或金额）】');
     if (life.profile) lines.push('当前按「' + life.profile.cityName + ' · ' + life.profile.stdName + '」换算金额；词库共 ' + life.count + ' 笔。');
+    if (life.age) lines.push('已按约 ' + life.age + ' 岁的视角挑账：离现在近、金额大、跟这次有关的排在前面。');
     picked.forEach(function(x){
       lines.push('- ' + x.id + '｜' + x.t + '｜碰上可能 ' + x.p + '%｜等级' + x.lvName + '｜' + x.costText +
-        '｜' + x.stageName + (x.rel ? '｜跟这次有关' : ''));
+        '｜' + x.stageName + (x.when ? '｜' + x.when : '') + (x.rel ? '｜跟这次有关' : ''));
     });
-    lines.push('请从上面挑 6~8 笔：至少 2 笔「跟这次有关」的，以及最可能碰上的几笔；按碰上可能从高到低排列。');
+    lines.push('请从上面挑 6~8 笔：至少 2 笔「跟这次有关」的，加上离现在近、金额大的几笔；按离现在近 + 金额大 + 跟这次有关排。');
     return lines.join('\n');
   };
 

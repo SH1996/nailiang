@@ -668,7 +668,7 @@ function Viz(){
   };
 
   /* ---------- 人生账本：400 个账目 × 6 档城市 × 5 档生活标准 = 12000 笔本地词库 ---------- */
-  function lifeRow(x, i, showProfile){
+  function lifeRow(x, i, showProfile, showWhen){
     var why = x.why || x.note || '';
     var p = Math.max(0, Math.min(100, Number(x.p) || 0));
     return '<li class="life__row life-lv--' + x.lv + (x.rel ? ' is-rel' : '') + '">' +
@@ -681,6 +681,7 @@ function Viz(){
           (x.special ? '<span class="life__tag life__tag--sp">特殊情况</span>' : '') +
         '</div>' +
         '<div class="life__meta"><span class="life__stage">' + esc(x.stageName) + '</span>' +
+          (showWhen && x.when ? '<span class="life__when">' + esc(x.when) + '</span>' : '') +
           (showProfile && x.cityName ? '<span class="life__ver">' + esc(x.cityName + ' · ' + x.stdName) + '</span>' : '') +
           '<span class="life__cost">约 ' + esc(x.costText) + '</span></div>' +
         (why ? '<div class="life__why">' + esc(why) + '</div>' : '') +
@@ -700,9 +701,9 @@ function Viz(){
   this.fmtInt = fmtInt;
 
   /* 列表片段：给主列表和词库翻阅共用 */
-  this.lifeList = function(items, showProfile){
+  this.lifeList = function(items, showProfile, showWhen){
     var h = '';
-    (items || []).forEach(function(x, i){ h += lifeRow(x, i, showProfile); });
+    (items || []).forEach(function(x, i){ h += lifeRow(x, i, showProfile, showWhen); });
     return h;
   };
 
@@ -763,9 +764,14 @@ function Viz(){
     }
     h += '</div>';
 
-    /* 按可能排的主列表（前 10 + 跟这次有关 + AI 点名的） */
+    /* 精挑的主列表：离现在近 + 金额大 + 跟这次有关（只留眼前几年的账，远方的账去下面词库里翻） */
+    h += '<div class="life__pick">' +
+      '<span class="life__pick-t">这次先看这些</span>' +
+      '<span class="life__pick-s">离现在近 · 金额大 · 跟这次有关 排前面' +
+        (L.age ? '（按约 <b>' + esc(L.age) + '</b> 岁估）' : '') + '</span>' +
+      '</div>';
     h += '<ol class="life__list">';
-    list.forEach(function(x, i){ h += lifeRow(x, i, false); });
+    list.forEach(function(x, i){ h += lifeRow(x, i, false, true); });
     h += '</ol>';
 
     /* 全词库翻阅：搜索 + 按阶段筛 + 分页，避免一次渲染上万行 */

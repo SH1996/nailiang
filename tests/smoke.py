@@ -8,7 +8,7 @@
 覆盖：默认本地模式 / 桌面聚焦不藏按钮 / 键盘高度模拟 / 词典按需加载 /
 深度内核按需加载 / 报告文案拼接 / 复制导出 / 离线可用 / XSS 转义 /
 响应式无横向溢出 / CSP 无违规 / 宽松 JSON 解析 / 对弈模式端到端 /
-弹层焦点 / 云端与设置失败反馈 / 清除本机数据 / 两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠 / 万级人生账本（共 217 项）。
+弹层焦点 / 云端与设置失败反馈 / 清除本机数据 / 两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠 / 万级人生账本与年龄精挑（共 223 项）。
 """
 import asyncio
 import http.server
@@ -323,14 +323,18 @@ async def main():
             rel: x.classList.contains('is-rel') })),
           all: (document.querySelector('#pane-life .life__all summary') || {}).textContent || '',
           tiers: [...document.querySelectorAll('#pane-life .life__tierchip')].map(x => x.textContent),
+          pick: (document.querySelector('#pane-life .life__pick-s') || {}).textContent || '',
+          whens: [...document.querySelectorAll('#pane-life .life__list:not(.life__list--all) > .life__row .life__when')].map(x => x.textContent),
           over: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
         })""")
         lrows = lf["rows"]
-        check("本地模式也有一生大账章节：12,000 笔词库按碰上的可能从高到低排",
+        check("本地模式也有一生大账章节：主列表按离现在近 + 金额大挑，远的丧葬账不上前",
               lf["title"] == "这一生要花的大账" and "12,000 笔" in lf["all"] and len(lrows) >= 10 and
-              all(int(lrows[i]["p"].rstrip("%")) >= int(lrows[i + 1]["p"].rstrip("%"))
-                  for i in range(len(lrows) - 1)) and not lf["over"],
-              (lf["title"], lf["all"], lf["over"]))
+              lrows[0]["name"] == "应急备用金" and len(lf["whens"]) == len(lrows) and
+              "离现在近 · 金额大 · 跟这次有关" in lf["pick"] and
+              not any(("丧葬" in x["name"] or "墓地" in x["name"] or "丧事" in x["name"]) for x in lrows) and
+              not lf["over"],
+              (lf["title"], lf["all"], [x["name"] for x in lrows[:5]], lf["pick"], lf["over"]))
         check("人生账本按花钱等级分档（轻 / 中 / 重 / 巨）",
               len(lf["tiers"]) == 4 and all(k in lf["tiers"][i] for i, k in enumerate(["轻", "中", "重", "巨"])),
               lf["tiers"])
@@ -463,9 +467,10 @@ async def main():
           sp: document.querySelectorAll('#pane-life .life__list:not(.life__list--all) > .life__row .life__tag--sp').length,
           note: (document.querySelector('#pane-life .life__profile-note') || {}).textContent || ''
         })""")
-        check("换个问题人生账本跟着换：合伙题抬出创业本金 / 创业失败 / 合伙翻脸并标特殊情况",
+        check("换个问题人生账本跟着换：合伙题抬出创业本金 / 创业失败 / 店面租金 / 合伙翻脸并标特殊情况",
               "创业或开店本金" in g2life["rel"] and "创业失败亏掉的钱" in g2life["rel"] and
-              "合伙翻脸或欠款" in g2life["rel"] and "和这次决定直接相关的有 3 笔" in g2life["lead"] and
+              "店面租金与转让费" in g2life["rel"] and "合伙翻脸或欠款" in g2life["rel"] and
+              "和这次决定直接相关的有 4 笔" in g2life["lead"] and
               g2life["sp"] >= 2 and "一线（北上广深）× 体面（不想太将就）" in g2life["note"], g2life)
         check("说法层无 CSP 违规/控制台报错", len(g2["csp"]) == 0 and len(logs) == 0, (g2["csp"], logs[:3]))
         await ctx.close()
@@ -663,12 +668,12 @@ async def main():
               h["sensTitle"] == "结论最怕「现金缓冲」偏薄" and "不是新预测" in h["sensFoot"] and
               "8 万存款和没稳定客户" in h["insLead"], (h["sensTitle"], h["sensFoot"], h["insLead"]))
         life_rows = h["lifeRows"]
-        check("人生账本：本地词库定可能、AI 写总结，按碰上的可能从高到低排",
+        check("人生账本：本地词库定可能、AI 写总结，主列表按离现在近 + 金额大 + 相关排，远处丧葬账不拉进来",
               h["lifeTitle"] == "这一生要花的大账" and "应急备用金" in h["lifeLead"] and
               h["lifeSrc"] == "AI 按这次情况挑过" and len(life_rows) >= 10 and
-              all(int(life_rows[i]["p"].rstrip("%")) >= int(life_rows[i + 1]["p"].rstrip("%"))
-                  for i in range(len(life_rows) - 1)),
-              (h["lifeTitle"], h["lifeSrc"], [x["p"] for x in life_rows]))
+              life_rows[0]["name"] == "应急备用金" and
+              not any(("丧葬" in x["name"] or "墓地" in x["name"]) for x in life_rows),
+              (h["lifeTitle"], h["lifeSrc"], [x["name"] for x in life_rows[:5]]))
         check("人生账本里 AI 点名的账带上了和这次决定的关系",
               any(x["name"] == "应急备用金" and "辞职后没工资" in x["why"] for x in life_rows) and
               any(x["name"] == "自己交社保医保" and "断了要补" in x["why"] for x in life_rows) and
@@ -1637,6 +1642,13 @@ async def main():
           const skids = NLLife.search('保险', {stage:'kids'});
           const emBase = all.items.find(x => x.id === 'emergency');
           const emExp = exp.items.find(x => x.id === 'emergency');
+          const marry = NLLife.build('我今年28，想和女朋友结婚，彩礼要18万，该不该结？', {});
+          const school = NLLife.build('我今年35岁，孩子马上上小学，要不要买学区房？', {});
+          const young = NLLife.build('我今年24岁，刚毕业，去杭州还是留县城？', {});
+          const shop = NLLife.build('我想开一家奶茶店，投入15万，能赚钱吗？', {});
+          const mom = NLLife.build('我妈今年62岁，查出癌症，要不要卖房治病？', {});
+          const fq = NLLife.build('我爸去世了，丧事要花多少钱？', {});
+          const ids = x => x.list.map(y => y.id);
           return { n: all.count, base: meta.baseCount, size: meta.size, cityN: meta.cities.length, stdN: meta.stds.length,
             stageN: meta.stages.length, sorted: all.items.every((x,i) => i === 0 || all.items[i-1].p >= x.p),
             itemN: all.items.length, profile: all.profile.cityName + '|' + all.profile.stdName,
@@ -1649,7 +1661,15 @@ async def main():
             expCount: exp.items.length, expMore: Number(emExp.hi) > Number(emBase.hi),
             expCost: emExp.costText, baseCost: emBase.costText,
             srchTotal: srch.total, srchCity: srch.items[0].cityName, srchVer: srch.items[0].stdName,
-            skidsTotal: skids.total, skidsStage: skids.items[0].stage };
+            skidsTotal: skids.total, skidsStage: skids.items[0].stage,
+            allAge: all.age, allMaxNear: Math.max.apply(null, all.list.filter(x => !x.rel).map(x => x.dist)),
+            marryAge: marry.age, marryList: ids(marry).slice(0, 4), marryFar: ids(marry).indexOf('funeral') >= 0 || ids(marry).indexOf('kid_marry') >= 0,
+            marryWhen: marry.list.slice(0, 2).map(x => x.when),
+            schoolAge: school.age, schoolRels: school.rels, schoolTop: ids(school).slice(0, 3),
+            youngAge: young.age, youngList: ids(young).slice(0, 8), youngFar: ids(young).indexOf('funeral') >= 0,
+            shopAge: shop.age, shopRels: shop.rels.slice(0, 3), shopTop: ids(shop)[0],
+            momAge: mom.age, momTop: ids(mom)[0],
+            fqTop: ids(fq)[0], fqHasFuneral: ids(fq).indexOf('funeral') >= 0 };
         }""")
         check("人生账本词库 12,000 笔 = 400 个账目 × 6 档城市 × 5 档生活标准，按可能排序；离婚 / 试管二胎等特殊情况会触发",
               lifeunit["n"] == 12000 and lifeunit["base"] == 400 and lifeunit["size"] == 12000 and
@@ -1663,14 +1683,32 @@ async def main():
               lifeunit["expProfile"] == "一线|豪华|false" and lifeunit["expCount"] == 400 and
               lifeunit["expMore"] and lifeunit["baseCost"] != lifeunit["expCost"],
               (lifeunit["expProfile"], lifeunit["baseCost"], lifeunit["expCost"]))
-        check("辞职题恰好 4 笔相关（应急 / 空窗 / 社保 / 副业），合伙题恰好 3 笔相关（本金 / 亏损 / 翻脸）",
+        check("辞职题恰好 4 笔相关（应急 / 空窗 / 社保 / 副业），合伙题 4 笔相关（本金 / 店面租金 / 亏损 / 翻脸）",
               lifeunit["q1rel"] == ["emergency", "unemp", "social", "side_gig"] and
-              lifeunit["q2rel"] == ["startup_cap", "startup_loss", "betray"], (lifeunit["q1rel"], lifeunit["q2rel"]))
+              lifeunit["q2rel"] == ["startup_cap", "shop_rent", "startup_loss", "betray"], (lifeunit["q1rel"], lifeunit["q2rel"]))
         check("全词库检索跨城市跨标准：月子 120 笔（农村 · 豪华也列出），保险限养娃 90 笔",
               lifeunit["srchTotal"] == 120 and lifeunit["srchCity"] == "农村" and lifeunit["srchVer"] == "豪华" and
               lifeunit["skidsTotal"] == 90 and lifeunit["skidsStage"] == "kids", lifeunit)
         check("AI 给出词库外 id 时人生账本回退本地（不展示编出来的名目）",
               lifeunit["badAi"] is False, lifeunit)
+        check("主列表精挑：离现在近的才上（没对上账也按 30 岁估，非相关的账都在 5 年内）",
+              lifeunit["allAge"] == 30 and lifeunit["allMaxNear"] <= 5, (lifeunit["allAge"], lifeunit["allMaxNear"]))
+        check("28 岁结婚题：彩礼 / 婚礼排最前，丧葬与二十多年后的孩子婚房不上主列表",
+              lifeunit["marryAge"] == 28 and lifeunit["marryList"][0] == "bride_price" and
+              "wedding" in lifeunit["marryList"] and not lifeunit["marryFar"] and
+              lifeunit["marryWhen"][0] == "眼下这几年", (lifeunit["marryAge"], lifeunit["marryList"], lifeunit["marryWhen"]))
+        check("35 岁学区房按家长视角挑账：学区房溢价排第一，择校与学区账对上",
+              lifeunit["schoolAge"] == 35 and "school_district" in lifeunit["schoolRels"] and
+              lifeunit["schoolTop"][0] == "school_district", (lifeunit["schoolAge"], lifeunit["schoolRels"], lifeunit["schoolTop"]))
+        check("24 岁刚毕业题：近的大账排前，丧葬与创业失败/合伙等特殊情况不凭空冒出来",
+              lifeunit["youngAge"] == 24 and lifeunit["youngList"][0] == "house_down" and
+              not lifeunit["youngFar"] and "startup_loss" not in lifeunit["youngList"], lifeunit["youngList"])
+        check("奶茶店题：开店三笔（本金 / 亏损 / 店面租金）对上并排前，按刚工作阶段估",
+              lifeunit["shopAge"] == 22 and lifeunit["shopRels"] == ["startup_cap", "startup_loss", "shop_rent"] and
+              lifeunit["shopTop"] == "startup_cap", (lifeunit["shopAge"], lifeunit["shopRels"], lifeunit["shopTop"]))
+        check("家人年龄换算：我妈 62 → 约 34 岁；丧事题才把丧葬账排前",
+              lifeunit["momAge"] == 34 and lifeunit["momTop"] == "critical" and
+              lifeunit["fqTop"] == "cemetery" and lifeunit["fqHasFuneral"], (lifeunit["momAge"], lifeunit["momTop"], lifeunit["fqTop"]))
 
         # 弹层焦点：打开设置焦点进入，Escape 关闭后归还
         await page.evaluate("() => document.querySelector('[data-action=\"settings\"]').click()")

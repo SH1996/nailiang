@@ -1,5 +1,5 @@
 /* ===== 25-life.css =====
-   人生账本：从出生到终老的大账，按碰上的可能排序，和这次决定挂钩。
+   人生账本：从出生到终老的大账，按年龄精挑（离现在近 + 金额大 + 跟这次有关），和这次决定挂钩。
    全部用主题变量，暗色 / 素纸都跟随；金额与概率只用正文语义色，避免浅底浅字。 */
 
 .life{
@@ -190,7 +190,36 @@
   color:var(--text-3);
 }
 .life__stage{ color:var(--text-3); }
+.life__when{
+  display:inline-block;
+  padding:0 5px;
+  border-radius:4px;
+  background:var(--surface-2);
+  border:1px solid var(--border-1);
+  font-size:10.5px;
+  line-height:1.55;
+  color:var(--text-2);
+  white-space:nowrap;
+}
 .life__cost{ color:var(--text-2); }
+.life__pick{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  gap:2px 9px;
+  margin-top:14px;
+}
+.life__pick-t{
+  font-size:var(--fs-sm);
+  font-weight:700;
+  color:var(--text-1);
+}
+.life__pick-s{
+  font-size:11px;
+  line-height:1.6;
+  color:var(--text-3);
+}
+.life__pick-s b{ color:var(--text-2); font-weight:700; }
 .life__why{
   margin-top:4px;
   font-size:var(--fs-xs);
