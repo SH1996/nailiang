@@ -20,6 +20,11 @@
   background:var(--surface-2); border:1px solid var(--border-1);
   border-left:2px solid var(--gold-500);
 }
+.verdict__facts{
+  margin-top:8px; padding:8px 12px; border-radius:var(--r-sm);
+  font-size:var(--fs-xs); line-height:var(--lh-snug); color:var(--text-3);
+  background:transparent; border:1px dashed var(--border-1);
+}
 
 /* 窄屏：报告里的汇总表改成逐行卡片，避免右列被裁掉或要横向拖动 */
 @media (max-width:560px){

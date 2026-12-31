@@ -216,36 +216,56 @@ function NLCore(){
     return deep;
   };
 
-  // 把本地结论压缩成 AI 可读取的上下文，使深度分析不重复劳动
+  // 把页面上已经定下的结论压成 AI 可读取的上下文：
+  // 报告镜头、追问、其余视角都靠它对齐同一套四条路、概率和判断，不再各说各话。
   this.aiContext = function(result){
     if (!result || !result.analysis) return '';
-    var a = result.analysis, p = result.prob;
+    var a = result.analysis, p = result.prob || {}, paths = result.paths || [];
+    var ai = result.__ai || null;
     var lines = [];
-    lines.push('【本地内核预分析 · 供参考，不要逐字复述】');
-    lines.push('主领域：' + a.domainName + '；情绪基调：' + a.emotion.tone +
-      '；紧迫度：' + a.urgency + '；可逆性：' + a.reversibility);
+    lines.push('【页面已经给出的推演 · 写报告和回答追问都以它为准】');
+    if (ai && ai.verdict && ai.verdict.headline){
+      lines.push('结论一句话：' + ai.verdict.headline);
+      if (ai.verdict.note) lines.push('为什么：' + ai.verdict.note);
+    }
+    if (ai && ai.facts && ai.facts.length){
+      lines.push('从用户原话里用上的事实：' + ai.facts.join('；'));
+    }
+    lines.push('四条路与把握：' + paths.map(function(x){
+      return x.id + '｜' + x.t + '｜' + x.p + '%';
+    }).join('；'));
+    var best = paths[p.bestIdx];
+    if (best){
+      lines.push('最可能：' + best.id + '（' + best.p + '%）' + (best.t ? ' · ' + best.t : ''));
+      var chains = result.chains || [];
+      var ch = chains[p.bestIdx];
+      if (ch && ch.steps && ch.steps.length){
+        lines.push('这条路往后怎么走：' + ch.steps.map(function(st){ return st.actor + '—' + st.text; }).join('；'));
+      }
+    }
+    if (ai && ai.sens && ai.sens.verdictTitle){
+      lines.push('最该先弄清的一件事：' + ai.sens.verdictTitle + (ai.sens.verdictSub ? '。' + ai.sens.verdictSub : ''));
+    }
     if (a.syntax && a.syntax.label){
       lines.push('问法：' + a.syntax.label +
         (a.syntax.left && a.syntax.right ? '（' + a.syntax.left + ' vs ' + a.syntax.right + '）' : ''));
     }
-    lines.push('命中规则：' + (a.rules.length ? a.rules.map(function(r){ return r.id; }).join('、') : '无'));
-    lines.push('路径后验概率：' + result.paths.map(function(x){ return x.id + '=' + x.p + '%'; }).join('，'));
-    lines.push('内核判断最可能：' + (result.paths[p.bestIdx] ? result.paths[p.bestIdx].id : 'A'));
-    lines.push('关键变量：' + result.causal.variables.join('；'));
+    lines.push('领域：' + a.domainName + '；情绪基调：' + ((a.emotion && a.emotion.tone) || '—') +
+      '；紧迫度：' + (a.urgency || '—') + '；可逆性：' + (a.reversibility || '—'));
 
-    // 若已跑过深度内核，把交叉验证结论压缩进上下文
+    // 若已跑过深度内核，把交叉验证结论压缩进上下文（用大白话，不带术语）
     var deep = (_lastResult && _lastResult.deep) || (result && result.__deep);
     if (deep && !deep.error && deep.consensus){
-      lines.push('【深度内核交叉验证】');
-      lines.push('八引擎一致性：' + deep.consensus.narrative);
+      lines.push('【本地多项检验的结果】');
+      lines.push('整体：' + deep.consensus.narrative);
       if (deep.stages){
-        lines.push('贝叶斯网络：' + (deep.stages.bayes ? deep.stages.bayes.narrative : '—'));
-        lines.push('前景理论：' + (deep.stages.prospect ? deep.stages.prospect.narrative : '—'));
-        lines.push('马尔可夫演化：' + (deep.stages.markov ? deep.stages.markov.narrative : '—'));
+        lines.push('概率推算：' + (deep.stages.bayes ? deep.stages.bayes.narrative : '—'));
+        lines.push('得失权衡：' + (deep.stages.prospect ? deep.stages.prospect.narrative : '—'));
+        lines.push('后续演化：' + (deep.stages.markov ? deep.stages.markov.narrative : '—'));
         lines.push('思维陷阱：' + (deep.stages.argument ? deep.stages.argument.narrative : '—'));
       }
     }
-    lines.push('请在你的分析中沿用这个结构（六段），但可以用更自然、更具体的语言，并补充本地内核无法知道的信息。');
+    lines.push('回答时要和上面这份推演保持一致：沿用同样的四条路、数字和结论；如果你认为哪一条不对，明确指出是哪条、凭什么，不要另起一套。');
     return lines.join('\n');
   };
 }

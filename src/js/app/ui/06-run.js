@@ -32,7 +32,7 @@
     chatHistory = [];
     radarFocus = 0;
     chainFocus = 0;
-    sensLevels = { info:0, urgency:0, buffer:0, aversion:0 };
+    sensLevels = {};
     resetLensStore();
     placeholder.style.display = 'block';
     placeholder.textContent = '正在摆盘…';
@@ -180,14 +180,14 @@
     return lensStore[id];
   }
 
-  function startLens(id, isPrimary, onFinish){
+  function startLens(id, isPrimary, onFinish, ctxOverride){
     var st = lensState(id);
     if (st.state === 'streaming' || st.state === 'done'){ if (onFinish) onFinish(); return; }
     var cfg = loadConfig();
     if (!cfg.apiKey){ if (onFinish) onFinish(); return; }
 
     var meta = lenses.get(id) || lenses.get('full');
-    var ctx = (lastResult && !lastResult.error) ? core.aiContext(lastResult) : '';
+    var ctx = ctxOverride || ((lastResult && !lastResult.error) ? core.aiContext(lastResult) : '');
     var system = lenses.systemFor(id, ctx);
     var bridge = new AIBridge();
 
@@ -206,7 +206,7 @@
       apiKey: cfg.apiKey,
       model: cfg.model,
       effort: cfg.effort,
-      question: currentQuestion,
+      question: composeQuestion(currentQuestion, currentExtras),
       systemPrompt: system,
       onStatus: function(t){ if (isPrimary && running) setStatus(t); },
       onReasoning: function(t){

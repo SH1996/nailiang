@@ -83,7 +83,7 @@ function Viz(){
     /* 不做的账：维持 / 等待 / 退出类路径哪怕不是最优，也有成本 */
     var stay = null, stayIdx = -1;
     paths.forEach(function(x, xi){
-      if (!stay && /现状|维持|观望|等待|暂缓|不选|先不动|不辞|放弃|退出|止损|收手/.test(x.t) &&
+      if (!stay && /现状|维持|观望|等待|暂缓|不选|先不动|不辞|放弃|退出|止损|收手|按兵不动|留在原地|保持原样|什么都不做|继续现在|暂不/.test(x.t) &&
           !/换品类|换位置|换方向|换货/.test(x.t)){
         stay = x; stayIdx = (x.idx !== undefined) ? x.idx : xi;
       }
@@ -110,8 +110,13 @@ function Viz(){
     numEnts.forEach(function(e){
       if ((e.type === 'money' || e.type === 'time') && !numSeen[e.raw]){ numSeen[e.raw] = 1; numList.push(e.raw); }
     });
-    if (numList.length){
+    var aiFacts = (result.__ai && result.__ai.facts && result.__ai.facts.length) ? result.__ai.facts : null;
+    if (numList.length && !aiFacts){
       h += '<div class="verdict__nums">你提到的 ' + esc(numList.slice(0, 3).join('、')) + '，已按具体数字算进这次推演。</div>';
+    }
+    /* AI 第一步先抠出来的事实：让用户一眼看到「它真的读了我说的」 */
+    if (aiFacts){
+      h += '<div class="verdict__facts">它用上了你说的：' + esc(aiFacts.slice(0, 4).join(' · ')) + '</div>';
     }
     h += '<div class="verdict__honest">' +
          esc(aiV && aiV.honest ? aiV.honest : '这是按你现在说的情况估的，不是定数。多知道一件事，顺序就可能变。') +

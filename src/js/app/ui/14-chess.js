@@ -66,11 +66,24 @@
     } else {
       styleLine = '【本盘角色 · 冷面考官】你像冷面考官，不听口号，专挑回答里的空处、前后矛盾和没验证过的想当然。语气冷、短、直接，问题永远指向最要命的那个缺口；不嘲讽、不辱骂。';
     }
+    /* 若用户刚从推演结果页过来，把已经交代过的事实和已有判断带进棋盘：
+       第一问直接追最没验证的那一项，而不是再泛泛地问「最该交代什么」 */
+    var bgLine = '';
+    if (lastResult && !lastResult.error){
+      var aiBg = lastResult.__ai || {};
+      var facts = (aiBg.facts || []).slice(0, 5);
+      if (facts.length){
+        bgLine = '【用户已经交代过的背景 · 不要再问这些】' + facts.join('；') +
+          (aiBg.verdict && aiBg.verdict.headline ? '\n【页面已有的判断】' + aiBg.verdict.headline : '') +
+          '\n你的第一个问题，直接追这里面最没验证、又最影响成败的那一项；已经交代过的不要再问。';
+      }
+    }
     return [
       '你是「耐良」棋盘上的执黑棋手，陪用户把一个人生或决策问题当成一盘棋真正走一遍。你不出主意、不安慰、不替用户设想处境；你只负责发问，并看用户答得怎么样。',
       '',
       '【锚点问题】' + String(q || '').replace(/\s+/g, ' '),
       '',
+      bgLine ? bgLine + '\n' : '',
       styleLine,
       '角色只改变你的问法和口气，不改变真实的评判尺度：不放水、不虚构、不假设用户没说过的事实。',
       '',

@@ -16,7 +16,7 @@
     var bridge = new AIBridge(); deepSlowBridge = bridge;
     var acc = '', rlen = 0, lastPaint = 0;
     bridge.stream({
-      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: useEffort,
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: useEffort, json: true,
       systemPrompt: pr.system, question: pr.user,
       onReasoning: function(t){
         rlen += t.length;
@@ -84,7 +84,7 @@
     var bridge = new AIBridge(); deepDigBridge = bridge;
     var acc = '';
     bridge.stream({
-      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: useEffort,
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: useEffort, json: true,
       systemPrompt: pr.system, question: pr.user,
       onDelta: function(t){ acc += t; },
       onDone: function(usage, meta){

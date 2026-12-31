@@ -137,6 +137,8 @@ function AIBridge(){
     } else {
       payload.temperature = 0.4;
     }
+    /* 结构化输出：支持 response_format 的接口会强制返回合法 JSON；不支持时下面自动去掉重发 */
+    if (opts.json) payload.response_format = { type: 'json_object' };
 
     function post(pl){
       return fetch(url, {
@@ -147,11 +149,16 @@ function AIBridge(){
       }).then(function(res){
         if (res.ok) return res;
         return res.text().then(function(txt){
-          /* 400 且是在挑 max_tokens 的毛病：去掉该字段自动重发一次，不打扰用户 */
-          if (res.status === 400 && pl.max_tokens && /max_tokens/i.test(txt)){
-            var pl2 = {};
-            Object.keys(pl).forEach(function(k){ if (k !== 'max_tokens') pl2[k] = pl[k]; });
-            return post(pl2);
+          /* 400 且是在挑 max_tokens / response_format 的毛病：去掉该字段自动重发一次，不打扰用户 */
+          if (res.status === 400){
+            var strip = '';
+            if (pl.max_tokens && /max_tokens/i.test(txt)) strip = 'max_tokens';
+            else if (pl.response_format && /response_format|json_object|json mode/i.test(txt)) strip = 'response_format';
+            if (strip){
+              var pl2 = {};
+              Object.keys(pl).forEach(function(k){ if (k !== strip) pl2[k] = pl[k]; });
+              return post(pl2);
+            }
           }
           throw { __status: res.status, __body: String(txt || '').slice(0, 400) };
         });

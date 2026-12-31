@@ -153,7 +153,7 @@
 
       case 'sensReset':
         if (!lastResult) break;
-        sensLevels = { info:0, urgency:0, buffer:0, aversion:0 };
+        sensLevels = {};
         sensLive = { paths:lastResult.paths, posteriors:(lastResult.prob.posteriors || []).slice(), bestIdx:lastResult.prob.bestIdx };
         renderSens();
         break;
@@ -175,7 +175,11 @@
           var stAbort = aiState;
           aiState = null;
           stAbort.bridges.forEach(function(b){ try { b.abort(); } catch (e) {} });
-          applyAiMerge(aiFull.merge(null, null, aiBase));
+          applyAiMerge(aiFull.merge(null, null, null, aiBase));
+          /* 停在第 1 步（定结论）还没回来时，报告镜头还没起笔：补一个本地口径的报告 */
+          if (mode === 'ai' && lens === 'full' && (!lensStore['full'] || lensStore['full'].state === 'idle')){
+            startLens('full', true);
+          }
         }
         running = false;
         topProgress.classList.add('u-hidden');

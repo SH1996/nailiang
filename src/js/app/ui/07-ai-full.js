@@ -1,7 +1,8 @@
 /* ===== ui/07-ai-full.js · AI 全量生成与合并 ===== */
   /* ---------- AI 全量生成（AI 模式下 10 个环节全部由 AI 写） ----------
-     两组请求并行：A 组出 结论/概率/情景/推演/风险/清单，B 组出 敏感性/内核/分诊/追问；
-     本地内核只提供结构骨架与失败兜底。两组都返回（或失败）后一次性上屏。 */
+     三步：第 1 步定结论（先返回，报告镜头据此起笔）；
+     第 2 步走一遍 + 第 3 步补底细 并行，且都带着第 1 步的结论，三处数字自然一致。
+     本地内核只提供结构骨架与失败兜底。三步都返回（或失败）后一次性上屏。 */
   var aiBase = null;
   var aiState = null;
   var aiTriage = null;
@@ -71,12 +72,12 @@
     el.textContent = text;
   }
 
-  function startAiFull(question, cfg){
+  function startAiFull(question, cfg, onCore){
     var parts = aiFull.prompts(question, aiBase);
-    var st = { q: question, pending: 2, bridges: [], A: null, B: null, settled: false, rlen: 0, tick: 0, deep: isDeepCfg(cfg) };
+    var st = { q: question, pending: 0, bridges: [], C: null, O: null, M: null, settled: false, rlen: 0, tick: 0, deep: isDeepCfg(cfg) };
     aiState = st;
     stopBtn.hidden = false;
-    setStatus(st.deep ? 'DeepSeek 深度思考中（reasoning_effort: ' + (cfg.effort || 'max') + '）…' : 'AI 正在生成 10 个环节…');
+    setStatus(st.deep ? 'DeepSeek 深度思考中（reasoning_effort: ' + (cfg.effort || 'max') + '）…' : 'AI 正在从结论开始生成…');
     setThinkChip(st.deep ? ('DeepSeek 思考中 · ' + (cfg.effort || 'max')) : 'AI 正在生成…');
     function settle(){
       st.pending--;
@@ -85,12 +86,13 @@
       if (aiState !== st) return;
       finishAiFull();
     }
-    function runPart(key, system, user){
+    function stage(key, system, user, after){
+      st.pending++;
       var bridge = new AIBridge();
       st.bridges.push(bridge);
       var acc = '';
       bridge.stream({
-        baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort,
+        baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: cfg.effort, json: true,
         systemPrompt: system, question: user,
         onReasoning: function(t){
           if (aiState !== st) return;
@@ -105,23 +107,31 @@
         onDone: function(){
           if (aiState !== st) return;
           st[key] = aiFull.parse(acc);
+          if (after) after();
           settle();
         },
         onError: function(){
           if (aiState !== st) return;
           st[key] = null;
+          if (after) after();
           settle();
         }
       });
     }
-    runPart('A', parts.systemA, parts.userA);
-    runPart('B', parts.systemB, parts.userB);
+    /* 第 1 步：先定结论；成功后把结论交给报告镜头，并并行展开第 2、3 步 */
+    stage('C', parts.systemC, parts.userC, function(){
+      if (onCore){ try { onCore(aiFull.coreText(st.C, aiBase)); } catch (e) {} }
+      var next = aiFull.stagePrompts(question, aiBase, st.C);
+      stage('O', next.systemO, next.userO, null);
+      stage('M', next.systemM, next.userM, null);
+      setStatus('结论已定，正在把路走一遍、把底细补上…');
+    });
   }
 
   function finishAiFull(){
     var st = aiState;
     if (!st || !aiBase) return;
-    var merged = aiFull.merge(st.A, st.B, aiBase);
+    var merged = aiFull.merge(st.C, st.O, st.M, aiBase);
     applyAiMerge(merged);
     if (!merged.anyAi){
       setStatus('AI 没有返回可用结果 · 已回退本地内核', 'error');
@@ -132,7 +142,7 @@
       } else {
         setStatus(merged.fallbacks.length ? 'AI 已生成（部分回退本地）' : 'AI 已生成全部环节 · 可继续追问', 'done');
       }
-      aiFullCacheSet(st.q, { A: st.A, B: st.B });
+      aiFullCacheSet(st.q, { C: st.C, O: st.O, M: st.M });
     }
     var lst = lensStore[lens];
     if (!(lst && lst.state === 'streaming')) setThinkChip('');

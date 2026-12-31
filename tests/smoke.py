@@ -405,8 +405,14 @@ async def main():
               "insight":{"focus":True,"reason":"AI 把推导过程摊开了，较真的人可以看。"}},
             "followups":["8 万存款具体能撑几个月？","如果三个月接不到单怎么办？","家里人对辞职怎么看？"]
         }
+        # 三步提示词对应的三份返回：C（定结论）/ O（走一遍）/ M（补底细）
+        AI_C = {"facts": ["存款 8 万", "没有稳定客户", "朋友口头答应介绍"], "verdict": AI_A["verdict"],
+                "paths": AI_A["paths"], "prob": AI_A["prob"]}
+        AI_O = {"scenario": AI_A["scenario"], "chain": AI_A["chain"], "radar": AI_A["radar"], "signals": AI_A["signals"]}
+        AI_M = AI_B
         bad = {"b": False, "all": False}
         seen_sys = []
+        h_bodies = []
 
         async def chat(route):
             try:
@@ -416,10 +422,13 @@ async def main():
             msgs = body.get("messages") or [{}]
             sysmsg = msgs[0].get("content", "") if msgs else ""
             seen_sys.append(sysmsg)
-            if "（第 2 组，共 2 组）" in sysmsg:
-                content = "坏数据" if (bad["all"] or bad["b"]) else json.dumps(AI_B, ensure_ascii=False)
-            elif "第 1 组（共 2 组）" in sysmsg:
-                content = "这不是 JSON" if bad["all"] else json.dumps(AI_A, ensure_ascii=False)
+            h_bodies.append(body)
+            if "把底细补上" in sysmsg:
+                content = "坏数据" if (bad["all"] or bad["b"]) else json.dumps(AI_M, ensure_ascii=False)
+            elif "把最可能那条路走一遍" in sysmsg:
+                content = "坏数据" if bad["all"] else json.dumps(AI_O, ensure_ascii=False)
+            elif "只做一件事：先定结论" in sysmsg:
+                content = "这不是 JSON" if bad["all"] else json.dumps(AI_C, ensure_ascii=False)
             elif "热点选题" in sysmsg:
                 content = "[]"
             elif "冷静的决策推演师" in sysmsg:
@@ -475,6 +484,7 @@ async def main():
           insLead: (document.querySelector('#pane-insight .ker__lead') || {}).textContent || '',
           chips: [...document.querySelectorAll('.followup-chip')].map(x => x.textContent),
           echo: (document.querySelector('.verdict__echo') || {}).textContent || '',
+          facts: (document.querySelector('.verdict__facts') || {}).textContent || '',
           csp: window.__csp
         })""")
         check("AI 模式结论由 AI 生成（标题/结论句/数字）",
@@ -492,8 +502,33 @@ async def main():
               h["sensTitle"] == "结论最怕「现金缓冲」偏薄" and "不是新预测" in h["sensFoot"] and
               "8 万存款和没稳定客户" in h["insLead"], (h["sensTitle"], h["sensFoot"], h["insLead"]))
         check("追问建议由 AI 生成（3 条）", len(h["chips"]) == 3 and "8 万存款具体能撑几个月？" in h["chips"], h["chips"])
-        check("AI 请求同时包含 A/B 两组专用提示词",
-              any("第 1 组（共 2 组）" in x for x in seen_sys) and any("（第 2 组，共 2 组）" in x for x in seen_sys), len(seen_sys))
+        check("AI 三步提示词齐全（定结论 → 走一遍 → 补底细），旧的两组编号已去掉",
+              any("只做一件事：先定结论" in x for x in seen_sys) and
+              any("把最可能那条路走一遍" in x for x in seen_sys) and
+              any("把底细补上" in x for x in seen_sys) and
+              not any("第 1 组（共 2 组）" in x for x in seen_sys), len(seen_sys))
+        o_req = next((b for b in h_bodies if "把最可能那条路走一遍" in ((b.get("messages") or [{}])[0].get("content") or "")), None)
+        m_req = next((b for b in h_bodies if "把底细补上" in ((b.get("messages") or [{}])[0].get("content") or "")), None)
+        o_user = ((o_req or {}).get("messages") or [{}, {}])[1].get("content", "")
+        m_user = ((m_req or {}).get("messages") or [{}, {}])[1].get("content", "")
+        check("第 2、3 步都带着第 1 步定下的结论（四条路/概率/事实）",
+              "已定结论" in o_user and "先稳住主业业余试单" in o_user and '"p":44' in o_user and "存款 8 万" in o_user and
+              "已定结论" in m_user and '"p":22' in m_user, (o_user[:120], m_user[:120]))
+        check("结构化请求开启 response_format=json_object",
+              bool(o_req) and (o_req.get("response_format") or {}).get("type") == "json_object", (o_req or {}).get("response_format"))
+        check("结论卡列出它用上的事实",
+              "存款 8 万" in h.get("facts", "") and "没有稳定客户" in h.get("facts", ""), h.get("facts"))
+
+        # 追问：上下文要带上 AI 结论，不能再出现旧六段/术语指令
+        await page.wait_for_function("() => (document.querySelector('#pane-report').innerText || '').trim().length > 0", timeout=8000)
+        await page.fill('#followupInput', '如果存款只有 2 万呢？')
+        await page.click('#followupSend')
+        await page.wait_for_function("() => document.querySelectorAll('#followupThread .fu-msg--ai').length >= 1", timeout=8000)
+        fu_req = next((b for b in reversed(h_bodies) if "用户最初的问题是" in (((b.get("messages") or [{}])[0].get("content")) or "")), None)
+        fu_sys = ((fu_req or {}).get("messages") or [{}])[0].get("content", "")
+        check("追问上下文带上 AI 结论与事实，不再出现旧六段/贝叶斯指令",
+              bool(fu_req) and "先别裸辞" in fu_sys and "最可能：B" in fu_sys and "存款 8 万" in fu_sys and
+              "六段" not in fu_sys and "贝叶斯" not in fu_sys, fu_sys[:160])
 
         # 敏感性滑块按 AI 两端概率插值
         await page.evaluate("""() => {
@@ -786,10 +821,12 @@ async def main():
                 content = json.dumps(OPEN_J, ensure_ascii=False)
             elif "扮演对方" in sys:
                 content = "那钱呢？亏了算谁的？"
-            elif "（第 2 组，共 2 组）" in sys:
-                content = json.dumps(AI_B, ensure_ascii=False)
-            elif "第 1 组（共 2 组）" in sys:
-                content = json.dumps(AI_A, ensure_ascii=False)
+            elif "把底细补上" in sys:
+                content = json.dumps(AI_M, ensure_ascii=False)
+            elif "把最可能那条路走一遍" in sys:
+                content = json.dumps(AI_O, ensure_ascii=False)
+            elif "只做一件事：先定结论" in sys:
+                content = json.dumps(AI_C, ensure_ascii=False)
             elif "冷静的决策推演师" in sys:
                 content = "## 一、先稳住\n\n模拟报告正文。\n"
             elif "热点选题" in sys:
@@ -823,12 +860,13 @@ async def main():
         await page.wait_for_timeout(400)
 
         # 请求体：DeepSeek 思考模式 + 最大推理 + include_usage
-        a_body = next((b for b in seen_bodies if "第 1 组（共 2 组）" in ((b.get("messages") or [{}])[0].get("content") or "")), None)
+        a_body = next((b for b in seen_bodies if "只做一件事：先定结论" in ((b.get("messages") or [{}])[0].get("content") or "")), None)
         check("DeepSeek 请求带 thinking=enabled / reasoning_effort=max / include_usage",
               bool(a_body) and a_body.get("model") == "deepseek-flash" and
               a_body.get("thinking") == {"type": "enabled"} and a_body.get("reasoning_effort") == "max" and
-              (a_body.get("stream_options") or {}).get("include_usage") is True and "temperature" not in a_body,
-              {k: a_body.get(k) for k in ("model", "thinking", "reasoning_effort", "stream_options", "temperature")} if a_body else None)
+              (a_body.get("stream_options") or {}).get("include_usage") is True and "temperature" not in a_body and
+              (a_body.get("response_format") or {}).get("type") == "json_object",
+              {k: a_body.get(k) for k in ("model", "thinking", "reasoning_effort", "stream_options", "temperature", "response_format")} if a_body else None)
         chip_after = await page.evaluate("() => document.getElementById('thinkChip').hidden")
         check("生成完成后思考中提示收起", chip_after is True, chip_after)
 
@@ -1321,10 +1359,12 @@ async def main():
                     content = json.dumps({"move": "问底牌", "read": "" if opening else "答得实，有数字。",
                         "label": "开局" if opening else "扎实", "delta": 0 if opening else 12,
                         "question": "你现在手上有多少能撑住试错的存款？", "why": "现金流决定能不能等。"}, ensure_ascii=False)
-            elif "（第 2 组，共 2 组）" in sys:
-                content = json.dumps(AI_B, ensure_ascii=False)
-            elif "第 1 组（共 2 组）" in sys:
-                content = json.dumps(AI_A, ensure_ascii=False)
+            elif "把底细补上" in sys:
+                content = json.dumps(AI_M, ensure_ascii=False)
+            elif "把最可能那条路走一遍" in sys:
+                content = json.dumps(AI_O, ensure_ascii=False)
+            elif "只做一件事：先定结论" in sys:
+                content = json.dumps(AI_C, ensure_ascii=False)
             elif "慢想引擎" in sys:
                 content = json.dumps(SLOW_J, ensure_ascii=False)
             elif "深挖引擎" in sys:

@@ -46,7 +46,7 @@
   var transitionTimers = [];
   var radarFocus = 0;
   var chainFocus = 0;
-  var sensLevels = { info:0, urgency:0, buffer:0, aversion:0 };
+  var sensLevels = {};
   var sensLive = null;
   var signalChecked = {};
   var chatHistory = [];       // [{role, content}] 追问上下文（跟随当前视角）

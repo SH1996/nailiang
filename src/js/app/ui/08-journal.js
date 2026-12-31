@@ -175,23 +175,27 @@
     aiBase = { result: local, scenario: core.scenario(local), sens: core.sensitivity(local) };
     renderAiPending();
 
-    var cached = aiFullCacheGet(question);
-    if (cached && (cached.A || cached.B)){
-      var m = aiFull.merge(cached.A, cached.B, aiBase);
-      applyAiMerge(m);
-      setThinkChip('');
-      setStatus('AI 已生成全部环节（沿用本次会话的缓存）', 'done');
-    } else {
-      /* 报告镜头需要一份上下文（本地骨架即可），等 AI 全量回来再整体替换 */
-      lastResult = local;
-      startAiFull(question, cfg);
-    }
-
     lens = 'full';
     setAiZones(true);
     lensState('full');
     renderLensGrid();
-    startLens('full', true);
+    var cached = aiFullCacheGet(question);
+    if (cached && (cached.C || cached.O || cached.M || cached.A || cached.B)){
+      var m = (cached.C !== undefined || cached.O !== undefined || cached.M !== undefined)
+        ? aiFull.merge(cached.C, cached.O, cached.M, aiBase)
+        : aiFull.merge(cached.A, cached.B, undefined, aiBase);
+      applyAiMerge(m);
+      setThinkChip('');
+      setStatus('AI 已生成全部环节（沿用本次会话的缓存）', 'done');
+      startLens('full', true, null, cached.C ? aiFull.coreText(cached.C, aiBase) : '');
+    } else {
+      /* 报告镜头等第 1 步（定结论）回来再起笔：它需要拿到 AI 定下的四条路和概率，
+         否则报告会和下面的结论卡各说各话 */
+      lastResult = local;
+      startAiFull(question, cfg, function(ctx){
+        startLens('full', true, null, ctx || '');
+      });
+    }
   }
 
   /* ---------- 追问（跟着当前视角的上下文走） ---------- */
@@ -216,7 +220,7 @@
     followupThread.scrollTop = followupThread.scrollHeight;
 
     var ctx = (lastResult && !lastResult.error) ? core.aiContext(lastResult) : '';
-    var system = lenses.followupSystem(ctx);
+    var system = lenses.followupSystem(ctx, currentQuestion);
     if (!chatHistory.length || chatHistory[0].role !== 'system'){
       chatHistory.unshift({ role:'system', content:system });
     } else {
