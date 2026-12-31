@@ -12,3 +12,4 @@
   scheduleHot();       // 每 30 分钟自动刷新
   $('dictSizeLabel').textContent = ((core.dictSize() || NLData.DICT_COUNT || 0) / 10000).toFixed(1) + ' 万+';
   prefetchDict();      // 空闲时把词典拉下来，首次推演不用等
+  prefetchLife();      // 人生大账词库同样空闲预取，首屏不为 5 万笔账等解析

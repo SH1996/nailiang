@@ -5,18 +5,19 @@
    策略：
    - 导航请求：网络优先；断网时回退到缓存里的 index.html（真离线可用）
    - 同源静态资源：缓存优先 + 后台更新（stale-while-revalidate）
-   - 词典随 install 预缓存，首次打开后立刻断网也能完成本地推演
+   - 词典与人生大账词库随 install 预缓存，首次打开后立刻断网也能完成本地推演
    - 跨域请求（AI 接口、GitHub API 等）：一律不拦截
    ============================================================ */
 'use strict';
 
-var VERSION = '86c3cca14b';
+var VERSION = 'b1ac3c993d';
 var CACHE = 'nailiang-' + VERSION;
 var CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './dict.js?v=86c3cca14b',
+  './dict.js?v=b1ac3c993d',
+  './life.js?v=b1ac3c993d',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png'

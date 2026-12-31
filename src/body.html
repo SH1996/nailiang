@@ -446,13 +446,13 @@
       <option value="high">高 · reasoning_effort: high</option>
       <option value="off">关闭 · 非思考模式，最快</option>
     </select>
-    <p class="field__hint">只对 DeepSeek 接口生效：请求带 thinking 与 reasoning_effort，思考过程会实时显示在「换个角度挑毛病」里。默认最大，慢一点但想得最透。慢想与深挖只吐结构化结果，默认按「高」思考（更快、更省，也不会把输出额度全花在思考上）；要它们也打满 max，打开下面这个开关。</p>
+    <p class="field__hint">只对 DeepSeek 接口生效：请求带 thinking 与 reasoning_effort，思考过程会实时显示在「换个角度挑毛病」里。默认最大：只有第 1 步「定结论」按这个强度打满；第 2/3 步、报告、追问、复核、第二遍互证这些支撑步骤只吐结构化结果或短文，默认按「高」思考（思考 token 少一半，更快也更省，输出额度还会按步骤收紧）。想所有步骤都打满 max，打开下面这个开关。</p>
   </label>
 
   <label class="switch" for="cfgDeepMax">
     <span class="switch__text">
-      <span class="switch__title">挑毛病 / 专家会诊也用最大思考强度</span>
-      <span class="switch__desc">默认关闭。关闭时「挑毛病」和「专家会诊」最多用「高」强度思考；开启后它们也跟随上面的强度（想得更深，但更慢、更费钱）。</span>
+      <span class="switch__title">所有步骤都用最大思考强度（更贵）</span>
+      <span class="switch__desc">默认关闭。关闭时只有第 1 步「定结论」按上面的强度打满，「挑毛病 / 专家会诊」、第 2/3 步、报告、追问、复核、第二遍互证最多用「高」；开启后它们也跟随上面的强度（想得更深，但更慢、更费钱）。</span>
     </span>
     <input type="checkbox" id="cfgDeepMax" class="switch__input">
     <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>

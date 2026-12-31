@@ -5,6 +5,7 @@
 
      index.html        主程序（CSS + JS 内联并压缩，带 CSP 哈希）
      dict.js           6 万条分词词典（约 1MB，空闲时预取、首次推演前就绪）
+     life.js           人生大账词库（1,667 个账目 ≈ 230KB，同样空闲时预取、首次推演前就绪）
      deep-kernels.js   深度内核（84 个算法引擎，只在「内核体检」时按需加载）
      sw.js             Service Worker（缓存版本号 = 本次构建内容哈希）
      manifest.webmanifest / icon-*.png / apple-touch-icon.png（从 src/static 复制）
@@ -130,8 +131,10 @@ const deep = minifyJs(deepSrc) + '\n';
 const headSrc = must(path.join(SRC, 'head.html'));
 const bodySrc = must(path.join(SRC, 'body.html'));
 const dictSrc = must(path.join(SRC, 'js', 'data', 'dict.js')) + '\n';
+const lifeSrc = must(path.join(SRC, 'data', 'life-data.js')) + '\n';
+const life = minifyJs(lifeSrc) + '\n';
 const build = crypto.createHash('sha256')
-  .update(cssSrc).update('\0').update(jsRaw).update('\0').update(deepSrc).update('\0').update(bodySrc).update('\0').update(dictSrc)
+  .update(cssSrc).update('\0').update(jsRaw).update('\0').update(deepSrc).update('\0').update(bodySrc).update('\0').update(dictSrc).update('\0').update(lifeSrc)
   .digest('hex').slice(0, 10);
 
 let js = jsRaw.replaceAll('__BUILD__', build);
@@ -185,6 +188,7 @@ const outputs = new Map([
   ['index.html', html],
   ['deep-kernels.js', deep],
   ['dict.js', dictSrc],
+  ['life.js', life],
   ['sw.js', sw]
 ]);
 for (const f of fs.readdirSync(path.join(SRC, 'static'))) {

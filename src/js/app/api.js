@@ -125,8 +125,9 @@ function AIBridge(){
     if (deep){
       payload.stream_options = { include_usage: true };
       /* 思考 token 也算在 max_tokens 里：接口默认额度可能只够「长思考」、不够再写完整正文，
-         先把额度放大（DeepSeek 官方支持 64K 输出）；接口若不认这个值，下面会自动去掉重发 */
-      payload.max_tokens = 65536;
+         先把额度放大（DeepSeek 官方支持 64K 输出）；接口若不认这个值，下面会自动去掉重发。
+         调用方可以按步骤收紧（如支撑步骤传 opts.maxTokens），防止思考跑飞把额度烧在长思考上 */
+      payload.max_tokens = (opts.maxTokens && Number(opts.maxTokens) > 0) ? Math.round(Number(opts.maxTokens)) : 65536;
       if (effort === 'off'){
         payload.thinking = { type: 'disabled' };
         payload.temperature = 0.4;

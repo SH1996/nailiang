@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
-    "test": "python3 tests/smoke.py"
+    "test": "node tests/life-audit.mjs && python3 tests/smoke.py"
   },
   "devDependencies": {
     "esbuild": "0.25.0"

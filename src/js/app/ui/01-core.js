@@ -5,6 +5,15 @@
   var DEFAULT_BASE = 'https://api.deepseek.com/v1';
   var DEFAULT_MODEL = 'deepseek-flash';
 
+  /* 省钱档：全局选「最大」时，除第 1 步定结论外，支撑步骤（走一遍 / 补底细 / 报告 / 追问 /
+     复核 / 第二遍互证）默认按「高」思考——它们只吐结构化结果或短文，high 够用，思考 token 却少一半。
+     想要全部打满，打开设置里的「挑毛病 / 专家会诊也用最大思考强度」（cfg.deepMax）；选 high / off 时按所选走。 */
+  function supportEffort(cfg){
+    var e = (cfg && cfg.effort) || 'max';
+    if (e === 'max' && !(cfg && cfg.deepMax)) return 'high';
+    return e;
+  }
+
   /* 首页示例按四个分类组织，每类三条具体问题；越具体越能推演出有用的结果 */
   var EXAMPLE_GROUPS = [
     [ /* 职业与事业 */
@@ -85,6 +94,42 @@
   function prefetchDict(){
     if (dictState !== 'idle') return;
     var run = function(){ ensureDict(function(){}); };
+    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 2500 });
+    else setTimeout(run, 1200);
+  }
+  /* ---------- 人生大账词库：同样单独文件、空闲预取 ----------
+     1,667 个账目约 230KB（gzip 约 70KB），首屏不内联；点「开始推演」时若还没到，就在过渡页等它一下，
+     数据到了注入 NLLife 并重建索引。加载失败也不拦推演，只是这次没有人生账本。 */
+  var lifeState = 'idle';          // idle | loading | ready | error
+  var lifeWaiters = [];
+  function lifeReady(){ return typeof NLLife !== 'undefined' && NLLife.size() > 0; }
+  function ensureLife(cb){
+    if (lifeReady()){ lifeState = 'ready'; cb(true); return; }
+    lifeWaiters.push(cb);
+    if (lifeState === 'loading') return;
+    lifeState = 'loading';
+    var s = document.createElement('script');
+    s.src = './life.js?v=__BUILD__';
+    s.async = true;
+    s.onload = function(){
+      var ok = false;
+      try {
+        if (window.NLData && NLData.LIFE_RAW && typeof NLLife !== 'undefined') ok = NLLife.hydrate(NLData.LIFE_RAW) > 0;
+      } catch (e){}
+      lifeState = ok ? 'ready' : 'error';
+      var ws = lifeWaiters; lifeWaiters = [];
+      for (var i = 0; i < ws.length; i++) ws[i](ok);
+    };
+    s.onerror = function(){
+      lifeState = 'error';
+      var ws = lifeWaiters; lifeWaiters = [];
+      for (var i = 0; i < ws.length; i++) ws[i](false);
+    };
+    document.body.appendChild(s);
+  }
+  function prefetchLife(){
+    if (lifeState !== 'idle') return;
+    var run = function(){ ensureLife(function(){}); };
     if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 2500 });
     else setTimeout(run, 1200);
   }

@@ -223,6 +223,9 @@
       };
       if (/deepseek/i.test(String(cfg.model || '')) || /deepseek\.com/i.test(String(cfg.baseUrl || ''))){
         payload.tools = [{ type:'deepseek_web_search', name:'deepseek_web_search' }];
+        /* 挑热点只是列一张清单，不需要思考：关掉思考省一笔，也快得多 */
+        payload.thinking = { type:'disabled' };
+        payload.temperature = 0.4;
       }
       var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
       var timer = 0, done = false;
@@ -245,6 +248,7 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       }).then(function(data){
+        if (data && data.usage && window.NLLedger){ try { NLLedger.record(data.usage, cfg.model); } catch (e) {} }
         var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
         if (typeof content !== 'string') return finish(null);
         var m = content.match(/\[[\s\S]*\]/);

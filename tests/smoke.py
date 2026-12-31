@@ -8,7 +8,8 @@
 覆盖：默认本地模式 / 桌面聚焦不藏按钮 / 键盘高度模拟 / 词典按需加载 /
 深度内核按需加载 / 报告文案拼接 / 复制导出 / 离线可用 / XSS 转义 /
 响应式无横向溢出 / CSP 无违规 / 宽松 JSON 解析 / 对弈模式端到端 /
-弹层焦点 / 云端与设置失败反馈 / 清除本机数据 / 两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠 / 万级人生账本与年龄精挑（共 223 项）。
+弹层焦点 / 云端与设置失败反馈 / 清除本机数据 / 两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠 / 万级人生账本与年龄精挑 /
+分步降档与跨会话缓存（共 230 项）。
 """
 import asyncio
 import http.server
@@ -110,6 +111,7 @@ async def main():
         check("deep-kernels.js 首屏未加载", not any("deep-kernels.js" in u for u in reqs))
         await page.wait_for_timeout(1500)
         check("空闲时预取 dict.js", any("dict.js" in u for u in reqs), reqs)
+        check("空闲时预取 life.js（人生大账词库不再内联进首屏）", any("life.js" in u for u in reqs), reqs)
 
         await page.fill("#promptInput", "我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。")
         await page.evaluate("() => document.getElementById('promptInput').blur()")
@@ -1526,7 +1528,7 @@ async def main():
         # ---------- K. 全模块补全：宽松解析 / 对弈 / 弹层 / 清除 / 云端失败 ----------
         print("\n[K] 全模块补全：宽松解析 / 对弈 / 弹层 / 清除 / 云端失败")
         sw_src = open(os.path.join(ROOT, "sw.js"), encoding="utf-8").read()
-        check("SW 预缓存词典，首次打开后断网也能本地推演", "'./dict.js?v=" in sw_src)
+        check("SW 预缓存词典与人生大账词库，首次打开后断网也能本地推演", "'./dict.js?v=" in sw_src and "'./life.js?v=" in sw_src, sw_src[:200])
 
         seen_k = []
         cloud_fail = {"on": False}
@@ -1589,6 +1591,7 @@ async def main():
         await page.route("**/api.github.com/**", github_k)
         await page.goto(base, wait_until="load")
         await page.wait_for_timeout(600)
+        await page.wait_for_function("() => !!window.NLLife && NLLife.size() > 0", timeout=10000)
 
         loose = await page.evaluate("""() => {
           const full = JSON.stringify({verdict:{best:'B'},paths:[1,2],note:'怕现金流'});
@@ -1804,6 +1807,8 @@ async def main():
         # 清除本机数据彻底（含热点缓存与会话内 AI 结果缓存）
         await page.evaluate("""() => {
           localStorage.setItem('nailiang_hot_topics_v1', JSON.stringify({ts:Date.now(),items:[{tag:'x',q:'y'}]}));
+          localStorage.setItem('nailiang_aifull_v3:test', '{}');
+          localStorage.setItem('nailiang_aifull_rep_v1:test', '{}');
           sessionStorage.setItem('nailiang_aifull_v2:test', '{}');
         }""")
         await page.evaluate("() => document.querySelector('[data-action=\"settings\"]').click()")
@@ -1815,12 +1820,13 @@ async def main():
           hot:localStorage.getItem('nailiang_hot_topics_v1'),
           recent:localStorage.getItem('nailiang_recent_v1'),
           cfg:localStorage.getItem('nailiang_settings_v1'),
-          sess:sessionStorage.getItem('nailiang_aifull_v2:test')
+          sess:sessionStorage.getItem('nailiang_aifull_v2:test'),
+          aicache:Object.keys(localStorage).filter(k => k.indexOf('nailiang_aifull_') === 0)
         })""")
         # 刷新热点会重新写回兜底状态，但不应保留旧的热点内容
-        check("清除本机数据：热点缓存、历史与会话缓存一并清掉",
+        check("清除本机数据：热点缓存、历史、会话缓存与跨会话 AI 缓存一并清掉",
               (cleared["hot"] is None or '\"tag\":\"x\"' not in cleared["hot"]) and
-              not cleared["recent"] and not cleared["cfg"] and not cleared["sess"], cleared)
+              not cleared["recent"] and not cleared["cfg"] and not cleared["sess"] and not cleared["aicache"], cleared)
 
         # 上面故意让云端接口返回 500；浏览器会记一条资源加载失败，属预期噪声
         k_logs = [x for x in logs if "500 (Internal Server Error)" not in x]
@@ -2056,6 +2062,117 @@ async def main():
               bool(msgs) and msgs[-1].get("role") == "user" and "追问 6" in msgs[-1].get("content", "") and
               "用户最初的问题是" in ((msgs[0].get("content") or "")), (msgs[-1].get("content", "")[:24] if msgs else None))
         check("[M] 全程无控制台报错 / CSP 违规",
+              len(logs) == 0 and len(await page.evaluate("() => window.__csp || []")) == 0, (logs[:3], await page.evaluate("() => window.__csp || []")))
+        await ctx.close()
+
+        # ---------- N. 省钱与复用：分步降档 / 收紧额度 / 跨会话缓存 ----------
+        print("\n[N] 省钱与复用：分步降档 · 收紧额度 · 跨会话缓存")
+        seen_n = []
+
+        def n_sys(b):
+            return ((b.get("messages") or [{}])[0].get("content") or "")
+
+        async def chat_n(route):
+            try:
+                body = json.loads(route.request.post_data or "{}")
+            except Exception:
+                body = {}
+            seen_n.append(body)
+            sysm = n_sys(body)
+            if "把底细补上" in sysm:
+                content = json.dumps(AI_M, ensure_ascii=False)
+            elif "把最可能那条路走一遍" in sysm:
+                content = json.dumps(AI_O, ensure_ascii=False)
+            elif "只做一件事：先定结论" in sysm:
+                content = json.dumps(AI_C, ensure_ascii=False)
+            elif "冷静的决策推演师" in sysm:
+                content = "## 一、先稳住\n\n模拟报告正文。\n"
+            elif "热点选题" in sysm:
+                content = "[]"
+            else:
+                content = "模拟追问回复。"
+            sse_n = "data: " + json.dumps({"choices": [{"delta": {"content": content}}]}, ensure_ascii=False) + "\ndata: [DONE]\n\n"
+            await route.fulfill(status=200, headers={"content-type": "text/event-stream"}, body=sse_n)
+
+        ctx, page, logs, reqs = await new_page(browser, MOBILE)
+        await page.route("**/chat/completions", chat_n)
+        await page.route("**/api.github.com/**", lambda route: route.fulfill(status=200, headers={"content-type": "application/json"}, body='{"content":"","sha":"x"}'))
+        await page.goto(base, wait_until="load")
+        await page.evaluate("""() => localStorage.setItem('nailiang_settings_v1', JSON.stringify({
+            baseUrl:'https://api.deepseek.com/v1', apiKey:'sk-test', model:'deepseek-flash', theme:'ink', prefetch:false, mode:'ai', effort:'max', verify:true}))""")
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(400)
+
+        qn = "我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。"
+        await page.fill("#promptInput", qn)
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await page.wait_for_function(
+            "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && "
+            "!!document.querySelector('.verdict__src')", timeout=30000)
+        await page.wait_for_timeout(600)
+
+        c_reqs = [b for b in seen_n if "只做一件事：先定结论" in n_sys(b)]
+        o_n = next((b for b in seen_n if "把最可能那条路走一遍" in n_sys(b)), None)
+        m_n = next((b for b in seen_n if "把底细补上" in n_sys(b)), None)
+        rep_n = next((b for b in seen_n if "冷静的决策推演师" in n_sys(b)), None)
+        check("第 1 步第一遍按全局「最大」思考，第 2/3 步、报告、第二遍互证降到「高」",
+              len(c_reqs) == 2 and c_reqs[0].get("reasoning_effort") == "max" and
+              c_reqs[1].get("reasoning_effort") == "high" and
+              bool(o_n) and o_n.get("reasoning_effort") == "high" and
+              bool(m_n) and m_n.get("reasoning_effort") == "high" and
+              bool(rep_n) and rep_n.get("reasoning_effort") == "high",
+              [(b.get("reasoning_effort"), b.get("max_tokens")) for b in seen_n])
+        check("按步骤收紧 max_tokens（第 1 步 65536 / 第二遍 16384 / 其余 32768）",
+              bool(c_reqs) and c_reqs[0].get("max_tokens") == 65536 and len(c_reqs) > 1 and c_reqs[1].get("max_tokens") == 16384 and
+              bool(o_n) and o_n.get("max_tokens") == 32768 and bool(m_n) and m_n.get("max_tokens") == 32768 and
+              bool(rep_n) and rep_n.get("max_tokens") == 32768,
+              [(b.get("reasoning_effort"), b.get("max_tokens")) for b in seen_n])
+        keys_n = await page.evaluate("""() => Object.keys(localStorage).filter(k => k.indexOf('nailiang_aifull_') === 0)""")
+        check("结果与报告正文写进本机缓存（跨会话可复用）",
+              any(k.startswith("nailiang_aifull_v3:") for k in keys_n) and any(k.startswith("nailiang_aifull_rep_v1:") for k in keys_n), keys_n)
+
+        # 换了一个会话（刷新页面）再问同一道题：不再调 AI，报告也直接从缓存恢复
+        n_first = len(seen_n)
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(400)
+        await page.fill("#promptInput", qn)
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await page.wait_for_function(
+            "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && "
+            "!!document.querySelector('.verdict__src')", timeout=30000)
+        await page.wait_for_timeout(600)
+        n_after = await page.evaluate("""() => ({
+          stat: (document.getElementById('statusText') || {}).textContent || '',
+          rep: (document.getElementById('pane-report').innerText || '').trim(),
+          src: (document.querySelector('.verdict__src') || {}).textContent || ''
+        })""")
+        n_new = [b for b in seen_n[n_first:] if any(x in n_sys(b) for x in ("只做一件事：先定结论", "把最可能那条路走一遍", "把底细补上", "冷静的决策推演师"))]
+        check("刷新后再问同一道题：沿用上次结果，一次 AI 都没再调",
+              len(n_new) == 0 and "这次没再调 AI" in n_after["stat"] and "模拟报告正文" in n_after["rep"] and "AI" in n_after["src"],
+              (len(n_new), n_after["stat"], n_after["rep"][:20]))
+
+        # 选了「关」思考：第 1 步也不再开思考，且缓存键跟着档位走（不会拿 max 的结果顶替）
+        await page.evaluate("""() => {
+          const k = 'nailiang_settings_v1'; const o = JSON.parse(localStorage.getItem(k) || '{}');
+          o.effort = 'off'; localStorage.setItem(k, JSON.stringify(o));
+        }""")
+        n_before = len(seen_n)
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(400)
+        await page.fill("#promptInput", qn)
+        await page.evaluate("() => document.getElementById('promptInput').blur()")
+        await page.click('[data-action="start"]')
+        await page.wait_for_function(
+            "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && "
+            "!!document.querySelector('.verdict__src')", timeout=30000)
+        await page.wait_for_timeout(400)
+        off_c = [b for b in seen_n[n_before:] if "只做一件事：先定结论" in n_sys(b)]
+        check("思考强度选「关」：第 1 步也关思考，且不会命中 max 的旧缓存",
+              bool(off_c) and off_c[0].get("thinking") == {"type": "disabled"} and off_c[0].get("temperature") == 0.4 and
+              "reasoning_effort" not in off_c[0], [(b.get("thinking"), b.get("reasoning_effort")) for b in off_c][:2])
+        check("[N] 全程无控制台报错 / CSP 违规",
               len(logs) == 0 and len(await page.evaluate("() => window.__csp || []")) == 0, (logs[:3], await page.evaluate("() => window.__csp || []")))
         await ctx.close()
 

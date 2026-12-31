@@ -56,7 +56,8 @@
     showView('transition');
     setStatus('冷静推演中…');
 
-    /* 词典可能还在路上：等它就绪后再播过渡动画（通常空闲预取已经完成，零等待） */
+    /* 词典与人生大账词库可能还在路上：等它们就绪后再播过渡动画（通常空闲预取已经完成，零等待）。
+       词库没到不拦推演，只是这次没有人生账本。 */
     ensureDict(function(ok){
       if (!ok){
         topProgress.classList.add('u-hidden');
@@ -65,12 +66,14 @@
         showError({ title:'词典没有加载成功', lines:['本地推演需要 dict.js，请检查网络后重试。'] });
         return;
       }
-      playTransition(function(){
-        showView('result');
-        placeholder.style.display = 'none';
-        var fullQ = composeQuestion(question, currentExtras);
-        if (mode === 'local') runLocal(fullQ);
-        else runAI(fullQ, cfg);
+      ensureLife(function(){
+        playTransition(function(){
+          showView('result');
+          placeholder.style.display = 'none';
+          var fullQ = composeQuestion(question, currentExtras);
+          if (mode === 'local') runLocal(fullQ);
+          else runAI(fullQ, cfg);
+        });
       });
     });
   }
@@ -210,7 +213,9 @@
       baseUrl: cfg.baseUrl,
       apiKey: cfg.apiKey,
       model: cfg.model,
-      effort: cfg.effort,
+      /* 报告是长文重写：默认降到「高」思考并收紧额度（全局 max 也不跟着烧），想打满在设置里开 deepMax */
+      effort: supportEffort(cfg),
+      maxTokens: 32768,
       question: composeQuestion(currentQuestion, currentExtras),
       systemPrompt: system,
       onStatus: function(t){ if (isPrimary && running) setStatus(t); },
@@ -233,6 +238,11 @@
         if (isPrimary && !(aiState && !aiState.settled)) setThinkChip('');
         if (!st.chat) st.chat = [];
         st.chat.push({ role:'assistant', content:st.text });
+        /* 报告写完了：按「问题 + 已定结论摘要 + 模型 + 档位」存一份，重推同一道题时连报告也不再调 AI */
+        if (id === 'full' && mode === 'ai' && st.text.trim()){
+          var rq = (aiState && aiState.q) ? aiState.q : composeQuestion(currentQuestion, currentExtras);
+          try { aiFullReportSet(rq, ctx, cfg, st.text); } catch (e) {}
+        }
         if (isPrimary){
           var aiStill = !!(mode === 'ai' && aiState && !aiState.settled);
           primaryBridge = null;
@@ -301,6 +311,23 @@
         if (onFinish) onFinish();
       }
     });
+  }
+
+  /* 报告命中缓存：直接把 lens 状态摆成「已完成」，连报告镜头也不再调 AI */
+  function restoreLens(id, text, ctx){
+    var st = lensState(id);
+    if (st.state === 'streaming' || st.state === 'done') return false;
+    if (!text || !String(text).trim()) return false;
+    var system = lenses.systemFor(id, ctx || '');
+    st.state = 'done';
+    st.text = String(text);
+    st.err = null;
+    st.bridge = null;
+    st.chat = [{ role:'system', content:system }, { role:'assistant', content:st.text }];
+    if (id === lens) renderReportForLens();
+    renderLensGrid();
+    updatePrefetchBtn();
+    return true;
   }
 
   /* 主视角好了之后，把其余三个排进后台队列（并发 2） */

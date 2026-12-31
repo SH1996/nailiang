@@ -81,12 +81,14 @@
     lifeBrowse = { q: '', stage: '', scope: 'prof', page: 1 };
     lifeBrowseKey = '';
     if (typeof NLLife !== 'undefined') NLLife.setProfile(null);
-    /* 会话内的 AI 结果缓存也一并清掉，避免「清完数据还能秒开旧结论」 */
-    try {
-      Object.keys(sessionStorage).forEach(function(k){
-        if (k.indexOf('nailiang_aifull_v2:') === 0) sessionStorage.removeItem(k);
-      });
-    } catch (e) {}
+    /* AI 结果缓存（本机跨会话 + 会话内）也一并清掉，避免「清完数据还能秒开旧结论」 */
+    [localStorage, sessionStorage].forEach(function(st){
+      try {
+        Object.keys(st).forEach(function(k){
+          if (k.indexOf('nailiang_aifull_') === 0) st.removeItem(k);
+        });
+      } catch (e) {}
+    });
     cloudRecords = [];
     cloudError = '';
     signalKeyForQuestion = '';

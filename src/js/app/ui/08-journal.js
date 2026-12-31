@@ -182,7 +182,7 @@
     /* 他以前记下过、并且已到期的复盘：同类题带上，越用越贴他的实际 */
     var lessons = journal.lessonsFor((local.analysis || {}).domain, 3);
     var lessonsKey = aiLessonsKey(lessons);
-    var cached = aiFullCacheGet(question, lessonsKey);
+    var cached = aiFullCacheGet(question, lessonsKey, cfg);
     if (cached && (cached.C || cached.O || cached.M || cached.A || cached.B)){
       var m = (cached.C !== undefined || cached.O !== undefined || cached.M !== undefined)
         ? aiFull.merge(cached.C, cached.O, cached.M, aiBase)
@@ -191,8 +191,19 @@
       if (cached.lessons && cached.lessons.length) m.result.__exp = cached.lessons;
       applyAiMerge(m);
       setThinkChip('');
-      setStatus('AI 已生成全部环节（沿用本次会话的缓存）', 'done');
-      startLens('full', true, null, cached.C ? aiFull.coreText(cached.C, aiBase) : '');
+      var cachedCtx = cached.C ? aiFull.coreText(cached.C, aiBase) : '';
+      var cachedRep = (cached.C && cachedCtx) ? aiFullReportGet(question, cachedCtx, cfg) : '';
+      if (cachedRep && restoreLens('full', cachedRep, cachedCtx)){
+        /* 报告也是上次那一份：这一轮一次 AI 都没调 */
+        setStatus('AI 已生成全部环节（沿用上次结果，这次没再调 AI）', 'done');
+        running = false;
+        stopBtn.hidden = true;
+        topProgress.classList.add('u-hidden');
+        if (typeof prefetchRest === 'function') prefetchRest();
+      } else {
+        setStatus('AI 已生成全部环节（沿用上次的缓存）', 'done');
+        startLens('full', true, null, cachedCtx);
+      }
     } else {
       /* 报告镜头等第 1 步（定结论）回来再起笔：它需要拿到 AI 定下的四条路和概率，
          否则报告会和下面的结论卡各说各话 */
@@ -308,7 +319,8 @@
       baseUrl: cfg.baseUrl,
       apiKey: cfg.apiKey,
       model: cfg.model,
-      effort: cfg.effort,
+      effort: supportEffort(cfg),
+      maxTokens: 16384,
       messages: chatHistory.slice(),
       systemPrompt: system,
       onStatus: function(t){ setStatus(t); },
