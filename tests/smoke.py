@@ -8,7 +8,7 @@
 覆盖：默认本地模式 / 桌面聚焦不藏按钮 / 键盘高度模拟 / 词典按需加载 /
 深度内核按需加载 / 报告文案拼接 / 复制导出 / 离线可用 / XSS 转义 /
 响应式无横向溢出 / CSP 无违规 / 宽松 JSON 解析 / 对弈模式端到端 /
-弹层焦点 / 云端与设置失败反馈 / 清除本机数据 / 两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠 / 人生账本（共 206 项）。
+弹层焦点 / 云端与设置失败反馈 / 清除本机数据 / 两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠 / 万级人生账本（共 217 项）。
 """
 import asyncio
 import http.server
@@ -326,8 +326,8 @@ async def main():
           over: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
         })""")
         lrows = lf["rows"]
-        check("本地模式也有一生大账章节：84 笔词库按碰上的可能从高到低排",
-              lf["title"] == "这一生要花的大账" and "84 笔" in lf["all"] and len(lrows) >= 10 and
+        check("本地模式也有一生大账章节：12,000 笔词库按碰上的可能从高到低排",
+              lf["title"] == "这一生要花的大账" and "12,000 笔" in lf["all"] and len(lrows) >= 10 and
               all(int(lrows[i]["p"].rstrip("%")) >= int(lrows[i + 1]["p"].rstrip("%"))
                   for i in range(len(lrows) - 1)) and not lf["over"],
               (lf["title"], lf["all"], lf["over"]))
@@ -338,6 +338,103 @@ async def main():
               "和这次决定直接相关的有 4 笔" in lf["lead"] and
               [x["name"] for x in lrows if x["rel"]][:1] == ["应急备用金"] and
               "失业空窗期开销" in [x["name"] for x in lrows if x["rel"]], lf["lead"])
+
+        lmeta = await page.evaluate("""() => {
+          const sec = document.getElementById('secLife');
+          return {
+            stats: [...sec.querySelectorAll('.life__stat')].map(x => x.innerText.replace(/\s+/g, ' ')),
+            cities: [...sec.querySelectorAll('[data-action="lifeCity"]')].map(x => x.textContent),
+            stds: [...sec.querySelectorAll('[data-action="lifeStd"]')].map(x => x.textContent),
+            note: (sec.querySelector('.life__profile-note') || {}).textContent || ''
+          };
+        }""")
+        check("人生账本显示万级词库：12,000 笔 = 400 个账目 × 6 档城市 × 5 档生活标准",
+              any("12,000" in x for x in lmeta["stats"]) and any("400 笔" in x for x in lmeta["stats"]) and
+              any("跟这次有关 4 笔" in x for x in lmeta["stats"]), lmeta["stats"])
+        check("档位栏有 6 档城市和 5 档生活标准，默认按二线·普通算",
+              lmeta["cities"] == ["一线", "新一线", "二线", "三线", "县城", "农村"] and
+              lmeta["stds"] == ["省着过", "普通", "体面", "讲究", "豪华"] and
+              "二线（省会与强地级市）× 普通（按大多数人来）" in lmeta["note"] and
+              "已按你问题里的说法推断" in lmeta["note"], (lmeta["cities"], lmeta["stds"], lmeta["note"]))
+        # 切到一线 + 体面：金额与总额当场重算，相关账不丢
+        await page.click('#secLife [data-action="lifeCity"][data-id="t1"]')
+        await page.wait_for_timeout(300)
+        await page.click('#secLife [data-action="lifeStd"][data-id="s3"]')
+        await page.wait_for_timeout(300)
+        lsw = await page.evaluate("""() => {
+          const sec = document.getElementById('secLife');
+          const rows = [...sec.querySelectorAll('.life__list:not(.life__list--all) > .life__row')];
+          const em = rows.find(r => (r.querySelector('.life__name') || {}).textContent === '应急备用金');
+          return {
+            stats: [...sec.querySelectorAll('.life__stat')].map(x => x.innerText.replace(/\s+/g, ' ')),
+            emCost: em ? (em.querySelector('.life__cost') || {}).textContent : '',
+            rel: rows.filter(r => r.classList.contains('is-rel')).map(r => (r.querySelector('.life__name') || {}).textContent),
+            active: [...sec.querySelectorAll('[data-action="lifeCity"].is-active, [data-action="lifeStd"].is-active')].map(x => x.textContent)
+          };
+        }""")
+        check("换城市与生活标准：总额和每笔金额当场重算，相关账仍标出",
+              any("一线 · 体面" in x for x in lsw["stats"]) and any("650–4000 万" in x for x in lsw["stats"]) and
+              lsw["emCost"] == "约 5.6–42 万" and
+              lsw["rel"] == ["应急备用金", "失业空窗期开销", "自己交社保医保", "副业试错成本"] and
+              lsw["active"] == ["一线", "体面"], lsw)
+        # 翻词库：默认一页 40 笔，再翻 40 笔
+        await page.evaluate("() => { document.querySelector('#secLife .life__all').open = true; }")
+        await page.wait_for_timeout(250)
+        lb = await page.evaluate("""() => ({
+          found: (document.getElementById('lifeFound') || {}).textContent || '',
+          rows: document.querySelectorAll('#lifeAllList > .life__row').length,
+          more: (document.getElementById('lifeMore') || {}).textContent || '',
+          hidden: document.getElementById('lifeMore').hidden
+        })""")
+        await page.click('[data-action="lifeMore"]')
+        await page.wait_for_timeout(200)
+        lb2 = await page.evaluate("() => document.querySelectorAll('#lifeAllList > .life__row').length")
+        check("翻词库：当前档位 400 笔分页看，一页 40 笔再翻 40 笔",
+              "共 400 笔" in lb["found"] and lb["rows"] == 40 and not lb["hidden"] and lb2 == 80, (lb, lb2))
+        # 搜「月子」：在 12,000 笔里跨档位搜到 120 笔
+        await page.fill('#lifeSearch', '月子')
+        await page.wait_for_timeout(350)
+        ls = await page.evaluate("""() => ({
+          found: (document.getElementById('lifeFound') || {}).textContent || '',
+          rows: [...document.querySelectorAll('#lifeAllList > .life__row')].slice(0, 3).map(x => ({
+            name: (x.querySelector('.life__name') || {}).textContent || '',
+            ver: (x.querySelector('.life__ver') || {}).textContent || '',
+            cost: (x.querySelector('.life__cost') || {}).textContent || ''
+          })),
+          moreHidden: document.getElementById('lifeMore').hidden
+        })""")
+        check("搜词翻遍 12,000 笔词库：月子找到 120 笔，列出各城市与生活标准的金额版本",
+              "找到 120 笔" in ls["found"] and "跨城市与生活标准" in ls["found"] and len(ls["rows"]) == 3 and
+              all(("月子" in x["name"] or "产后" in x["name"] or "月嫂" in x["name"]) and " · " in x["ver"] for x in ls["rows"]) and
+              not ls["moreHidden"], ls)
+        # 搜索 + 阶段收窄：保险 630 笔 → 只看养娃 90 笔
+        await page.fill('#lifeSearch', '保险')
+        await page.wait_for_timeout(350)
+        lsk = await page.evaluate("() => (document.getElementById('lifeFound') || {}).textContent || ''")
+        await page.click('[data-action="lifeStage"][data-stage="kids"]')
+        await page.wait_for_timeout(300)
+        lsk2 = await page.evaluate("() => (document.getElementById('lifeFound') || {}).textContent || ''")
+        check("搜索后按阶段收窄：保险 630 笔，限养娃 90 笔",
+              "找到 630 笔" in lsk and "找到 90 笔" in lsk2 and "养娃" in lsk2, (lsk, lsk2))
+        await page.fill('#lifeSearch', '')
+        await page.wait_for_timeout(200)
+        await page.click('[data-action="lifeStage"][data-stage=""]')
+        await page.wait_for_timeout(200)
+        await page.click('[data-action="lifeScope"][data-scope="all"]')
+        await page.wait_for_timeout(350)
+        lall = await page.evaluate("""() => ({
+          found: (document.getElementById('lifeFound') || {}).textContent || '',
+          rows: [...document.querySelectorAll('#lifeAllList > .life__row')].slice(0, 3).map(x => ({
+            name: (x.querySelector('.life__name') || {}).textContent || '',
+            ver: (x.querySelector('.life__ver') || {}).textContent || '',
+            cost: (x.querySelector('.life__cost') || {}).textContent || ''
+          })),
+          more: (document.getElementById('lifeMore') || {}).textContent || ''
+        })""")
+        check("词库范围可切到全部 12,000 笔：同一笔账挨着列出 30 个档位版本",
+              "全部 12,000 笔" in lall["found"] and len(lall["rows"]) == 3 and
+              lall["rows"][0]["name"] == lall["rows"][1]["name"] == lall["rows"][2]["name"] and
+              len({x["ver"] for x in lall["rows"]}) == 3 and "40 / 12,000" in lall["more"], lall)
         if g["quiet"]:
             qid = g["quiet"][0]
             hid = await page.evaluate("(id) => { const s = document.getElementById(id); const p = s.querySelector(':scope > div[id^=pane-]'); return p ? p.offsetHeight : -1; }", qid)
@@ -363,12 +460,13 @@ async def main():
         g2life = await page.evaluate("""() => ({
           lead: (document.querySelector('#pane-life .life__lead-tx') || {}).textContent || '',
           rel: [...document.querySelectorAll('#pane-life .life__list:not(.life__list--all) > .life__row.is-rel .life__name')].map(x => x.textContent),
-          sp: document.querySelectorAll('#pane-life .life__list:not(.life__list--all) > .life__row .life__tag--sp').length
+          sp: document.querySelectorAll('#pane-life .life__list:not(.life__list--all) > .life__row .life__tag--sp').length,
+          note: (document.querySelector('#pane-life .life__profile-note') || {}).textContent || ''
         })""")
         check("换个问题人生账本跟着换：合伙题抬出创业本金 / 创业失败 / 合伙翻脸并标特殊情况",
               "创业或开店本金" in g2life["rel"] and "创业失败亏掉的钱" in g2life["rel"] and
               "合伙翻脸或欠款" in g2life["rel"] and "和这次决定直接相关的有 3 笔" in g2life["lead"] and
-              g2life["sp"] >= 2, g2life)
+              g2life["sp"] >= 2 and "一线（北上广深）× 体面（不想太将就）" in g2life["note"], g2life)
         check("说法层无 CSP 违规/控制台报错", len(g2["csp"]) == 0 and len(logs) == 0, (g2["csp"], logs[:3]))
         await ctx.close()
 
@@ -574,7 +672,7 @@ async def main():
         check("人生账本里 AI 点名的账带上了和这次决定的关系",
               any(x["name"] == "应急备用金" and "辞职后没工资" in x["why"] for x in life_rows) and
               any(x["name"] == "自己交社保医保" and "断了要补" in x["why"] for x in life_rows) and
-              "84 笔" in h["lifeCount"], (life_rows[:3], h["lifeCount"]))
+              "12,000 笔" in h["lifeCount"], (life_rows[:3], h["lifeCount"]))
         rel_names = [x["name"] for x in life_rows if x["rel"]]
         check("和这次决定相关的账在人生账本里被标出来（辞职→应急 / 空窗 / 社保 / 副业）",
               "应急备用金" in rel_names and "失业空窗期开销" in rel_names and
@@ -1524,17 +1622,53 @@ async def main():
         check("AI 把概率写成 '22%'、id 写成小写也能收下", pct["ok"] and pct["sum"] == 100 and pct["titles"][0].startswith("测试路"), pct)
 
         lifeunit = await page.evaluate("""() => {
+          NLLife.setProfile(null);
+          try { localStorage.removeItem('nailiang_life_profile_v1'); } catch (e) {}
+          const meta = NLLife.meta();
           const a = NLLife.build('我打算离婚，孩子跟谁？', {});
           const b = NLLife.build('要不要做试管生二胎？', {});
           const all = NLLife.build('你好', {});
           const bad = NLLife.mergeAi(all, {picks:[{id:'nope',why:'x'},{id:'x',why:'y'}]});
-          return { n: all.count, sorted: all.items.every((x,i) => i === 0 || all.items[i-1].p >= x.p),
+          const q1 = NLLife.build('我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。', {});
+          const q2 = NLLife.build('要不要跟朋友合伙开奶茶店？我出 15 万，他说半年能回本，但我怕他中途撂挑子不干。', {});
+          const inf = NLLife.build('在县城过日子，预算少，要不要买二手车？', {});
+          const exp = NLLife.build('随便问问', {}, {city:'t1', std:'s5'});
+          const srch = NLLife.search('月子', {});
+          const skids = NLLife.search('保险', {stage:'kids'});
+          const emBase = all.items.find(x => x.id === 'emergency');
+          const emExp = exp.items.find(x => x.id === 'emergency');
+          return { n: all.count, base: meta.baseCount, size: meta.size, cityN: meta.cities.length, stdN: meta.stds.length,
+            stageN: meta.stages.length, sorted: all.items.every((x,i) => i === 0 || all.items[i-1].p >= x.p),
+            itemN: all.items.length, profile: all.profile.cityName + '|' + all.profile.stdName,
             divorce: a.items.filter(x => x.rel).map(x => x.id),
-            second: b.items.filter(x => x.rel).map(x => x.id), badAi: bad.ai };
+            second: b.items.filter(x => x.rel).map(x => x.id), badAi: bad.ai,
+            q1rel: q1.items.filter(x => x.rel).map(x => x.id),
+            q2rel: q2.items.filter(x => x.rel).map(x => x.id),
+            infProfile: inf.profile.cityName + '|' + inf.profile.stdName + '|' + inf.profile.inferred,
+            expProfile: exp.profile.cityName + '|' + exp.profile.stdName + '|' + exp.profile.inferred,
+            expCount: exp.items.length, expMore: Number(emExp.hi) > Number(emBase.hi),
+            expCost: emExp.costText, baseCost: emBase.costText,
+            srchTotal: srch.total, srchCity: srch.items[0].cityName, srchVer: srch.items[0].stdName,
+            skidsTotal: skids.total, skidsStage: skids.items[0].stage };
         }""")
-        check("人生账本词库 84 笔且按可能排序；离婚 / 试管二胎等特殊情况会触发",
-              lifeunit["n"] == 84 and lifeunit["sorted"] and "divorce" in lifeunit["divorce"] and
+        check("人生账本词库 12,000 笔 = 400 个账目 × 6 档城市 × 5 档生活标准，按可能排序；离婚 / 试管二胎等特殊情况会触发",
+              lifeunit["n"] == 12000 and lifeunit["base"] == 400 and lifeunit["size"] == 12000 and
+              lifeunit["cityN"] == 6 and lifeunit["stdN"] == 5 and lifeunit["stageN"] == 8 and
+              lifeunit["itemN"] == 400 and lifeunit["sorted"] and "divorce" in lifeunit["divorce"] and
               "second_child" in lifeunit["second"] and "fertility" in lifeunit["second"], lifeunit)
+        check("默认按二线·普通算，问题里提到县城与预算少会自动换到县城·省着过",
+              lifeunit["profile"] == "二线|普通" and
+              lifeunit["infProfile"] == "县城|省着过|true", (lifeunit["profile"], lifeunit["infProfile"]))
+        check("指定一线·豪华档位：400 笔全部按该档换算，金额高于二线·普通",
+              lifeunit["expProfile"] == "一线|豪华|false" and lifeunit["expCount"] == 400 and
+              lifeunit["expMore"] and lifeunit["baseCost"] != lifeunit["expCost"],
+              (lifeunit["expProfile"], lifeunit["baseCost"], lifeunit["expCost"]))
+        check("辞职题恰好 4 笔相关（应急 / 空窗 / 社保 / 副业），合伙题恰好 3 笔相关（本金 / 亏损 / 翻脸）",
+              lifeunit["q1rel"] == ["emergency", "unemp", "social", "side_gig"] and
+              lifeunit["q2rel"] == ["startup_cap", "startup_loss", "betray"], (lifeunit["q1rel"], lifeunit["q2rel"]))
+        check("全词库检索跨城市跨标准：月子 120 笔（农村 · 豪华也列出），保险限养娃 90 笔",
+              lifeunit["srchTotal"] == 120 and lifeunit["srchCity"] == "农村" and lifeunit["srchVer"] == "豪华" and
+              lifeunit["skidsTotal"] == 90 and lifeunit["skidsStage"] == "kids", lifeunit)
         check("AI 给出词库外 id 时人生账本回退本地（不展示编出来的名目）",
               lifeunit["badAi"] is False, lifeunit)
 

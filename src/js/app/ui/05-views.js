@@ -74,9 +74,13 @@
       return;
     }
     disarmClear();
-    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, HOT_KEY, journal.key, 'nailiang_ledger_v1'].forEach(function(k){
+    [STORE_KEY, SIG_KEY, HISTORY_KEY, TOMB_KEY, HOT_KEY, journal.key, 'nailiang_ledger_v1', LIFE_PROF_KEY].forEach(function(k){
       try { localStorage.removeItem(k); } catch (e) {}
     });
+    lifeProfile = null;
+    lifeBrowse = { q: '', stage: '', scope: 'prof', page: 1 };
+    lifeBrowseKey = '';
+    if (typeof NLLife !== 'undefined') NLLife.setProfile(null);
     /* 会话内的 AI 结果缓存也一并清掉，避免「清完数据还能秒开旧结论」 */
     try {
       Object.keys(sessionStorage).forEach(function(k){

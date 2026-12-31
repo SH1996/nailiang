@@ -88,13 +88,129 @@
     $('pane-signals').innerHTML = viz.signalBoard(lastResult, signalChecked);
   }
 
-  /* ---------- 人生账本：本地大账词库（AI 模式由 AI 挑重点） ---------- */
+  /* ---------- 人生账本：万级本地大账词库（AI 模式由 AI 挑重点） ---------- */
+  var LIFE_PROF_KEY = 'nailiang_life_profile_v1';
+  var LIFE_PAGE = 40;
+  var lifeProfile = (function(){
+    try {
+      var o = JSON.parse(localStorage.getItem(LIFE_PROF_KEY) || 'null');
+      if (o && o.city && o.std && typeof NLLife !== 'undefined') return { city: o.city, std: o.std };
+    } catch (e){}
+    return null;
+  })();
+  if (lifeProfile && typeof NLLife !== 'undefined') NLLife.setProfile(lifeProfile);
+  var lifeBrowse = { q: '', stage: '', scope: 'prof', page: 1 };
+  var lifeBrowseKey = '';
+
+  function saveLifeProfile(){
+    try {
+      if (lifeProfile) localStorage.setItem(LIFE_PROF_KEY, JSON.stringify(lifeProfile));
+      else localStorage.removeItem(LIFE_PROF_KEY);
+    } catch (e){}
+  }
+  function lifeStageName(id){
+    if (!id || typeof NLLife === 'undefined') return '';
+    var st = NLLife.meta().stages;
+    for (var i = 0; i < st.length; i++) if (st[i].id === id) return st[i].name;
+    return '';
+  }
+  function lifeSource(life){
+    var q = String(lifeBrowse.q || '').trim();
+    var stage = lifeBrowse.stage || '';
+    if (q){
+      return NLLife.search(q, { stage: stage, limit: 12000 });
+    }
+    if (lifeBrowse.scope === 'all'){
+      return NLLife.expand(stage, life.profile);
+    }
+    var items = life.items.filter(function(x){ return !stage || x.stage === stage; });
+    return { total: items.length, items: items, local: true };
+  }
+  function renderLifeBrowse(){
+    var life = lastResult && lastResult.life;
+    var listEl = $('lifeAllList');
+    if (!life || !listEl) return;
+    var src = lifeSource(life);
+    var items = src.items || [];
+    var total = src.total || 0;
+    var q = String(lifeBrowse.q || '').trim();
+    var allScope = lifeBrowse.scope === 'all';
+    var page = Math.max(1, lifeBrowse.page || 1);
+    var slice = items.slice(0, page * LIFE_PAGE);
+    listEl.innerHTML = slice.length
+      ? viz.lifeList(slice, !!q || allScope)
+      : '<li class="life__empty">词库里没搜到这个账目，换个词试试，比如「月子」「彩礼」「墓地」。</li>';
+    var found = $('lifeFound');
+    if (found){
+      if (q){
+        found.textContent = '在 ' + viz.fmtInt(NLLife.size()) + ' 笔词库里找到 ' + viz.fmtInt(total) + ' 笔' +
+          (lifeBrowse.stage ? '（限「' + lifeStageName(lifeBrowse.stage) + '」）' : '') +
+          '，跨城市与生活标准，按碰上的可能排';
+      } else if (allScope){
+        found.textContent = '全部 ' + viz.fmtInt(total) + ' 笔' + (lifeBrowse.stage ? '（限「' + lifeStageName(lifeBrowse.stage) + '」）' : '') +
+          '：按当前档位的把握排序，同一笔账的 6 档城市 × 5 档标准（30 个金额版本）挨在一起';
+      } else {
+        found.textContent = '当前档位「' + (life.profile ? life.profile.cityName + ' · ' + life.profile.stdName : '二线 · 普通') +
+          '」共 ' + viz.fmtInt(total) + ' 笔' + (lifeBrowse.stage ? '（限「' + lifeStageName(lifeBrowse.stage) + '」）' : '') +
+          '，按碰上的可能排；在上面的搜索框里搜词，会翻遍全部 ' + viz.fmtInt(NLLife.size()) + ' 笔';
+      }
+    }
+    var more = $('lifeMore');
+    if (more){
+      more.hidden = !(items.length > slice.length);
+      more.textContent = '再翻 ' + LIFE_PAGE + ' 笔（已显示 ' + viz.fmtInt(slice.length) + ' / ' + viz.fmtInt(items.length) + ' 笔）';
+    }
+    var chips = document.querySelectorAll('#pane-life [data-action="lifeStage"]');
+    for (var i = 0; i < chips.length; i++){
+      chips[i].classList.toggle('is-active', (chips[i].getAttribute('data-stage') || '') === (lifeBrowse.stage || ''));
+      chips[i].setAttribute('aria-pressed', String((chips[i].getAttribute('data-stage') || '') === (lifeBrowse.stage || '')));
+    }
+    var scopes = document.querySelectorAll('#pane-life [data-action="lifeScope"]');
+    for (var j = 0; j < scopes.length; j++){
+      var on = (scopes[j].getAttribute('data-scope') || 'prof') === (lifeBrowse.scope || 'prof');
+      scopes[j].classList.toggle('is-active', on);
+      scopes[j].setAttribute('aria-pressed', String(on));
+    }
+  }
   function renderLife(){
     var pane = $('pane-life');
     if (!pane) return;
-    pane.innerHTML = (lastResult && lastResult.life && lastResult.life.items)
-      ? viz.lifeBoard(lastResult.life)
-      : '<div class="viz-empty"><div class="viz-empty__icon">◌</div>人生账本还没准备好</div>';
+    var life = lastResult && lastResult.life;
+    if (!(life && life.items)){
+      pane.innerHTML = '<div class="viz-empty"><div class="viz-empty__icon">◌</div>人生账本还没准备好</div>';
+      return;
+    }
+    var key = String(currentQuestion || '') + '|' + (life.profile ? life.profile.city + life.profile.std : '') + '|' + (life.ai ? 'ai' : 'lo');
+    if (lifeBrowseKey !== key){
+      lifeBrowseKey = key;
+      lifeBrowse = { q: '', stage: '', scope: 'prof', page: 1 };
+    }
+    pane.innerHTML = viz.lifeBoard(life);
+    var inp = $('lifeSearch');
+    if (inp && inp.value !== lifeBrowse.q) inp.value = lifeBrowse.q;
+    renderLifeBrowse();
+  }
+  /* 换档位：同一道题按新档位重算金额与概率，AI 点名的账与关系文案保留 */
+  function setLifeProfile(patch){
+    if (!lastResult || !lastResult.life) return;
+    var cur = lastResult.life.profile || {};
+    var next = { city: patch.city || cur.city || 't3', std: patch.std || cur.std || 's2' };
+    lifeProfile = next;
+    saveLifeProfile();
+    if (typeof NLLife !== 'undefined') NLLife.setProfile(next);
+    var sec = $('secLife');
+    var det = sec && sec.querySelector('.life__all');
+    var wasOpen = !!(det && det.open);
+    var fresh = NLLife.build(currentQuestion, lastResult.analysis, next);
+    if (lastResult.life.aiRaw) fresh = NLLife.mergeAi(fresh, lastResult.life.aiRaw);
+    lastResult.life = fresh;
+    lifeBrowse.page = 1;
+    renderLife();
+    if (wasOpen){
+      var nd = $('secLife') && $('secLife').querySelector('.life__all');
+      if (nd) nd.open = true;
+      renderLifeBrowse();
+    }
   }
 
   function renderSens(){

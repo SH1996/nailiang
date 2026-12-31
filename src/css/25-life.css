@@ -274,11 +274,128 @@
   color:var(--text-3);
 }
 
+.life__stat--wide{ grid-column:1 / -1; }
+
+/* ---------- 档位切换：城市 × 生活标准 ---------- */
+.life__prof{
+  margin-top:12px;
+  padding:9px 10px;
+  border:1px solid var(--border-1);
+  border-radius:var(--r-sm);
+  background:var(--surface-2);
+  display:grid;
+  gap:6px;
+}
+.life__prof-row{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:5px;
+}
+.life__prof-lab{
+  flex:0 0 auto;
+  width:70px;
+  font-size:10.5px;
+  line-height:1.6;
+  color:var(--text-3);
+}
+.life__chip{
+  appearance:none;
+  -webkit-appearance:none;
+  font-family:inherit;
+  padding:2px 9px;
+  border:1px solid var(--border-1);
+  border-radius:var(--r-full);
+  background:transparent;
+  font-size:11px;
+  line-height:1.75;
+  color:var(--text-2);
+  cursor:pointer;
+  white-space:nowrap;
+}
+.life__chip:hover{ color:var(--text-1); border-color:var(--border-2); }
+.life__chip.is-active{
+  border-color:var(--border-gold-strong);
+  background:rgba(223,181,113,.1);
+  color:var(--gold-300);
+  font-weight:600;
+}
+[data-theme="paper"] .life__chip.is-active{
+  color:#6b4a10;
+  background:rgba(154,109,34,.08);
+}
+.life__chip--sm{ padding:1px 8px; font-size:10.5px; }
+.life__profile-note{
+  font-size:10.5px;
+  line-height:1.65;
+  color:var(--text-3);
+}
+
+/* ---------- 全词库翻阅：搜索 + 阶段 + 分页 ---------- */
+.life__browse{
+  margin-top:10px;
+  display:grid;
+  gap:8px;
+}
+.life__search{
+  width:100%;
+  box-sizing:border-box;
+  font-family:inherit;
+  font-size:var(--fs-sm);
+  line-height:1.5;
+  padding:8px 10px;
+  border:1px solid var(--border-1);
+  border-radius:var(--r-sm);
+  background:var(--surface-2);
+  color:var(--text-1);
+  -webkit-appearance:none;
+  appearance:none;
+}
+.life__search:focus{
+  outline:none;
+  border-color:var(--border-gold-strong);
+}
+.life__search::placeholder{ color:var(--text-4); }
+.life__stages{
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+}
+.life__browsehead{
+  font-size:10.5px;
+  line-height:1.6;
+  color:var(--text-3);
+}
+.life__more{
+  width:100%;
+  font-family:inherit;
+  padding:8px 10px;
+  border:1px dashed var(--border-2);
+  border-radius:var(--r-sm);
+  background:transparent;
+  font-size:var(--fs-xs);
+  line-height:1.6;
+  color:var(--text-2);
+  cursor:pointer;
+}
+.life__more:hover{ color:var(--text-1); border-color:var(--border-gold-strong); }
+.life__more[hidden]{ display:none; }
+.life__empty{
+  padding:14px 8px;
+  font-size:var(--fs-xs);
+  line-height:1.7;
+  color:var(--text-3);
+  text-align:center;
+}
+.life__ver{ color:var(--text-3); }
+
 /* ---------- 窄屏 ---------- */
 @media (max-width:420px){
   .life{ padding:12px 10px 10px; }
   .life__stats{ grid-template-columns:repeat(2,minmax(0,1fr)); }
   .life__stat--wide{ grid-column:1 / -1; }
+  .life__prof-lab{ width:100%; }
+  .life__stat:last-child{ grid-column:1 / -1; }
   .life__stat strong{ font-size:var(--fs-base); }
   .life__stat--wide strong{ font-size:var(--fs-lg); }
   .life__row{ grid-template-columns:18px minmax(0,1fr) auto; gap:0 6px; padding-left:4px; }

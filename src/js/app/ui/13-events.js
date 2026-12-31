@@ -355,6 +355,27 @@
         break;
 
       case 'clearData': clearAllData(); break;
+
+      case 'lifeCity':
+        setLifeProfile({ city: el.getAttribute('data-id') });
+        break;
+      case 'lifeStd':
+        setLifeProfile({ std: el.getAttribute('data-id') });
+        break;
+      case 'lifeStage':
+        lifeBrowse.stage = el.getAttribute('data-stage') || '';
+        lifeBrowse.page = 1;
+        renderLifeBrowse();
+        break;
+      case 'lifeScope':
+        lifeBrowse.scope = el.getAttribute('data-scope') === 'all' ? 'all' : 'prof';
+        lifeBrowse.page = 1;
+        renderLifeBrowse();
+        break;
+      case 'lifeMore':
+        lifeBrowse.page = (lifeBrowse.page || 1) + 1;
+        renderLifeBrowse();
+        break;
     }
   });
 
@@ -407,6 +428,11 @@
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-action') === 'sensSlide'){
       sensLevels[e.target.getAttribute('data-knob')] = parseInt(e.target.value, 10) || 0;
       recomputeSens();
+    }
+    if (e.target && e.target.id === 'lifeSearch'){
+      lifeBrowse.q = e.target.value || '';
+      lifeBrowse.page = 1;
+      renderLifeBrowse();
     }
   });
 
