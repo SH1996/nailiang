@@ -667,7 +667,7 @@ function Viz(){
     return h;
   };
 
-  /* ---------- 人生账本：400 个账目 × 6 档城市 × 5 档生活标准 = 12000 笔本地词库 ---------- */
+  /* ---------- 人生账本：1000 个账目 × 6 档城市 × 5 档生活标准 = 30,000 笔本地词库 ---------- */
   function lifeRow(x, i, showProfile, showWhen){
     var why = x.why || x.note || '';
     var p = Math.max(0, Math.min(100, Number(x.p) || 0));
@@ -752,7 +752,7 @@ function Viz(){
       '<div class="life__stat life__stat--wide"><span>按词库粗估这一生的大账（' + esc(prof.cityName + ' · ' + prof.stdName) + '）</span>' +
         '<strong>' + esc(L.totalLo + '–' + L.totalHi) + ' 万</strong></div>' +
       '<div class="life__stat"><span>词库共</span><strong>' + esc(fmtInt(L.count)) + ' 笔</strong></div>' +
-      '<div class="life__stat"><span>当前档位</span><strong>' + esc(L.items.length) + ' 笔</strong></div>' +
+      '<div class="life__stat"><span>当前档位</span><strong>' + esc(fmtInt(L.items.length)) + ' 笔</strong></div>' +
       '<div class="life__stat"><span>跟这次有关</span><strong>' + esc(L.nRel) + ' 笔</strong></div>' +
       '</div>';
 

@@ -118,7 +118,7 @@
     var q = String(lifeBrowse.q || '').trim();
     var stage = lifeBrowse.stage || '';
     if (q){
-      return NLLife.search(q, { stage: stage, limit: 12000 });
+      return NLLife.search(q, { stage: stage, limit: NLLife.size() });
     }
     if (lifeBrowse.scope === 'all'){
       return NLLife.expand(stage, life.profile);

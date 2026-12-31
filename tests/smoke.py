@@ -329,7 +329,7 @@ async def main():
         })""")
         lrows = lf["rows"]
         check("本地模式也有一生大账章节：主列表按离现在近 + 金额大挑，远的丧葬账不上前",
-              lf["title"] == "这一生要花的大账" and "12,000 笔" in lf["all"] and len(lrows) >= 10 and
+              lf["title"] == "这一生要花的大账" and "30,000 笔" in lf["all"] and len(lrows) >= 10 and
               lrows[0]["name"] == "应急备用金" and len(lf["whens"]) == len(lrows) and
               "离现在近 · 金额大 · 跟这次有关" in lf["pick"] and
               not any(("丧葬" in x["name"] or "墓地" in x["name"] or "丧事" in x["name"]) for x in lrows) and
@@ -352,8 +352,8 @@ async def main():
             note: (sec.querySelector('.life__profile-note') || {}).textContent || ''
           };
         }""")
-        check("人生账本显示万级词库：12,000 笔 = 400 个账目 × 6 档城市 × 5 档生活标准",
-              any("12,000" in x for x in lmeta["stats"]) and any("400 笔" in x for x in lmeta["stats"]) and
+        check("人生账本显示三万级词库：30,000 笔 = 1,000 个账目 × 6 档城市 × 5 档生活标准",
+              any("30,000" in x for x in lmeta["stats"]) and any("1,000 笔" in x for x in lmeta["stats"]) and
               any("跟这次有关 4 笔" in x for x in lmeta["stats"]), lmeta["stats"])
         check("档位栏有 6 档城市和 5 档生活标准，默认按二线·普通算",
               lmeta["cities"] == ["一线", "新一线", "二线", "三线", "县城", "农村"] and
@@ -377,7 +377,7 @@ async def main():
           };
         }""")
         check("换城市与生活标准：总额和每笔金额当场重算，相关账仍标出",
-              any("一线 · 体面" in x for x in lsw["stats"]) and any("650–4000 万" in x for x in lsw["stats"]) and
+              any("一线 · 体面" in x for x in lsw["stats"]) and any("740–4650 万" in x for x in lsw["stats"]) and
               lsw["emCost"] == "约 5.6–42 万" and
               lsw["rel"] == ["应急备用金", "失业空窗期开销", "自己交社保医保", "副业试错成本"] and
               lsw["active"] == ["一线", "体面"], lsw)
@@ -393,9 +393,9 @@ async def main():
         await page.click('[data-action="lifeMore"]')
         await page.wait_for_timeout(200)
         lb2 = await page.evaluate("() => document.querySelectorAll('#lifeAllList > .life__row').length")
-        check("翻词库：当前档位 400 笔分页看，一页 40 笔再翻 40 笔",
-              "共 400 笔" in lb["found"] and lb["rows"] == 40 and not lb["hidden"] and lb2 == 80, (lb, lb2))
-        # 搜「月子」：在 12,000 笔里跨档位搜到 120 笔
+        check("翻词库：当前档位 1,000 笔分页看，一页 40 笔再翻 40 笔",
+              "共 1,000 笔" in lb["found"] and lb["rows"] == 40 and not lb["hidden"] and lb2 == 80, (lb, lb2))
+        # 搜「月子」：在 30,000 笔里跨档位搜到 270 笔
         await page.fill('#lifeSearch', '月子')
         await page.wait_for_timeout(350)
         ls = await page.evaluate("""() => ({
@@ -407,19 +407,19 @@ async def main():
           })),
           moreHidden: document.getElementById('lifeMore').hidden
         })""")
-        check("搜词翻遍 12,000 笔词库：月子找到 120 笔，列出各城市与生活标准的金额版本",
-              "找到 120 笔" in ls["found"] and "跨城市与生活标准" in ls["found"] and len(ls["rows"]) == 3 and
+        check("搜词翻遍 30,000 笔词库：月子找到 270 笔，列出各城市与生活标准的金额版本",
+              "找到 270 笔" in ls["found"] and "跨城市与生活标准" in ls["found"] and len(ls["rows"]) == 3 and
               all(("月子" in x["name"] or "产后" in x["name"] or "月嫂" in x["name"]) and " · " in x["ver"] for x in ls["rows"]) and
               not ls["moreHidden"], ls)
-        # 搜索 + 阶段收窄：保险 630 笔 → 只看养娃 90 笔
+        # 搜索 + 阶段收窄：保险 810 笔 → 只看养娃 120 笔
         await page.fill('#lifeSearch', '保险')
         await page.wait_for_timeout(350)
         lsk = await page.evaluate("() => (document.getElementById('lifeFound') || {}).textContent || ''")
         await page.click('[data-action="lifeStage"][data-stage="kids"]')
         await page.wait_for_timeout(300)
         lsk2 = await page.evaluate("() => (document.getElementById('lifeFound') || {}).textContent || ''")
-        check("搜索后按阶段收窄：保险 630 笔，限养娃 90 笔",
-              "找到 630 笔" in lsk and "找到 90 笔" in lsk2 and "养娃" in lsk2, (lsk, lsk2))
+        check("搜索后按阶段收窄：保险 810 笔，限养娃 120 笔",
+              "找到 810 笔" in lsk and "找到 120 笔" in lsk2 and "养娃" in lsk2, (lsk, lsk2))
         await page.fill('#lifeSearch', '')
         await page.wait_for_timeout(200)
         await page.click('[data-action="lifeStage"][data-stage=""]')
@@ -435,10 +435,10 @@ async def main():
           })),
           more: (document.getElementById('lifeMore') || {}).textContent || ''
         })""")
-        check("词库范围可切到全部 12,000 笔：同一笔账挨着列出 30 个档位版本",
-              "全部 12,000 笔" in lall["found"] and len(lall["rows"]) == 3 and
+        check("词库范围可切到全部 30,000 笔：同一笔账挨着列出 30 个档位版本",
+              "全部 30,000 笔" in lall["found"] and len(lall["rows"]) == 3 and
               lall["rows"][0]["name"] == lall["rows"][1]["name"] == lall["rows"][2]["name"] and
-              len({x["ver"] for x in lall["rows"]}) == 3 and "40 / 12,000" in lall["more"], lall)
+              len({x["ver"] for x in lall["rows"]}) == 3 and "40 / 30,000" in lall["more"], lall)
         if g["quiet"]:
             qid = g["quiet"][0]
             hid = await page.evaluate("(id) => { const s = document.getElementById(id); const p = s.querySelector(':scope > div[id^=pane-]'); return p ? p.offsetHeight : -1; }", qid)
@@ -677,7 +677,7 @@ async def main():
         check("人生账本里 AI 点名的账带上了和这次决定的关系",
               any(x["name"] == "应急备用金" and "辞职后没工资" in x["why"] for x in life_rows) and
               any(x["name"] == "自己交社保医保" and "断了要补" in x["why"] for x in life_rows) and
-              "12,000 笔" in h["lifeCount"], (life_rows[:3], h["lifeCount"]))
+              "30,000 笔" in h["lifeCount"], (life_rows[:3], h["lifeCount"]))
         rel_names = [x["name"] for x in life_rows if x["rel"]]
         check("和这次决定相关的账在人生账本里被标出来（辞职→应急 / 空窗 / 社保 / 副业）",
               "应急备用金" in rel_names and "失业空窗期开销" in rel_names and
@@ -1671,24 +1671,24 @@ async def main():
             momAge: mom.age, momTop: ids(mom)[0],
             fqTop: ids(fq)[0], fqHasFuneral: ids(fq).indexOf('funeral') >= 0 };
         }""")
-        check("人生账本词库 12,000 笔 = 400 个账目 × 6 档城市 × 5 档生活标准，按可能排序；离婚 / 试管二胎等特殊情况会触发",
-              lifeunit["n"] == 12000 and lifeunit["base"] == 400 and lifeunit["size"] == 12000 and
+        check("人生账本词库 30,000 笔 = 1,000 个账目 × 6 档城市 × 5 档生活标准，按可能排序；离婚 / 试管二胎等特殊情况会触发",
+              lifeunit["n"] == 30000 and lifeunit["base"] == 1000 and lifeunit["size"] == 30000 and
               lifeunit["cityN"] == 6 and lifeunit["stdN"] == 5 and lifeunit["stageN"] == 8 and
-              lifeunit["itemN"] == 400 and lifeunit["sorted"] and "divorce" in lifeunit["divorce"] and
+              lifeunit["itemN"] == 1000 and lifeunit["sorted"] and "divorce" in lifeunit["divorce"] and
               "second_child" in lifeunit["second"] and "fertility" in lifeunit["second"], lifeunit)
         check("默认按二线·普通算，问题里提到县城与预算少会自动换到县城·省着过",
               lifeunit["profile"] == "二线|普通" and
               lifeunit["infProfile"] == "县城|省着过|true", (lifeunit["profile"], lifeunit["infProfile"]))
-        check("指定一线·豪华档位：400 笔全部按该档换算，金额高于二线·普通",
-              lifeunit["expProfile"] == "一线|豪华|false" and lifeunit["expCount"] == 400 and
+        check("指定一线·豪华档位：1,000 笔全部按该档换算，金额高于二线·普通",
+              lifeunit["expProfile"] == "一线|豪华|false" and lifeunit["expCount"] == 1000 and
               lifeunit["expMore"] and lifeunit["baseCost"] != lifeunit["expCost"],
               (lifeunit["expProfile"], lifeunit["baseCost"], lifeunit["expCost"]))
         check("辞职题恰好 4 笔相关（应急 / 空窗 / 社保 / 副业），合伙题 4 笔相关（本金 / 店面租金 / 亏损 / 翻脸）",
               lifeunit["q1rel"] == ["emergency", "unemp", "social", "side_gig"] and
               lifeunit["q2rel"] == ["startup_cap", "shop_rent", "startup_loss", "betray"], (lifeunit["q1rel"], lifeunit["q2rel"]))
-        check("全词库检索跨城市跨标准：月子 120 笔（农村 · 豪华也列出），保险限养娃 90 笔",
-              lifeunit["srchTotal"] == 120 and lifeunit["srchCity"] == "农村" and lifeunit["srchVer"] == "豪华" and
-              lifeunit["skidsTotal"] == 90 and lifeunit["skidsStage"] == "kids", lifeunit)
+        check("全词库检索跨城市跨标准：月子 270 笔（农村 · 豪华也列出），保险限养娃 120 笔",
+              lifeunit["srchTotal"] == 270 and lifeunit["srchCity"] == "农村" and lifeunit["srchVer"] == "豪华" and
+              lifeunit["skidsTotal"] == 120 and lifeunit["skidsStage"] == "kids", lifeunit)
         check("AI 给出词库外 id 时人生账本回退本地（不展示编出来的名目）",
               lifeunit["badAi"] is False, lifeunit)
         check("主列表精挑：离现在近的才上（没对上账也按 30 岁估，非相关的账都在 5 年内）",
