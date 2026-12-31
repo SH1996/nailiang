@@ -8,7 +8,7 @@
 覆盖：默认本地模式 / 桌面聚焦不藏按钮 / 键盘高度模拟 / 词典按需加载 /
 深度内核按需加载 / 报告文案拼接 / 复制导出 / 离线可用 / XSS 转义 /
 响应式无横向溢出 / CSP 无违规 / 宽松 JSON 解析 / 对弈模式端到端 /
-弹层焦点 / 云端与设置失败反馈 / 清除本机数据（共 170 项）。
+弹层焦点 / 云端与设置失败反馈 / 清除本机数据 / 两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠（共 194 项）。
 """
 import asyncio
 import http.server
@@ -1565,6 +1565,237 @@ async def main():
         k_logs = [x for x in logs if "500 (Internal Server Error)" not in x]
         check("[K] 全过程无脚本异常 / CSP 违规",
               len(k_logs) == 0 and len(await page.evaluate("() => window.__csp || []")) == 0, k_logs[:4])
+        await ctx.close()
+
+        # ---------- M. 质量闸门：两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠 ----------
+        print("\n[M] 质量闸门：两遍互证 · 分歧定夺 · 本地复核 · 经验回流 · 追问折叠")
+        C_ALT = json.loads(json.dumps(AI_C))
+        C_ALT["paths"] = [
+            {"id": "A", "t": "立刻辞职全力接单", "p": 41},
+            {"id": "B", "t": "先稳住主业业余试单", "p": 30},
+            {"id": "C", "t": "放弃自由职业留下", "p": 16},
+            {"id": "D", "t": "边找工作边试单", "p": 13}]
+        C_ALT["prob"]["rows"] = [
+            {"id": "A", "prior": 30, "post": 41}, {"id": "B", "prior": 30, "post": 30},
+            {"id": "C", "prior": 25, "post": 16}, {"id": "D", "prior": 15, "post": 13}]
+        C_ALT["verdict"]["best"] = "A"
+        C_ALT["verdict"]["headline"] = "先递了辞职信再说"
+        C_ARB = json.loads(json.dumps(AI_C))
+        C_ARB["paths"] = [
+            {"id": "A", "t": "立刻辞职全力接单", "p": 24},
+            {"id": "B", "t": "先稳住主业业余试单", "p": 47},
+            {"id": "C", "t": "放弃自由职业留下", "p": 17},
+            {"id": "D", "t": "边找工作边试单", "p": 12}]
+        C_ARB["prob"]["rows"] = [
+            {"id": "A", "prior": 30, "post": 24}, {"id": "B", "prior": 30, "post": 47},
+            {"id": "C", "prior": 25, "post": 17}, {"id": "D", "prior": 15, "post": 12}]
+        C_ARB["verdict"]["headline"] = "先别辞，周末试单三个月再定"
+        C_ARB["facts"] = ["出资 15 万"]
+        C_BADBEST = {
+            "facts": ["想换一台洗衣机"],
+            "verdict": {"best": "A", "headline": "先递了辞职信再说", "path": "先稳住主业，业余试单",
+                        "tags": [{"k": "代价", "v": "中"}, {"k": "第二名", "v": "B 46%"}],
+                        "note": "先看洗衣机是不是真坏了。", "honest": "要是洗衣机还能用，这个结论要改。"},
+            "paths": [
+                {"id": "A", "t": "立刻辞职全力接单", "p": 22},
+                {"id": "B", "t": "先稳住主业业余试单", "p": 46},
+                {"id": "C", "t": "放弃自由职业留下", "p": 18},
+                {"id": "D", "t": "边找工作边试单", "p": 14}],
+            "prob": {"hint": "你提到的三千块，把「先稳住」往上挪了。",
+                     "rows": [{"id": "A", "prior": 30, "post": 22}, {"id": "B", "prior": 30, "post": 46},
+                              {"id": "C", "prior": 25, "post": 18}, {"id": "D", "prior": 15, "post": 14}],
+                     "foot": "四个数是按你的描述估的。"}}
+        C_FIX = json.loads(json.dumps(C_BADBEST))
+        C_FIX["verdict"]["best"] = "B"
+        C_FIX["verdict"]["headline"] = "先别裸辞，周末试单三个月"
+        C_FIX["verdict"]["note"] = "四条路里 B 把握最高，和洗衣机能不能再用没关系，先按这个走。"
+
+        mm = {"mode": "agree", "calls": 0}
+        seen_m = []
+
+        def sse_m(content):
+            return "data: " + json.dumps({"choices": [{"delta": {"content": content}}]}, ensure_ascii=False) + "\ndata: [DONE]\n\n"
+
+        async def chat_m(route):
+            try:
+                body = json.loads(route.request.post_data or "{}")
+            except Exception:
+                body = {}
+            seen_m.append(body)
+            sysmsg = ((body.get("messages") or [{}])[0].get("content") or "")
+            if "把分歧定下来" in sysmsg:
+                content = json.dumps(C_ARB, ensure_ascii=False)
+            elif "照着「审稿意见」" in sysmsg:
+                content = json.dumps(C_FIX, ensure_ascii=False)
+            elif "只做一件事：先定结论" in sysmsg:
+                mm["calls"] += 1
+                if mm["mode"] == "disagree":
+                    content = json.dumps(AI_C if mm["calls"] % 2 == 1 else C_ALT, ensure_ascii=False)
+                elif mm["mode"] == "review":
+                    content = json.dumps(C_BADBEST, ensure_ascii=False)
+                else:
+                    content = json.dumps(AI_C, ensure_ascii=False)
+            elif "把最可能那条路走一遍" in sysmsg:
+                content = json.dumps(AI_O, ensure_ascii=False)
+            elif "把底细补上" in sysmsg:
+                content = json.dumps(AI_M, ensure_ascii=False)
+            elif "复盘助手" in sysmsg:
+                content = json.dumps({"lesson": "下次这类事先算清能撑几个月再押"}, ensure_ascii=False)
+            elif "冷静的决策推演师" in sysmsg:
+                content = "## 一、先稳住\n\n模拟报告正文。\n"
+            elif "热点选题" in sysmsg:
+                content = "[]"
+            else:
+                content = "模拟追问回复：先把 8 万存款能撑几个月算清。"
+            await route.fulfill(status=200, headers={"content-type": "text/event-stream"}, body=sse_m(content))
+
+        ctx, page, logs, reqs = await new_page(browser, MOBILE)
+        await page.route("**/chat/completions", chat_m)
+        await page.route("**/api.github.com/**", lambda route: route.fulfill(status=200, headers={"content-type": "application/json"}, body='{"content":"","sha":"x"}'))
+        await page.goto(base, wait_until="load")
+        await page.evaluate("""() => localStorage.setItem('nailiang_settings_v1', JSON.stringify({
+            baseUrl:'https://mock.local/v1', apiKey:'sk-test', model:'mock-1', theme:'ink', prefetch:false, mode:'ai'}))""")
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(500)
+
+        async def ask_m(q):
+            in_res = await page.evaluate("() => document.querySelector('.view.active')?.id === 'view-result'")
+            if in_res:
+                await page.click('[data-action="newQuestion"]')
+                await page.wait_for_timeout(250)
+            await page.fill("#promptInput", q)
+            await page.evaluate("() => document.getElementById('promptInput').blur()")
+            await page.click('[data-action="start"]')
+            await page.wait_for_function(
+                "() => document.querySelectorAll('#resultContent .rsec > .triage').length === 8 && "
+                "!!document.querySelector('.verdict__src')", timeout=30000)
+            await page.wait_for_timeout(400)
+
+        def sys_of(b):
+            return ((b.get("messages") or [{}])[0].get("content") or "")
+
+        # 1) 重要问题：并行推两遍，一致
+        mm["mode"] = "agree"
+        mm["calls"] = 0
+        await ask_m("我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。")
+        m1 = await page.evaluate("""() => ({
+          runs: (document.querySelector('.verdict__runs') || {}).textContent || '',
+          head: (document.querySelector('.verdict__headline') || {}).textContent || '',
+          src: (document.querySelector('.verdict__src') || {}).textContent || '',
+          overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
+        })""")
+        check("重要问题并行推两遍，结论一致时在结论卡标明",
+              mm["calls"] == 2 and "并行推了两遍，结论一致" in m1["runs"] and "不一样" not in m1["runs"] and m1["overflow"] is False,
+              (mm["calls"], m1["runs"]))
+        check("两遍一致时仍只给一份结论", m1["head"] == "先别裸辞，用三个月接单验证再走" and "AI" in m1["src"], (m1["head"], m1["src"]))
+
+        # 2) 两遍结论不一致 → 请 AI 定夺
+        mm["mode"] = "disagree"
+        mm["calls"] = 0
+        await ask_m("要不要跟朋友合伙开奶茶店？我出 15 万，他说半年能回本，但我怕他中途撂挑子不干。")
+        m2 = await page.evaluate("""() => ({
+          runs: (document.querySelector('.verdict__runs') || {}).textContent || '',
+          head: (document.querySelector('.verdict__headline') || {}).textContent || '',
+          bars: [...document.querySelectorAll('#pane-prob .pchart__val')].map(x => x.textContent)
+        })""")
+        arb_req = next((b for b in reversed(seen_m) if "把分歧定下来" in sys_of(b)), None)
+        arb_sys = sys_of(arb_req) if arb_req else ""
+        check("两遍结论不一致：再请 AI 定夺，采用定夺后的结论",
+              mm["calls"] == 2 and m2["head"] == "先别辞，周末试单三个月再定" and
+              "已让 AI 再定夺一次" in m2["runs"], (mm["calls"], m2["head"], m2["runs"]))
+        check("定夺请求里摆着两份候选（含各自概率与结论）",
+              bool(arb_req) and "候选 1" in arb_sys and "候选 2" in arb_sys and
+              "先递了辞职信再说" in arb_sys and '"p":41' in arb_sys and '"p":44' in arb_sys,
+              arb_sys[:80])
+
+        # 3) 轻题只算一遍；结论与概率打架 → 本地复核回炉
+        mm["mode"] = "review"
+        mm["calls"] = 0
+        await ask_m("要不要现在给家里换一台三千块的洗衣机？")
+        m3 = await page.evaluate("""() => ({
+          runs: (document.querySelector('.verdict__runs') || {}).textContent || '',
+          head: (document.querySelector('.verdict__headline') || {}).textContent || '',
+          best: (document.querySelector('.verdict__path') || {}).textContent || ''
+        })""")
+        rev_req = next((b for b in reversed(seen_m) if "照着「审稿意见」" in sys_of(b)), None)
+        rev_user = ((rev_req or {}).get("messages") or [{}, {}])[1].get("content", "")
+        rev_sys = sys_of(rev_req) if rev_req else ""
+        check("轻题只推一遍，不浪费两遍的钱", mm["calls"] == 1, mm["calls"])
+        check("本地复核发现结论与概率排序打架：回炉修订并标明",
+              bool(rev_req) and "本地内核复核提了 1 点" in m3["runs"] and "AI 据此改了结论" in m3["runs"] and
+              m3["head"] == "先别裸辞，周末试单三个月" and m3["best"] == "先稳住主业，业余试单",
+              (m3["runs"], m3["head"], m3["best"]))
+        check("复核请求带上原稿与具体审稿意见",
+              "【原稿】" in rev_user and "【审稿意见】" in rev_sys and "最可能的是 A" in rev_sys and "B 最高" in rev_sys,
+              rev_sys[-160:])
+
+        # 4) 旧经验带回第 1 步并显示在结论卡
+        await page.evaluate("""() => {
+          const a = [{ id:'L1', q:'上次要不要辞职的决定', ts:Date.now()-86400000*40, due:Date.now()-86400000*10,
+            plan:'先周末试单', verdict:'B · 先稳住主业（44%）', bestId:'B', bestP:44, myPick:'B', myP:60,
+            domain:'career', domainName:'职业与事业', mode:'ai', outcome:'good',
+            note:'', lesson:'这类事先算清能撑几个月再押', closedAt:Date.now()-86400000*10 }];
+          localStorage.setItem('nailiang_decisions_v1', JSON.stringify(a));
+        }""")
+        mm["mode"] = "agree"
+        mm["calls"] = 0
+        await ask_m("我该不该辞掉现在的工作去创业？")
+        c_last = [b for b in seen_m if "只做一件事：先定结论" in sys_of(b)][-1]
+        c_user = ((c_last.get("messages") or [{}, {}])[1].get("content", ""))
+        exp = await page.evaluate("""() => ({
+          sum: (document.querySelector('.verdict__exp summary') || {}).textContent || '',
+          items: [...document.querySelectorAll('.verdict__exp li')].map(x => x.textContent)
+        })""")
+        check("旧经验自动带进第 1 步提示词（同类题参考）",
+              "用户以前记下的经验" in c_user and "这类事先算清能撑几个月再押" in c_user, c_user[-120:])
+        check("结论卡标明这次参考了几条旧经验，且可展开查看",
+              "参考了你以前记下的 1 条经验" in exp["sum"] and exp["items"] == ["这类事先算清能撑几个月再押"], exp)
+
+        # 5) 回访结果 → 自动写成一条经验
+        await page.evaluate("""() => {
+          const a = JSON.parse(localStorage.getItem('nailiang_decisions_v1') || '[]');
+          a.unshift({ id:'D1', q:'要不要接那个兼职', ts:Date.now()-86400000*30, due:Date.now()-3600000, plan:'先接一周',
+            verdict:'B · 先接一周（40%）', bestId:'B', bestP:40, myPick:'B', myP:50, domain:'career', domainName:'职业与事业',
+            mode:'ai', outcome:null, note:'', lesson:'', closedAt:null });
+          localStorage.setItem('nailiang_decisions_v1', JSON.stringify(a));
+        }""")
+        await page.reload(wait_until="load")
+        await page.wait_for_timeout(500)
+        await page.click('.due-btn--good')
+        try:
+            await page.wait_for_function("""() => {
+              const a = JSON.parse(localStorage.getItem('nailiang_decisions_v1') || '[]');
+              const r = a.find(x => x.id === 'D1'); return !!(r && r.lesson === '下次这类事先算清能撑几个月再押');
+            }""", timeout=8000)
+        except Exception:
+            pass
+        dl = await page.evaluate("""() => {
+          const a = JSON.parse(localStorage.getItem('nailiang_decisions_v1') || '[]');
+          const r = a.find(x => x.id === 'D1') || {};
+          return { outcome: r.outcome, lesson: r.lesson || '' };
+        }""")
+        check("回访点「成了」后，结果自动写成一条下次能用的经验",
+              dl["outcome"] == "good" and dl["lesson"] == "下次这类事先算清能撑几个月再押", dl)
+
+        # 6) 追问超过 6 轮：折叠最早几轮，不再无限变长
+        await ask_m("我该不该辞掉现在的工作去创业？")
+        await page.wait_for_function("() => (document.querySelector('#pane-report').innerText || '').trim().length > 0", timeout=8000)
+        for i in range(6):
+            await page.fill("#followupInput", f"追问 {i+1}：钱不够怎么办")
+            await page.click("#followupSend")
+            await page.wait_for_function(
+                f"() => document.querySelectorAll('#followupThread .fu-msg--ai').length >= {i+1}", timeout=8000)
+        fu_bodies = [b for b in seen_m if any("用户最初的问题是" in (m.get("content") or "") for m in (b.get("messages") or []))]
+        last_fu = fu_bodies[-1] if fu_bodies else {}
+        msgs = last_fu.get("messages") or []
+        folded = [m for m in msgs if "已折叠" in (m.get("content") or "")]
+        check("追问超过 6 轮自动折叠最早几轮，上下文不再无限变长",
+              len(msgs) <= 12 and bool(folded) and "更早的" in folded[0].get("content", ""), (len(msgs), folded[:1]))
+        check("折叠后仍带着最新一问与 AI 的身份设定",
+              bool(msgs) and msgs[-1].get("role") == "user" and "追问 6" in msgs[-1].get("content", "") and
+              "用户最初的问题是" in ((msgs[0].get("content") or "")), (msgs[-1].get("content", "")[:24] if msgs else None))
+        check("[M] 全程无控制台报错 / CSP 违规",
+              len(logs) == 0 and len(await page.evaluate("() => window.__csp || []")) == 0, (logs[:3], await page.evaluate("() => window.__csp || []")))
         await ctx.close()
 
         # ---------- F. 静态资源 ----------

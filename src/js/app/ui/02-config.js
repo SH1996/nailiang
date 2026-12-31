@@ -28,6 +28,7 @@
   var reasonBox = $('reasonBox'), drillBox = $('drillBox');
   var cfgEffort = $('cfgEffort');
   var cfgDeepMax = $('cfgDeepMax');
+  var cfgVerify = $('cfgVerify');
 
   /* ---------- 状态 ---------- */
   var mode = 'local';
@@ -82,7 +83,7 @@
     return m;
   }
   function loadConfig(){
-    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, effort:'max', deepMax:false, theme:'ink', prefetch:false, mode:'local', ghToken:'', ghRepo:'SH1996/nailiang-history' };
+    var cfg = { baseUrl:DEFAULT_BASE, apiKey:'', model:DEFAULT_MODEL, effort:'max', deepMax:false, verify:true, theme:'ink', prefetch:false, mode:'local', ghToken:'', ghRepo:'SH1996/nailiang-history' };
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (raw){
@@ -93,6 +94,7 @@
           if (typeof o.model === 'string' && o.model.trim()) cfg.model = o.model.trim();
           if (typeof o.effort === 'string' && /^(max|high|off)$/.test(o.effort)) cfg.effort = o.effort;
           if (o.deepMax === true) cfg.deepMax = true;
+          if (o.verify === false) cfg.verify = false;
           if (typeof o.theme === 'string') cfg.theme = o.theme;
           if (typeof o.prefetch === 'boolean') cfg.prefetch = o.prefetch;
           if (o.mode === 'local' || o.mode === 'ai') cfg.mode = o.mode;
@@ -117,6 +119,7 @@
         model: modelNorm,
         effort: (cfgEffort && cfgEffort.value) ? cfgEffort.value : 'max',
         deepMax: !!(cfgDeepMax && cfgDeepMax.checked),
+        verify: !(cfgVerify && cfgVerify.checked === false),
         theme: loadConfig().theme,
         prefetch: !!(cfgPrefetch && cfgPrefetch.checked),
         mode: settingsMode,
@@ -135,6 +138,7 @@
     cfgModel.value = c.model;
     if (cfgEffort) cfgEffort.value = c.effort || 'max';
     if (cfgDeepMax) cfgDeepMax.checked = c.deepMax === true;
+    if (cfgVerify) cfgVerify.checked = c.verify !== false;
     if (zhToken) zhToken.value = c.ghToken;
     if (zhRepo) zhRepo.value = c.ghRepo;
     if (cfgPrefetch) cfgPrefetch.checked = c.prefetch === true;

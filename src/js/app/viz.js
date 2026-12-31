@@ -152,6 +152,34 @@ function Viz(){
       }
     }
 
+    /* 这次是怎么核出来的：多算一遍互证 / 本地复核改没改 —— 让「多想几遍」看得见 */
+    var runs = result.__runs;
+    if (runs){
+      var rParts = [];
+      if (runs.n > 1){
+        rParts.push(runs.agree ? '这道题并行推了两遍，结论一致'
+          : (runs.arbitrated && runs.arbiterOk ? '两遍结论不一样，已让 AI 再定夺一次'
+            : (runs.arbitrated ? '两遍结论不一样，定夺没成，先用先到的那遍' : '两遍结论不一样，先用先到的那遍')));
+      }
+      if (runs.review && runs.review.issues && runs.review.issues.length){
+        rParts.push('本地内核复核提了 ' + runs.review.issues.length + ' 点，' +
+          (runs.review.failed ? 'AI 没能重写，保留原稿'
+            : (runs.review.changed ? 'AI 据此改了结论' : 'AI 核对后维持原判')));
+      }
+      if (rParts.length) h += '<div class="verdict__runs">' + esc(rParts.join('；') + '。') + '</div>';
+    }
+
+    /* 参考过的旧经验：他以前记下的决定结果，这次算进去了 */
+    var expList = result.__exp;
+    if (expList && expList.length){
+      h += '<details class="verdict__exp"><summary>这次参考了你以前记下的 ' + expList.length + ' 条经验</summary><ul>';
+      expList.forEach(function(x){
+        var t = (x && x.lesson) ? String(x.lesson) : '';
+        if (t) h += '<li>' + esc(t) + '</li>';
+      });
+      h += '</ul></details>';
+    }
+
     /* 数字全部收进折叠：想看再点开 */
     h += '<details class="verdict__fold"><summary>想看数字</summary>';
     h += '<div class="verdict__main"><span class="verdict__id">' + esc(best.id) + '</span>' +

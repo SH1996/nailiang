@@ -176,7 +176,10 @@
           aiState = null;
           stAbort.bridges.forEach(function(b){ try { b.abort(); } catch (e) {} });
           /* 已经回来的第 1 步结论别丢：停在第 2/3 步时仍保留 AI 的四条路与判断 */
-          applyAiMerge(aiFull.merge(stAbort.C, stAbort.O, stAbort.M, aiBase));
+          var stopMerge = aiFull.merge(stAbort.C, stAbort.O, stAbort.M, aiBase);
+          stopMerge.result.__runs = stAbort.meta || null;
+          stopMerge.result.__exp = (stAbort.lessons && stAbort.lessons.length) ? stAbort.lessons : null;
+          applyAiMerge(stopMerge);
           /* 报告镜头还没起笔或还没出字：直接摆本地报告，不再替用户悄悄发一个新请求 */
           if (mode === 'ai' && lens === 'full'){
             var stFull = lensState('full');
@@ -308,8 +311,9 @@
       case 'dueMark':
         var dueId = el.getAttribute('data-id');
         var noteInput = document.querySelector('[data-due-note="' + dueId + '"]');
-        journal.mark(dueId, el.getAttribute('data-outcome'), noteInput ? noteInput.value.trim() : '');
+        var markedRec = journal.mark(dueId, el.getAttribute('data-outcome'), noteInput ? noteInput.value.trim() : '');
         renderDue();
+        makeDueLesson(markedRec);
         break;
       case 'dueSnooze':
         journal.snooze(el.getAttribute('data-id'), 14);

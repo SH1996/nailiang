@@ -50,6 +50,7 @@ function Journal(){
       mode: rec.mode === 'ai' ? 'ai' : 'local',
       outcome: null,
       note: '',
+      lesson: '',
       closedAt: null
     };
     arr.unshift(item);
@@ -68,7 +69,11 @@ function Journal(){
     for (var i = 0; i < arr.length; i++){
       if (arr[i].id === id){
         arr[i].outcome = outcome;
-        if (note !== undefined && note !== null) arr[i].note = String(note).slice(0, 120);
+        if (note !== undefined && note !== null){
+          arr[i].note = String(note).slice(0, 120);
+          /* 用户自己补的那句复盘，就是最实在的经验 */
+          if (arr[i].note && !arr[i].lesson) arr[i].lesson = arr[i].note;
+        }
         arr[i].closedAt = Date.now();
         hit = arr[i];
         break;
@@ -76,6 +81,38 @@ function Journal(){
     }
     save(arr);
     return hit;
+  };
+
+  /* 一条经验：回访后留下的一句话，下次同类题会带上它 */
+  this.setLesson = function(id, text){
+    var arr = load(), hit = null;
+    var t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, 90);
+    for (var i = 0; i < arr.length; i++){
+      if (arr[i].id === id){
+        arr[i].lesson = t;
+        hit = arr[i];
+        break;
+      }
+    }
+    save(arr);
+    return hit;
+  };
+
+  /* 取最近结案、留有经验的条目：同领域优先，不够再拿其他领域补 */
+  this.lessonsFor = function(domain, limit){
+    limit = limit || 3;
+    var c = load().filter(function(x){
+      return (x.outcome === 'good' || x.outcome === 'bad') && x.lesson;
+    });
+    c.sort(function(a, b){ return (b.closedAt || 0) - (a.closedAt || 0); });
+    var out = [];
+    if (domain){
+      c.forEach(function(x){ if (out.length < limit && x.domain === domain) out.push(x); });
+    }
+    c.forEach(function(x){ if (out.length < limit && out.indexOf(x) < 0) out.push(x); });
+    return out.map(function(x){
+      return { id: x.id, q: x.q, lesson: x.lesson, outcome: x.outcome, domain: x.domain };
+    });
   };
 
   /* 「还在等」：往后推 14 天，保持未结案 */

@@ -112,7 +112,7 @@ function AiFull(){
   ].join('\n');
 
   /* ---------- 把用户原话 + 本地草稿压成一段简报（只给第 1 步） ---------- */
-  function brief(question, base){
+  function brief(question, base, lessons){
     var r = base.result, a = r.analysis || {}, p = r.prob || {}, paths = r.paths || [];
     var lines = [];
     lines.push('用户原话：' + question);
@@ -139,6 +139,19 @@ function AiFull(){
     lines.push('本地草稿最看好：' + ((paths[p.bestIdx] || {}).id || '—'));
     if (r.causal && r.causal.variables){
       lines.push('可能改变结论的变量：' + r.causal.variables.join('；'));
+    }
+    /* 用户自己记下的旧经验（回访后复盘出来的）：同类题里带上，越用越贴他的实际 */
+    if (lessons && lessons.length){
+      var ls = [];
+      lessons.slice(0, 3).forEach(function(x){
+        var t = clean(x && x.lesson, 70);
+        if (t && ls.indexOf(t) < 0) ls.push(t);
+      });
+      if (ls.length){
+        lines.push('');
+        lines.push('【用户以前记下的经验（来自他做过的决定和后来的结果；能借鉴就借鉴，别照搬，也别在回答里提「经验库」）】');
+        ls.forEach(function(t){ lines.push('- ' + t); });
+      }
     }
     return lines.join('\n');
   }
@@ -342,11 +355,11 @@ function AiFull(){
   }
 
   /* ---------- 对外：各步的提示词 ---------- */
-  this.prompts = function(question, base){
+  this.prompts = function(question, base, lessons){
     var tip = questionTip(base);
     return {
       systemC: systemC(base),
-      userC: brief(question, base) + '\n\n请按结构输出「定结论」JSON。' + (tip ? '\n' + tip : '')
+      userC: brief(question, base, lessons) + '\n\n请按结构输出「定结论」JSON。' + (tip ? '\n' + tip : '')
     };
   };
 
@@ -376,6 +389,214 @@ function AiFull(){
     if (cs.facts.length) lines.push('用上的事实：' + cs.facts.join('；'));
     lines.push('如果下面的本地参考与这里不一致，以这里为准。');
     return lines.join('\n');
+  };
+
+  /* ============================================================
+     多遍互证 / 本地复核（在「定结论」外面加的质量闸门）
+     - 重题并行算两遍：一致 → 概率取平均；分歧 → 再请 AI 定夺一次
+     - 本地可复算内核 + 自洽检查发现疑点 → 把疑点当「审稿意见」回填，让 AI 改或守住
+     ============================================================ */
+  function normTitle(x){
+    return String(x || '').replace(/[，,。；;、！!？?：:\s「」“”"']/g, '');
+  }
+  function grams(x){
+    var out = {};
+    for (var i = 0; i < x.length - 1; i++) out[x.slice(i, i + 2)] = 1;
+    return out;
+  }
+  function titleSim(a, b){
+    a = normTitle(a); b = normTitle(b);
+    if (!a || !b) return 0;
+    if (a === b) return 1;
+    var ba = grams(a), bb = grams(b), inter = 0, na = 0, nb = 0, k;
+    for (k in ba){ na++; if (bb[k]) inter++; }
+    for (k in bb) nb++;
+    return (na + nb) ? (2 * inter / (na + nb)) : 0;
+  }
+  this.titleSim = titleSim;
+
+  /* 这道题值不值得多算一遍：不可逆 / 重大 / 金额上万 / 二选一或投多少 */
+  var HEAVY_RE = /辞职|离职|裸辞|跳槽|创业|开店|合伙|入股|买房|卖房|退学|休学|离婚|结婚|生二胎|考研|读研|出国|留学|移民|手术|转行|搬迁|搬家|贷款|借款|担保|投资|加盟|盘店|关店|退租|分手/;
+  this.heavy = function(question, base){
+    var q = String(question || '');
+    if (HEAVY_RE.test(q)) return true;
+    var a = (base && base.result && base.result.analysis) || {};
+    var ents = a.entities || [];
+    for (var i = 0; i < ents.length; i++){
+      if (!ents[i] || ents[i].type !== 'money') continue;
+      var raw = String(ents[i].raw || '').replace(/\s+/g, '');
+      var m = raw.match(/(\d+(?:\.\d+)?)(万|亿)?/);
+      if (m){
+        var v = Number(m[1]) * (m[2] === '亿' ? 100000000 : (m[2] ? 10000 : 1));
+        if (v >= 10000) return true;
+      }
+    }
+    var syn = a.syntax || {};
+    return syn.kind === 'choice' || syn.kind === 'howmuch';
+  };
+
+  this.coreOk = function(C, base){
+    if (!C || !base || !base.result) return false;
+    return resolveCore(C, base).ok;
+  };
+
+  /* 两遍（或多遍）最可能的是不是同一条路（按 id + 标题相似） */
+  this.runsAgree = function(list, base){
+    if (!Array.isArray(list) || list.length < 2) return false;
+    var c0 = resolveCore(list[0], base);
+    if (!c0.ok) return false;
+    for (var i = 1; i < list.length; i++){
+      var c = resolveCore(list[i], base);
+      if (!c.ok || c.bestIdx !== c0.bestIdx) return false;
+      if (titleSim(c.titles[c0.bestIdx], c0.titles[c0.bestIdx]) < 0.34) return false;
+    }
+    return true;
+  };
+
+  /* 几遍一致：每条路的把握取平均（不让某一遍的极端值主导），事实取并集 */
+  this.combineRuns = function(list, base){
+    if (!Array.isArray(list) || !list.length) return list ? list[0] : null;
+    if (list.length === 1) return list[0];
+    var cs = list.map(function(C){ return resolveCore(C, base); });
+    var n = cs[0].n, ids = cs[0].ids;
+    var avg = [];
+    for (var i = 0; i < n; i++){
+      var s = 0, cnt = 0;
+      cs.forEach(function(c){
+        if (c.ok && typeof c.p[i] === 'number'){ s += c.p[i]; cnt++; }
+      });
+      avg.push(cnt ? s / cnt : cs[0].p[i]);
+    }
+    var pN = norm100(avg) || cs[0].p.slice();
+    var facts = [], seen = {};
+    cs.forEach(function(c){
+      (c.facts || []).forEach(function(f){
+        if (!seen[f] && facts.length < 6){ seen[f] = 1; facts.push(f); }
+      });
+    });
+    var out = {};
+    Object.keys(list[0] || {}).forEach(function(k){ out[k] = list[0][k]; });
+    if (facts.length) out.facts = facts;
+    out.paths = ids.map(function(id, i){ return { id: id, t: cs[0].titles[i], p: pN[i] }; });
+    out.prob = {
+      hint: cs[0].probHint || '',
+      foot: cs[0].probFoot || '',
+      rows: ids.map(function(id, i){ return { id: id, prior: cs[0].priors[i], post: pN[i] }; })
+    };
+    if (out.verdict && typeof out.verdict === 'object'){
+      var v = {};
+      Object.keys(out.verdict).forEach(function(k){ v[k] = out.verdict[k]; });
+      v.best = ids[argmax(pN)];
+      out.verdict = v;
+    }
+    return out;
+  };
+
+  /* 本地复核：不花一分钱就能发现的疑点（结论与概率打架 / 编数字 / 与本地内核差太多） */
+  this.reviewIssues = function(C, base){
+    var issues = [];
+    if (!C || !base || !base.result) return issues;
+    var cs = resolveCore(C, base);
+    if (!cs.ok) return issues;
+    var a = base.result.analysis || {};
+    if (C.verdict && C.verdict.best){
+      var said = String(C.verdict.best).trim().toUpperCase();
+      var want = cs.ids[cs.bestIdx];
+      if (said && said !== want){
+        issues.push('结论里写最可能的是 ' + said + '，但四条路的概率排出来是 ' + want + ' 最高；两处必须一致。');
+      }
+    }
+    var qd = String(a.question || '').match(/\d+(?:\.\d+)?/g) || [];
+    if (Array.isArray(C.facts) && C.facts.length && qd.length){
+      var bad = [];
+      C.facts.forEach(function(f){
+        var fd = String(f == null ? '' : f).match(/\d+(?:\.\d+)?/g) || [];
+        if (fd.some(function(x){ return qd.indexOf(x) < 0; })) bad.push(String(f).slice(0, 24));
+      });
+      if (bad.length){
+        issues.push('事实清单里出现了用户原话没有的数字（' + bad.slice(0, 2).join('；') + '）；没出处的数字不能写进 facts。');
+      }
+    }
+    var lp = base.result.prob, lpaths = base.result.paths || [];
+    if (lp && lp.posteriors && lp.posteriors.length === cs.n){
+      var lTitle = (lpaths[lp.bestIdx] || {}).t || '';
+      var lP = lp.posteriors[lp.bestIdx];
+      var j = -1, sim = 0;
+      for (var k = 0; k < cs.n; k++){
+        var s = titleSim(lTitle, cs.titles[k]);
+        if (s > sim){ sim = s; j = k; }
+      }
+      if (j >= 0 && sim >= 0.34 && typeof lP === 'number'){
+        var diff = Math.round(Math.abs(cs.p[j] - lP));
+        if (diff >= 15){
+          issues.push('本地可复算内核算出「' + cs.titles[j] + '」约 ' + lP + '%，和你给的 ' + cs.p[j] +
+            '% 差了 ' + diff + ' 个点；请重新核对这条路，坚持原判断就在 note 里说清理由。');
+        }
+      }
+    }
+    return issues.slice(0, 3);
+  };
+
+  /* 复核前后有没有真的改（标题 / 最可能 / 概率动过 1 个点以上） */
+  this.proposalChanged = function(C0, C1, base){
+    var a = resolveCore(C0, base), b = resolveCore(C1, base);
+    if (!a.ok || !b.ok) return true;
+    if (a.bestIdx !== b.bestIdx) return true;
+    for (var i = 0; i < a.n; i++){ if (Math.abs(a.p[i] - b.p[i]) >= 1) return true; }
+    var h0 = clean(C0 && C0.verdict && C0.verdict.headline, 90);
+    var h1 = clean(C1 && C1.verdict && C1.verdict.headline, 90);
+    return h0 !== h1;
+  };
+
+  /* 两遍结论不一致时的「定夺」提示词 */
+  this.arbiterPrompts = function(question, base, list){
+    var tip = questionTip(base);
+    var lines = [
+      '你是「耐良」的决策推演引擎。同一道题，之前独立推演了 ' + list.length + ' 遍，最可能走哪条路对不上。这一步只做一件事：把分歧定下来。',
+      persona(base),
+      '',
+      '只输出一个 JSON 对象，不要代码块，不要解释，不要 JSON 以外的字。结构与下面的候选完全一致（facts / verdict / paths / prob；四个 id 固定 A/B/C/D，四个 p 合计 100）。',
+      '',
+      '怎么定：',
+      '1. 把每一遍里站得住的理由合起来看，重新给四条路和概率；不要和稀泥，也别因为某一遍先出现就照抄。',
+      '2. 分歧如果来自对「哪件事最要紧」理解不同，以用户原话里的硬事实为准。',
+      '3. 数字自洽、直接回答、note 用上至少一条事实；整段 JSON 控制在 700 字内。',
+      '',
+      SPEAK
+    ];
+    list.forEach(function(C, i){
+      lines.push('');
+      lines.push('候选 ' + (i + 1) + '：' + JSON.stringify(C));
+    });
+    return {
+      system: lines.join('\n'),
+      user: brief(question, base) + '\n\n请对比上面的候选，输出定夺后的「定结论」JSON。' + (tip ? '\n' + tip : '')
+    };
+  };
+
+  /* 本地复核发现疑点时的「修订」提示词 */
+  this.reviewPrompts = function(question, base, C, issues){
+    var lines = [
+      '你是「耐良」的决策推演引擎。这一步只做一件事：照着「审稿意见」把一份已经写好的结论核一遍。',
+      persona(base),
+      '',
+      '只输出一个 JSON 对象，不要代码块，不要解释，不要 JSON 以外的字。结构与原稿完全一致（facts / verdict / paths / prob）。',
+      '',
+      '核对规则：',
+      '1. 逐条看审稿意见：意见对，就改数字、结论或 note；意见不对，就维持原判断，并在 note 里用事实说明理由。',
+      '2. 不许新增用户没提过的数字；改完四路仍要合计 100，verdict 里说的最可能与概率排序一致。',
+      '3. 四条路的 id 与名字尽量保持，除非结论非改不可。',
+      '4. 整段 JSON 控制在 700 字内。',
+      '',
+      SPEAK,
+      '',
+      '【审稿意见】',
+      issues.map(function(x, i){ return (i + 1) + '. ' + x; }).join('\n')
+    ];
+    return {
+      system: lines.join('\n'),
+      user: brief(question, base) + '\n\n【原稿】' + JSON.stringify(C) + '\n\n请输出核对后的完整 JSON。'
+    };
   };
 
   /* 追问兜底：AI 没给时，按本地数据拼 3 条像样的追问 */

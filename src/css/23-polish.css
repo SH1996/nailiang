@@ -25,6 +25,21 @@
   font-size:var(--fs-xs); line-height:var(--lh-snug); color:var(--text-3);
   background:transparent; border:1px dashed var(--border-1);
 }
+/* 结论卡：这次怎么核出来的（多算一遍 / 本地复核）与参考过的旧经验 */
+.verdict__runs{
+  margin-top:8px; padding:8px 12px; border-radius:var(--r-sm);
+  font-size:var(--fs-xs); line-height:var(--lh-snug); color:var(--text-3);
+  background:var(--surface-2); border:1px solid var(--border-1);
+  border-left:2px solid var(--info-400, var(--border-1));
+}
+.verdict__exp{
+  margin-top:8px; padding:8px 12px; border-radius:var(--r-sm);
+  font-size:var(--fs-xs); line-height:var(--lh-snug); color:var(--text-3);
+  background:transparent; border:1px dashed var(--border-1);
+}
+.verdict__exp summary{ cursor:pointer; color:var(--text-2); }
+.verdict__exp ul{ margin:6px 0 0; padding-left:18px; display:grid; gap:4px; color:var(--text-3); }
+.cloud-item__lesson{ color:var(--text-2); }
 
 /* 窄屏：报告里的汇总表改成逐行卡片，避免右列被裁掉或要横向拖动 */
 @media (max-width:560px){

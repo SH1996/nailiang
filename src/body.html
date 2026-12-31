@@ -449,6 +449,15 @@
     <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
   </label>
 
+  <label class="switch" for="cfgVerify">
+    <span class="switch__text">
+      <span class="switch__title">重要的问题多想一遍（两遍互证）</span>
+      <span class="switch__desc">默认开启。遇到辞职、买房、合伙、金额上万这类重要的题，同一道题并行算两遍：结论一致才照常出，不一致会再让 AI 定夺一次；本地内核有疑点时也会让它回炉核对。结论更稳，但这一步的推理费约多一倍。</span>
+    </span>
+    <input type="checkbox" id="cfgVerify" class="switch__input" checked>
+    <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+  </label>
+
   <div class="zh-block">
     <div class="zh-block__title">云端历史（存到 GitHub）</div>
     <p class="zh-block__desc">把每次推演的问题与结论存到你的 GitHub 仓库，换设备也能看。Token 只存在本机浏览器，不会写进页面；建议用 fine-grained Token，只授权这个仓库的 Contents 读写。</p>

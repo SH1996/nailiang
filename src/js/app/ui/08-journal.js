@@ -179,11 +179,16 @@
     setAiZones(true);
     lensState('full');
     renderLensGrid();
-    var cached = aiFullCacheGet(question);
+    /* 他以前记下过、并且已到期的复盘：同类题带上，越用越贴他的实际 */
+    var lessons = journal.lessonsFor((local.analysis || {}).domain, 3);
+    var lessonsKey = aiLessonsKey(lessons);
+    var cached = aiFullCacheGet(question, lessonsKey);
     if (cached && (cached.C || cached.O || cached.M || cached.A || cached.B)){
       var m = (cached.C !== undefined || cached.O !== undefined || cached.M !== undefined)
         ? aiFull.merge(cached.C, cached.O, cached.M, aiBase)
         : aiFull.merge(cached.A, cached.B, undefined, aiBase);
+      if (cached.runs) m.result.__runs = cached.runs;
+      if (cached.lessons && cached.lessons.length) m.result.__exp = cached.lessons;
       applyAiMerge(m);
       setThinkChip('');
       setStatus('AI 已生成全部环节（沿用本次会话的缓存）', 'done');
@@ -194,8 +199,64 @@
       lastResult = local;
       startAiFull(question, cfg, function(ctx){
         startLens('full', true, null, ctx || '');
-      });
+      }, lessons);
     }
+  }
+
+  /* ---------- 回访记完结果：把这一局写成一条「经验」 ----------
+     用户自己补的那句优先；没补就先本地兜底一句，再悄悄请 AI 改写成能直接用上的提醒 */
+  var lessonBusy = {};
+  function makeDueLesson(rec){
+    if (!rec) return;
+    if (rec.note){ journal.setLesson(rec.id, rec.note); return; }
+    var fb = '上次「' + String(rec.q || '').slice(0, 20) + '」最后' + (rec.outcome === 'good' ? '成了' : '没成') +
+      '，当时看好「' + String(rec.verdict || '—').slice(0, 26) + '」。';
+    journal.setLesson(rec.id, fb);
+    var cfg = loadConfig();
+    if (!cfg.apiKey || lessonBusy[rec.id]) return;
+    lessonBusy[rec.id] = true;
+    var bridge = new AIBridge();
+    var system = '你是「耐良」的复盘助手。用户之前把一个纠结的决定记了下来，现在到期回来给了结果。' +
+      '请据此写一条他下次能直接用上的经验（≤45 字），只输出一个 JSON 对象：{"lesson":"…"}。' +
+      '要求：说人话；落到具体的事；写「下次这类事该先看什么 / 先做什么」；不写「具体情况具体分析」这类空话。';
+    var user = '当时的问题：' + rec.q + '\n当时的结论：' + (rec.verdict || '') +
+      '\n他当时打算：' + (rec.plan || '') + '\n到期结果：' + (rec.outcome === 'good' ? '成了' : '没成');
+    var acc = '';
+    bridge.stream({
+      baseUrl: cfg.baseUrl, apiKey: cfg.apiKey, model: cfg.model, effort: 'high', json: true,
+      systemPrompt: system, question: user,
+      onDelta: function(t){ acc += t; },
+      onError: function(){ lessonBusy[rec.id] = false; },
+      onDone: function(){
+        lessonBusy[rec.id] = false;
+        var t = '';
+        try { var o = JSON.parse(acc); if (o && typeof o.lesson === 'string') t = o.lesson.replace(/\s+/g, ' ').trim(); } catch (e){}
+        if (t && t.length >= 6) journal.setLesson(rec.id, t);
+      }
+    });
+  }
+
+  /* ---------- 追问窗口：超过 10 条就把最早几轮折叠，避免越聊越贵、越聊越偏 ---------- */
+  function trimChatWindow(hist){
+    var sys = (hist[0] && hist[0].role === 'system') ? hist[0] : null;
+    var rest = sys ? hist.slice(1) : hist.slice();
+    var MAX = 10;
+    if (rest.length <= MAX) return hist;
+    var drop = rest.slice(0, rest.length - MAX);
+    var keep = rest.slice(rest.length - MAX);
+    var qs = [], nQ = 0;
+    drop.forEach(function(m){
+      if (m.role !== 'user' || !m.content) return;
+      if (String(m.content).indexOf('（更早的 ') === 0) return;
+      nQ++;
+      if (qs.length < 2) qs.push(String(m.content).replace(/\s+/g, ' ').slice(0, 18));
+    });
+    var note = { role: 'user', content: '（更早的 ' + (nQ || '几') + ' 轮对话已折叠' +
+      (qs.length ? '；用户问过：' + qs.map(function(x){ return '「' + x + '」'; }).join('') : '') + '）' };
+    var out = [];
+    if (sys) out.push(sys);
+    out.push(note);
+    return out.concat(keep);
   }
 
   /* ---------- 追问（跟着当前视角的上下文走） ---------- */
@@ -227,6 +288,11 @@
       chatHistory[0] = { role:'system', content:system };
     }
     chatHistory.push({ role:'user', content:q });
+    var trimmed = trimChatWindow(chatHistory.slice());
+    if (trimmed.length !== chatHistory.length){
+      chatHistory.length = 0;
+      trimmed.forEach(function(m){ chatHistory.push(m); });
+    }
 
     fuBusy = true;
     followupSend.disabled = true;

@@ -133,6 +133,7 @@
         (it.myP ? '<div class="cloud-item__v">对赌：你押 ' + esc(it.myPick || '') + ' ' + it.myP + '% · AI 押 ' +
           (it.bestP !== null && it.bestP !== undefined ? it.bestP + '%' : '—') +
           (it.outcome === 'good' ? ' · 成了' : it.outcome === 'bad' ? ' · 没成' : '') + '</div>' : '') +
+        ((it.lesson && it.lesson !== it.note) ? '<div class="cloud-item__v cloud-item__lesson">经验：' + esc(it.lesson) + '</div>' : '') +
       '</div>';
     });
     return h;

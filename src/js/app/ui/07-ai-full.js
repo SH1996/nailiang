@@ -16,11 +16,15 @@
     for (var i = 0; i < q.length; i++){ h ^= q.charCodeAt(i); h = Math.imul(h, 16777619); }
     return (h >>> 0).toString(36);
   }
-  function aiFullCacheGet(q){
-    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:__BUILD__:' + aiFullHash(q)) || 'null'); } catch (e){ return null; }
+  function aiFullCacheGet(q, extra){
+    try { return JSON.parse(sessionStorage.getItem('nailiang_aifull_v2:__BUILD__:' + aiFullHash(q + (extra ? '||' + extra : ''))) || 'null'); } catch (e){ return null; }
   }
-  function aiFullCacheSet(q, data){
-    try { sessionStorage.setItem('nailiang_aifull_v2:__BUILD__:' + aiFullHash(q), JSON.stringify(data)); } catch (e){}
+  function aiFullCacheSet(q, data, extra){
+    try { sessionStorage.setItem('nailiang_aifull_v2:__BUILD__:' + aiFullHash(q + (extra ? '||' + extra : '')), JSON.stringify(data)); } catch (e){}
+  }
+  /* 经验条目变了，缓存也要跟着失效：键里带上这次用到的经验 */
+  function aiLessonsKey(lessons){
+    return (lessons || []).map(function(x){ return (x && x.id ? x.id : '') + ':' + (x && x.lesson ? x.lesson : ''); }).join('|');
   }
   function resetAiFull(){
     if (aiState && aiState.bridges){
@@ -72,13 +76,20 @@
     el.textContent = text;
   }
 
-  function startAiFull(question, cfg, onCore){
-    var parts = aiFull.prompts(question, aiBase);
-    var st = { q: question, pending: 0, bridges: [], C: null, O: null, M: null, settled: false, rlen: 0, tick: 0, deep: isDeepCfg(cfg) };
+  function startAiFull(question, cfg, onCore, lessons){
+    var parts = aiFull.prompts(question, aiBase, lessons);
+    /* 重题并行算两遍互证（设置里可关）：一致就取平均，不一致再请 AI 定夺 */
+    var want = (cfg.verify !== false && aiFull.heavy(question, aiBase)) ? 2 : 1;
+    var st = {
+      q: question, pending: 0, bridges: [], C: null, O: null, M: null, settled: false, rlen: 0, tick: 0,
+      deep: isDeepCfg(cfg), lessons: lessons || [],
+      meta: { n: want, agree: null, arbitrated: false, review: null }
+    };
     aiState = st;
     stopBtn.hidden = false;
     setStatus(st.deep ? 'DeepSeek 深度思考中（reasoning_effort: ' + (cfg.effort || 'max') + '）…' : 'AI 正在从结论开始生成…');
     setThinkChip(st.deep ? ('DeepSeek 思考中 · ' + (cfg.effort || 'max')) : 'AI 正在生成…');
+
     function settle(){
       st.pending--;
       if (st.pending > 0 || st.settled) return;
@@ -86,8 +97,8 @@
       if (aiState !== st) return;
       finishAiFull();
     }
-    function stage(key, system, user, after){
-      st.pending++;
+    /* 发一次请求；cb 拿到解析后的 JSON（失败为 null）。不动 pending，由调用方决定何时收尾 */
+    function request(system, user, cb){
       var bridge = new AIBridge();
       st.bridges.push(bridge);
       var acc = '';
@@ -106,32 +117,92 @@
         onDelta: function(t){ if (aiState === st) acc += t; },
         onDone: function(){
           if (aiState !== st) return;
-          st[key] = aiFull.parse(acc);
-          if (after) after();
-          settle();
+          cb(aiFull.parse(acc));
         },
         onError: function(){
           if (aiState !== st) return;
-          st[key] = null;
-          if (after) after();
-          settle();
+          cb(null);
         }
       });
     }
-    /* 第 1 步：先定结论；成功后把结论交给报告镜头，并并行展开第 2、3 步 */
-    stage('C', parts.systemC, parts.userC, function(){
+
+    /* 第 1 步：定结论（按需多算一遍） */
+    function launchC(){
+      var raw = [], done = 0;
+      for (var i = 0; i < want; i++){
+        request(parts.systemC, parts.userC, function(C){
+          raw.push(C);
+          if (++done < want) return;
+          decideC(raw);
+        });
+      }
+    }
+    function decideC(raw){
+      var valid = raw.filter(function(C){ return C && aiFull.coreOk(C, aiBase); });
+      if (!valid.length){
+        st.meta.n = 0; st.meta.agree = null;
+        afterConclusion(null);
+        return;
+      }
+      if (valid.length === 1){
+        /* 只有一遍能用（另一遍失败或本来只计划一遍）：不声称「两遍一致」 */
+        st.meta.n = 1;
+        afterConclusion(valid[0]);
+        return;
+      }
+      if (aiFull.runsAgree(valid, aiBase)){
+        st.meta.agree = true;
+        afterConclusion(aiFull.combineRuns(valid, aiBase));
+        return;
+      }
+      /* 两遍最可能的不是同一条路：不抛硬币，请 AI 对着两份候选再定夺一次 */
+      st.meta.agree = false;
+      st.meta.arbitrated = true;
+      setStatus('两遍结论不太一样，正在让 AI 再定夺一次…');
+      var ap = aiFull.arbiterPrompts(question, aiBase, valid);
+      request(ap.system, ap.user, function(A){
+        if (A && aiFull.coreOk(A, aiBase)){ st.meta.arbiterOk = true; afterConclusion(A); }
+        else { st.meta.arbiterOk = false; afterConclusion(valid[0]); }
+      });
+    }
+    /* 结论定了 → 本地复核（有疑点才回炉）→ 报告起笔 + 并行第 2/3 步 */
+    function afterConclusion(C){
+      st.C = C;
+      if (!C || !aiFull.coreOk(C, aiBase)){ beginStages(); return; }
+      var issues = aiFull.reviewIssues(C, aiBase);
+      if (!issues.length){ beginStages(); return; }
+      setStatus('本地内核复核提了 ' + issues.length + ' 点，正在让 AI 核对…');
+      var rp = aiFull.reviewPrompts(question, aiBase, C, issues);
+      request(rp.system, rp.user, function(R){
+        if (R && aiFull.coreOk(R, aiBase)){
+          st.meta.review = { issues: issues, changed: aiFull.proposalChanged(C, R, aiBase), failed: false };
+          st.C = R;
+        } else {
+          st.meta.review = { issues: issues, changed: false, failed: true };
+        }
+        beginStages();
+      });
+    }
+    function beginStages(){
       if (onCore){ try { onCore(aiFull.coreText(st.C, aiBase)); } catch (e) {} }
       var next = aiFull.stagePrompts(question, aiBase, st.C);
-      stage('O', next.systemO, next.userO, null);
-      stage('M', next.systemM, next.userM, null);
-      setStatus('结论已定，正在把路走一遍、把底细补上…');
-    });
+      st.pending = 2;
+      request(next.systemO, next.userO, function(O){ st.O = O; settle(); });
+      request(next.systemM, next.userM, function(M){ st.M = M; settle(); });
+      var m = st.meta;
+      setStatus(m.n > 1 && m.agree ? '两遍结论一致，正在把路走一遍、把底细补上…'
+        : (m.review ? '照复核意见核对过了，正在把路走一遍、把底细补上…' : '结论已定，正在把路走一遍、把底细补上…'));
+    }
+
+    launchC();
   }
 
   function finishAiFull(){
     var st = aiState;
     if (!st || !aiBase) return;
     var merged = aiFull.merge(st.C, st.O, st.M, aiBase);
+    merged.result.__runs = st.meta || null;
+    merged.result.__exp = (st.lessons && st.lessons.length) ? st.lessons : null;
     applyAiMerge(merged);
     var lst = lensStore[lens];
     var lensBusy = !!(lst && lst.state === 'streaming');
@@ -141,7 +212,7 @@
       setStatus('AI 各节已生成，报告还在写…');
     } else {
       setStatus(merged.fallbacks.length ? 'AI 已生成（部分回退本地）' : 'AI 已生成全部环节 · 可继续追问', 'done');
-      aiFullCacheSet(st.q, { C: st.C, O: st.O, M: st.M });
+      aiFullCacheSet(st.q, { C: st.C, O: st.O, M: st.M, runs: st.meta || null, lessons: st.lessons || [] }, aiLessonsKey(st.lessons));
       /* 报告已好或没在写：整个推演到此真正结束，收起进度与停止按钮 */
       running = false;
       stopBtn.hidden = true;
