@@ -667,6 +667,79 @@ function Viz(){
     return h;
   };
 
+  /* ---------- 人生账本：从出生到终老的大账，按碰上的可能排 ---------- */
+  this.lifeBoard = function(life){
+    if (!life || !life.items || !life.items.length){
+      return '<div class="viz-empty"><div class="viz-empty__icon">◌</div>人生账本还没准备好</div>';
+    }
+    var L = life;
+    var list = (L.list && L.list.length) ? L.list : L.items.slice(0, 10);
+    var tiers = L.tierCount || [0, 0, 0, 0];
+    var tierNames = ['轻', '中', '重', '巨'];
+    var tierDescs = ['小几万', '十万上下', '几十万', '百万级'];
+    var h = '<div class="life">';
+
+    /* 总述 + 来源 */
+    h += '<div class="life__lead"><span class="life__lead-tx">' + esc(L.lead || '') + '</span>' +
+      '<span class="life__src' + (L.ai ? ' life__src--ai' : '') + '">' +
+      (L.ai ? 'AI 按这次情况挑过' : '本地人生账本 · 粗估') + '</span></div>';
+
+    /* 三个数：一生粗估 / 词库笔数 / 跟这次有关 */
+    h += '<div class="life__stats">' +
+      '<div class="life__stat life__stat--wide"><span>按词库粗估这一生的大账</span>' +
+        '<strong>' + esc(L.totalLo + '–' + L.totalHi) + ' 万</strong></div>' +
+      '<div class="life__stat"><span>词库共</span><strong>' + esc(L.count) + ' 笔</strong></div>' +
+      '<div class="life__stat"><span>跟这次有关</span><strong>' + esc(L.nRel) + ' 笔</strong></div>' +
+      '</div>';
+
+    /* 花钱等级：轻 / 中 / 重 / 巨 */
+    h += '<div class="life__tiers" aria-label="按花钱等级分">';
+    for (var t = 0; t < 4; t++){
+      h += '<span class="life__tierchip life-lv--' + (t + 1) + '"><b>' + tierNames[t] + '</b>' +
+        tierDescs[t] + ' · ' + (tiers[t] || 0) + ' 笔</span>';
+    }
+    h += '</div>';
+
+    function row(x, i){
+      var why = x.why || x.note || '';
+      var p = Math.max(0, Math.min(100, Number(x.p) || 0));
+      return '<li class="life__row life-lv--' + x.lv + (x.rel ? ' is-rel' : '') + '">' +
+        '<span class="life__no">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</span>' +
+        '<div class="life__main">' +
+          '<div class="life__top">' +
+            '<span class="life__name">' + esc(x.t) + '</span>' +
+            '<span class="life__tier">' + esc(x.lvName) + '</span>' +
+            (x.rel ? '<span class="life__tag">跟这次有关</span>' : '') +
+            (x.special ? '<span class="life__tag life__tag--sp">特殊情况</span>' : '') +
+          '</div>' +
+          '<div class="life__meta"><span class="life__stage">' + esc(x.stageName) + '</span>' +
+            '<span class="life__cost">约 ' + esc(x.costText) + '</span></div>' +
+          (why ? '<div class="life__why">' + esc(why) + '</div>' : '') +
+        '</div>' +
+        '<div class="life__right">' +
+          '<span class="life__p">' + p + '<small>%</small></span>' +
+          '<span class="life__pcap">碰上的可能</span>' +
+        '</div>' +
+        '<span class="life__bar" aria-hidden="true"><i style="width:' + Math.max(2, p) + '%"></i></span>' +
+        '</li>';
+    }
+
+    /* 按可能排的主列表（前 10 + 跟这次有关 + AI 点名的） */
+    h += '<ol class="life__list">';
+    list.forEach(function(x, i){ h += row(x, i); });
+    h += '</ol>';
+
+    /* 全部词条折叠 */
+    h += '<details class="life__all"><summary>看全部 ' + esc(L.count) + ' 笔人生大账（按碰上的可能排）</summary>' +
+      '<ol class="life__list life__list--all">';
+    L.items.forEach(function(x, i){ h += row(x, i); });
+    h += '</ol></details>';
+
+    h += '<p class="life__foot">「碰上的可能」是按普通人一生粗估的把握，不是统计数字；金额是当下物价的常见档位，只算大账，不含吃穿和日常月供。当提醒看，别当报价。</p>';
+    h += '</div>';
+    return h;
+  };
+
   /* ---------- 小店保本算账（摆摊 / 开店场景专属） ---------- */
   var shopCalc = new ShopCalc();
 

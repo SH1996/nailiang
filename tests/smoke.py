@@ -8,7 +8,7 @@
 覆盖：默认本地模式 / 桌面聚焦不藏按钮 / 键盘高度模拟 / 词典按需加载 /
 深度内核按需加载 / 报告文案拼接 / 复制导出 / 离线可用 / XSS 转义 /
 响应式无横向溢出 / CSP 无违规 / 宽松 JSON 解析 / 对弈模式端到端 /
-弹层焦点 / 云端与设置失败反馈 / 清除本机数据 / 两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠（共 194 项）。
+弹层焦点 / 云端与设置失败反馈 / 清除本机数据 / 两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠 / 人生账本（共 206 项）。
 """
 import asyncio
 import http.server
@@ -314,6 +314,30 @@ async def main():
         check("至少有 1 节这次没触发", len(g["quiet"]) >= 1, g["quiet"])
         joined = " ".join(g["hints"])
         check("引导语引用了用户原话信息", ("8 万" in joined) or ("自由" in joined), joined[:100])
+        lf = await page.evaluate("""() => ({
+          title: (document.querySelector('#secLife .rsec__title') || {}).textContent || '',
+          lead: (document.querySelector('#pane-life .life__lead-tx') || {}).textContent || '',
+          rows: [...document.querySelectorAll('#pane-life .life__list:not(.life__list--all) > .life__row')].map(x => ({
+            name: (x.querySelector('.life__name') || {}).textContent || '',
+            p: (x.querySelector('.life__p') || {}).textContent || '',
+            rel: x.classList.contains('is-rel') })),
+          all: (document.querySelector('#pane-life .life__all summary') || {}).textContent || '',
+          tiers: [...document.querySelectorAll('#pane-life .life__tierchip')].map(x => x.textContent),
+          over: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
+        })""")
+        lrows = lf["rows"]
+        check("本地模式也有一生大账章节：84 笔词库按碰上的可能从高到低排",
+              lf["title"] == "这一生要花的大账" and "84 笔" in lf["all"] and len(lrows) >= 10 and
+              all(int(lrows[i]["p"].rstrip("%")) >= int(lrows[i + 1]["p"].rstrip("%"))
+                  for i in range(len(lrows) - 1)) and not lf["over"],
+              (lf["title"], lf["all"], lf["over"]))
+        check("人生账本按花钱等级分档（轻 / 中 / 重 / 巨）",
+              len(lf["tiers"]) == 4 and all(k in lf["tiers"][i] for i, k in enumerate(["轻", "中", "重", "巨"])),
+              lf["tiers"])
+        check("本地人生账本和这次决定挂钩：辞职题标出应急备用金等 4 笔",
+              "和这次决定直接相关的有 4 笔" in lf["lead"] and
+              [x["name"] for x in lrows if x["rel"]][:1] == ["应急备用金"] and
+              "失业空窗期开销" in [x["name"] for x in lrows if x["rel"]], lf["lead"])
         if g["quiet"]:
             qid = g["quiet"][0]
             hid = await page.evaluate("(id) => { const s = document.getElementById(id); const p = s.querySelector(':scope > div[id^=pane-]'); return p ? p.offsetHeight : -1; }", qid)
@@ -336,11 +360,20 @@ async def main():
           csp: window.__csp
         })""")
         check("换个问题引导语跟着变", g2["hints"] != g["hints"])
+        g2life = await page.evaluate("""() => ({
+          lead: (document.querySelector('#pane-life .life__lead-tx') || {}).textContent || '',
+          rel: [...document.querySelectorAll('#pane-life .life__list:not(.life__list--all) > .life__row.is-rel .life__name')].map(x => x.textContent),
+          sp: document.querySelectorAll('#pane-life .life__list:not(.life__list--all) > .life__row .life__tag--sp').length
+        })""")
+        check("换个问题人生账本跟着换：合伙题抬出创业本金 / 创业失败 / 合伙翻脸并标特殊情况",
+              "创业或开店本金" in g2life["rel"] and "创业失败亏掉的钱" in g2life["rel"] and
+              "合伙翻脸或欠款" in g2life["rel"] and "和这次决定直接相关的有 3 笔" in g2life["lead"] and
+              g2life["sp"] >= 2, g2life)
         check("说法层无 CSP 违规/控制台报错", len(g2["csp"]) == 0 and len(logs) == 0, (g2["csp"], logs[:3]))
         await ctx.close()
 
         # ---------- H. AI 全量生成（mock 兼容接口） ----------
-        print("\n[H] AI 模式：10 个环节全部由 AI 生成")
+        print("\n[H] AI 模式：11 个环节全部由 AI 生成")
         AI_A = {
             "verdict": {"best":"B","headline":"先别裸辞，用三个月接单验证再走","path":"先稳住主业，业余试单",
               "tags":[{"k":"代价","v":"中"},{"k":"第二名","v":"A 22%"},{"k":"领先幅度","v":"差 22 点"}],
@@ -403,7 +436,15 @@ async def main():
               "signals":{"focus":True,"reason":"今天那三件事具体、能直接做。"},
               "sens":{"focus":False,"reason":"四个假设推到头结论没翻盘，暂时不用细看。"},
               "insight":{"focus":True,"reason":"AI 把推导过程摊开了，较真的人可以看。"}},
-            "followups":["8 万存款具体能撑几个月？","如果三个月接不到单怎么办？","家里人对辞职怎么看？"]
+            "followups":["8 万存款具体能撑几个月？","如果三个月接不到单怎么办？","家里人对辞职怎么看？"],
+            "life": {"lead":"这一生先备应急金、社保和养老；辞职后最先要用的是应急备用金。",
+              "picks":[
+                {"id":"emergency","why":"辞职后没工资，头几个月靠它撑。"},
+                {"id":"unemp","why":"空窗期的房租饭钱照付。"},
+                {"id":"social","why":"断了要补，自己交每月一千多。"},
+                {"id":"side_gig","why":"先用小钱试单，别先砸大钱。"},
+                {"id":"funeral","why":"每个人最后都会遇上的一笔。"},
+                {"id":"k12_misc","why":"孩子上学的固定开销，月月有。"}]}
         }
         # 三步提示词对应的三份返回：C（定结论）/ O（走一遍）/ M（补底细）
         AI_C = {"facts": ["存款 8 万", "没有稳定客户", "朋友口头答应介绍"], "verdict": AI_A["verdict"],
@@ -490,6 +531,16 @@ async def main():
           stopShown: !document.getElementById('stopBtn').hidden,
           jumpNos: [...document.querySelectorAll('#fabList .fab-item__n')].map(x => x.textContent),
           jumpNames: [...document.querySelectorAll('#fabList .fab-item__t')].map(x => x.textContent),
+          lifeTitle: (document.querySelector('#secLife .rsec__title') || {}).textContent || '',
+          lifeLead: (document.querySelector('#pane-life .life__lead-tx') || {}).textContent || '',
+          lifeSrc: (document.querySelector('#pane-life .life__src') || {}).textContent || '',
+          lifeRows: [...document.querySelectorAll('#pane-life .life__list:not(.life__list--all) > .life__row')].map(x => ({
+            name: (x.querySelector('.life__name') || {}).textContent || '',
+            p: (x.querySelector('.life__p') || {}).textContent || '',
+            rel: x.classList.contains('is-rel'),
+            why: (x.querySelector('.life__why') || {}).textContent || ''
+          })),
+          lifeCount: (document.querySelector('#pane-life .life__all summary') || {}).textContent || '',
           csp: window.__csp
         })""")
         check("AI 模式结论由 AI 生成（标题/结论句/数字）",
@@ -513,6 +564,24 @@ async def main():
         check("敏感性与内核由 AI 生成",
               h["sensTitle"] == "结论最怕「现金缓冲」偏薄" and "不是新预测" in h["sensFoot"] and
               "8 万存款和没稳定客户" in h["insLead"], (h["sensTitle"], h["sensFoot"], h["insLead"]))
+        life_rows = h["lifeRows"]
+        check("人生账本：本地词库定可能、AI 写总结，按碰上的可能从高到低排",
+              h["lifeTitle"] == "这一生要花的大账" and "应急备用金" in h["lifeLead"] and
+              h["lifeSrc"] == "AI 按这次情况挑过" and len(life_rows) >= 10 and
+              all(int(life_rows[i]["p"].rstrip("%")) >= int(life_rows[i + 1]["p"].rstrip("%"))
+                  for i in range(len(life_rows) - 1)),
+              (h["lifeTitle"], h["lifeSrc"], [x["p"] for x in life_rows]))
+        check("人生账本里 AI 点名的账带上了和这次决定的关系",
+              any(x["name"] == "应急备用金" and "辞职后没工资" in x["why"] for x in life_rows) and
+              any(x["name"] == "自己交社保医保" and "断了要补" in x["why"] for x in life_rows) and
+              "84 笔" in h["lifeCount"], (life_rows[:3], h["lifeCount"]))
+        rel_names = [x["name"] for x in life_rows if x["rel"]]
+        check("和这次决定相关的账在人生账本里被标出来（辞职→应急 / 空窗 / 社保 / 副业）",
+              "应急备用金" in rel_names and "失业空窗期开销" in rel_names and
+              "自己交社保医保" in rel_names and "副业试错成本" in rel_names, rel_names)
+        check("章节导航里有「人生账」且排序在「怎么想的」之后",
+              "人生账" in h["jumpNames"] and
+              h["jumpNames"].index("人生账") == h["jumpNames"].index("怎么想的") + 1, h["jumpNames"])
         check("追问建议由 AI 生成（3 条）", len(h["chips"]) == 3 and "8 万存款具体能撑几个月？" in h["chips"], h["chips"])
         check("AI 三步提示词齐全（定结论 → 走一遍 → 补底细），旧的两组编号已去掉",
               any("只做一件事：先定结论" in x for x in seen_sys) and
@@ -526,6 +595,11 @@ async def main():
         check("第 2、3 步都带着第 1 步定下的结论（四条路/概率/事实）",
               "已定结论" in o_user and "先稳住主业业余试单" in o_user and '"p":44' in o_user and "存款 8 万" in o_user and
               "已定结论" in m_user and '"p":22' in m_user, (o_user[:120], m_user[:120]))
+        check("第 3 步带着本地人生账本候选（id 固定，只许从词库里挑）",
+              "本地人生账本词库" in m_user and "emergency｜应急备用金" in m_user and
+              "只能从下面挑 id" in m_user, m_user[-160:])
+        check("人生账本提示词要求 AI 从词库挑 6~8 笔并说清和这次决定的关系",
+              any("life.picks 写 6~8 笔" in x and "本地人生账本词库" in x for x in seen_sys), len(seen_sys))
         check("结构化请求开启 response_format=json_object",
               bool(o_req) and (o_req.get("response_format") or {}).get("type") == "json_object", (o_req or {}).get("response_format"))
         check("结论卡列出它用上的事实",
@@ -1448,6 +1522,21 @@ async def main():
           return { ok: m.anyAi, sum: sum, titles: m.result.paths.map(x=>x.t), src: m.result.__ai && m.result.__ai.srcNote };
         }""")
         check("AI 把概率写成 '22%'、id 写成小写也能收下", pct["ok"] and pct["sum"] == 100 and pct["titles"][0].startswith("测试路"), pct)
+
+        lifeunit = await page.evaluate("""() => {
+          const a = NLLife.build('我打算离婚，孩子跟谁？', {});
+          const b = NLLife.build('要不要做试管生二胎？', {});
+          const all = NLLife.build('你好', {});
+          const bad = NLLife.mergeAi(all, {picks:[{id:'nope',why:'x'},{id:'x',why:'y'}]});
+          return { n: all.count, sorted: all.items.every((x,i) => i === 0 || all.items[i-1].p >= x.p),
+            divorce: a.items.filter(x => x.rel).map(x => x.id),
+            second: b.items.filter(x => x.rel).map(x => x.id), badAi: bad.ai };
+        }""")
+        check("人生账本词库 84 笔且按可能排序；离婚 / 试管二胎等特殊情况会触发",
+              lifeunit["n"] == 84 and lifeunit["sorted"] and "divorce" in lifeunit["divorce"] and
+              "second_child" in lifeunit["second"] and "fertility" in lifeunit["second"], lifeunit)
+        check("AI 给出词库外 id 时人生账本回退本地（不展示编出来的名目）",
+              lifeunit["badAi"] is False, lifeunit)
 
         # 弹层焦点：打开设置焦点进入，Escape 关闭后归还
         await page.evaluate("() => document.querySelector('[data-action=\"settings\"]').click()")

@@ -88,6 +88,15 @@
     $('pane-signals').innerHTML = viz.signalBoard(lastResult, signalChecked);
   }
 
+  /* ---------- 人生账本：本地大账词库（AI 模式由 AI 挑重点） ---------- */
+  function renderLife(){
+    var pane = $('pane-life');
+    if (!pane) return;
+    pane.innerHTML = (lastResult && lastResult.life && lastResult.life.items)
+      ? viz.lifeBoard(lastResult.life)
+      : '<div class="viz-empty"><div class="viz-empty__icon">◌</div>人生账本还没准备好</div>';
+  }
+
   function renderSens(){
     if (!lastResult) return;
     if (sensLive === null){

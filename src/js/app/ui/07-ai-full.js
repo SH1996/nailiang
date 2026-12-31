@@ -1,5 +1,5 @@
 /* ===== ui/07-ai-full.js · AI 全量生成与合并 ===== */
-  /* ---------- AI 全量生成（AI 模式下 10 个环节全部由 AI 写） ----------
+  /* ---------- AI 全量生成（AI 模式下 11 个环节全部由 AI 写（人生账本的数字与排序来自本地词库）） ----------
      三步：第 1 步定结论（先返回，报告镜头据此起笔）；
      第 2 步走一遍 + 第 3 步补底细 并行，且都带着第 1 步的结论，三处数字自然一致。
      本地内核只提供结构骨架与失败兜底。三步都返回（或失败）后一次性上屏。 */
@@ -51,7 +51,7 @@
       '<div class="verdict__eyebrow">这次推演的结论</div>' +
       '<div class="ai-pending" aria-hidden="true"><span></span><span></span><span></span><span></span></div>' +
       '<p class="verdict__honest">AI 正在从结论开始逐节生成这次推演…</p></div>';
-    ['prob','scenario','chain','radar','signals','sens','insight'].forEach(function(k){
+    ['prob','scenario','chain','radar','signals','sens','insight','life'].forEach(function(k){
       var el = $('pane-' + k);
       if (el) el.innerHTML = '<div class="viz-empty ai-pending-box"><div class="viz-empty__icon">◌</div>AI 正在生成这一节…</div>';
     });

@@ -86,6 +86,9 @@ function NLCore(){
       ctx: ctx
     };
 
+    /* 人生账本：本地大账词库按「碰上的可能」排序，并和这道题挂钩 */
+    if (typeof NLLife !== 'undefined') result.life = NLLife.build(question, analysis);
+
     // 缓存原始输入，供敏感性分析真实重算使用
     _lastResult = {
       question: question,
@@ -263,6 +266,14 @@ function NLCore(){
         lines.push('得失权衡：' + (deep.stages.prospect ? deep.stages.prospect.narrative : '—'));
         lines.push('后续演化：' + (deep.stages.markov ? deep.stages.markov.narrative : '—'));
         lines.push('思维陷阱：' + (deep.stages.argument ? deep.stages.argument.narrative : '—'));
+      }
+    }
+    if (result.life && result.life.items && result.life.items.length){
+      var lrel = result.life.items.filter(function(x){ return x.rel; }).slice(0, 4);
+      if (lrel.length){
+        lines.push('和这次决定相关的人生大账：' + lrel.map(function(x){
+          return x.t + '（碰上可能 ' + x.p + '%）';
+        }).join('、'));
       }
     }
     lines.push('回答时要和上面这份推演保持一致：沿用同样的四条路、数字和结论；如果你认为哪一条不对，明确指出是哪条、凭什么，不要另起一套。');

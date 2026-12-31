@@ -1,15 +1,16 @@
 /* ===== scripts/ai-full.js ===== */
 /* ============================================================
    耐良 · AI 全量生成（仅 AI 深度分析模式）
-   选择 AI 模式时，从结论到追问的 10 个环节全部由 AI 生成：
-     结论 / 报告 / 概率 / 情景 / 推演 / 风险 / 清单 / 敏感性 / 内核 / 追问
+   选择 AI 模式时，从结论到追问的 11 个环节全部由 AI 生成：
+     结论 / 报告 / 概率 / 情景 / 推演 / 风险 / 清单 / 敏感性 / 内核 / 人生账本 / 追问
+   （人生账本的数字与排序来自本地 84 笔大账词库，AI 只挑重点并写一句关系）
    本地内核只提供问题拆解骨架（路径 id、领域、情绪等）与失败时的兜底，
    不直接把本地文案当作 AI 模式下的展示内容。
 
    分三步串行 + 并行（每一步只做一件事，字段少、字数够，后段不再敷衍）：
      第 1 步 定结论（C）：事实清单 + 结论 + 四条路（由 AI 重写）+ 概率
      第 2 步 走一遍（O）：情景 + 四条路推演 + 六维风险 + 落子清单   ┐ 并行
-     第 3 步 补底细（M）：敏感性 + 推导过程 + 分诊 + 追问建议      ┘
+     第 3 步 补底细（M）：敏感性 + 推导过程 + 分诊 + 追问建议 + 人生账本 ┘
    第 2、3 步都会拿到第 1 步定下的结论 JSON，所以三处数字、四条路的
    名字和排序天然一致。某一步校验不过，只有那一步回退本地。
    ============================================================ */
@@ -253,15 +254,17 @@ function AiFull(){
       '"sens":{"summary":"1~2句：结论最怕哪个假设变","verdictTitle":"≤18字，如：结论最怕「日客流」偏少","verdictSub":"1~2句：推到最坏一端会怎样","note":"1句：这是检验稳不稳，不是新预测","knobs":[{"id":"traffic","label":"≤6字，这件事里最能左右结论的假设","plain":"1句大白话解释这个假设","lowLabel":"≤6字：这个假设最差时","highLabel":"≤6字：这个假设最好时","effect":"1句：推到两端会怎样","base":[22,44,18,16],"low":[38,30,16,16],"high":[14,52,18,16],"lowBest":"A","highBest":"B"},{"id":"…","说明":"共 4 个，同结构"}]},',
       '"insight":{"lead":"1句：这个结论是按你说的哪些事推出来的","steps":[{"title":"≤12字","text":"≤60字"},{"title":"…","text":"…"},{"title":"…","text":"…"},{"title":"…","text":"…"}],"caveat":"1句：什么新事实一进来就该重推","metrics":[{"label":"主领域","value":"…","sub":"…"},{"label":"情绪强度","value":"…","sub":"…"},{"label":"紧迫度","value":"…","sub":"…"},{"label":"可逆性","value":"…","sub":"…"},{"label":"一二名差距","value":"…","sub":"…"}]},',
       '"triage":{"report":{"focus":true,"reason":"…"},"prob":{"focus":true,"reason":"…"},"scenario":{"focus":true,"reason":"…"},"chain":{"focus":true,"reason":"…"},"radar":{"focus":true,"reason":"…"},"signals":{"focus":true,"reason":"…"},"sens":{"focus":false,"reason":"…"},"insight":{"focus":true,"reason":"…"}},',
-      '"followups":["用户最可能接着追问的第一句","第二句","第三句"]',
+      '"followups":["用户最可能接着追问的第一句","第二句","第三句"],',
+      '"life":{"lead":"≤45字：这一生最该先备好的几笔大账，和这次决定怎么挂钩","picks":[{"id":"unemp","why":"≤24字：这笔账和这次决定的关系"},{"id":"…","why":"…"}]}',
       '}',
       '',
       '硬性要求（按重要程度排序）：',
       '1. sens.knobs 正好 4 个，由你按这个问题挑：必须是「一变就影响结论」的四个真实假设（钱够不够、对方态度、时间、市场或身体条件……），不要硬套「现金缓冲」；id 用短的小写英文（如 buffer / market / health / support，四个各不相同），按影响力从大到小排。每个 base 必须原样照抄上方给出的四个概率；low / high 是把它推到最不利 / 最有利一端的分布（4 个整数、合计 100）；lowBest / highBest 是两端排第一的那条路（A~D）。',
       '2. triage 的 8 节各写一句 ≤30 字的理由，必须引用这次的具体数字或用户原话；radar 讲最可能那条路最吃紧的代价（页面默认展示它）；signals 讲今天第一件事；focus:false 的最多 2 节（report、prob 必须为 true；chain 一律 focus:true，页面会把三种情况画成一棵树）。',
       '3. followups 写 3 条用户视角的口语追问，每条 ≤22 字，指向一个具体数字、假设或最坏情景；不要泛泛地问「我该怎么办」。',
-      '4. insight.steps 正好 4 步，每步 title ≤12 字、text ≤60 字，用大白话覆盖：读懂问题、参照经验、怎么算的、有多可信；不堆术语。',
-      '5. 严格按标注的字数上限，整段 JSON 控制在 1000 字以内。',
+      '4. life.picks 写 6~8 笔人生大账：id 必须来自用户消息里给的「本地人生账本词库」，一字不差，不许编新名目；按碰上可能从高到低排，至少挑 2 笔「跟这次有关」的。why 每笔 ≤24 字，落到用户原话里的处境，说清这笔账和这次决定的关系。lead ≤45 字，总述这一生最该先备好的几笔大账以及它们和这次决定怎么挂上钩。',
+      '5. insight.steps 正好 4 步，每步 title ≤12 字、text ≤60 字，用大白话覆盖：读懂问题、参照经验、怎么算的、有多可信；不堆术语。',
+      '6. 严格按标注的字数上限，整段 JSON 控制在 1150 字以内。',
       '',
       SPEAK,
       '',
@@ -365,11 +368,15 @@ function AiFull(){
 
   this.stagePrompts = function(question, base, C){
     var core = coreUser(question, base, C);
+    var lifeBlock = '';
+    if (typeof NLLife !== 'undefined' && base && base.result && base.result.life){
+      lifeBlock = '\n\n' + NLLife.aiShortlist(base.result.life);
+    }
     return {
       systemO: systemO(base),
       userO: core + '\n\n请按结构输出这一步的 JSON（情景 / 四条路推演 / 风险 / 清单）。',
       systemM: systemM(base),
-      userM: core + '\n\n请按结构输出这一步的 JSON（敏感性 / 推导过程 / 分诊 / 追问）。'
+      userM: core + lifeBlock + '\n\n请按结构输出这一步的 JSON（敏感性 / 推导过程 / 分诊 / 追问 / 人生大账）。'
     };
   };
 
@@ -979,10 +986,18 @@ function AiFull(){
     }
     if (!followups) followups = localFollowups(base, scenario);
 
+    /* ===== 第 3 步：人生账本（本地词库定概率和排序，AI 只负责挑重点、写关系） ===== */
+    var life = null;
+    if (base.result && base.result.life && typeof NLLife !== 'undefined'){
+      life = NLLife.mergeAi(base.result.life, B && B.life);
+      if (!(life && life.ai)) mark('life');
+    }
+
     /* ===== 组装 ===== */
     result.risks = risks;
     result.chains = chain;
     result.signals = signals;
+    result.life = life || result.life || null;
     result.__ai = {
       facts: cs.facts,
       verdict: ai.verdict || null,
@@ -995,6 +1010,7 @@ function AiFull(){
         verdictTitle: sens.verdictTitle, verdictSub: sens.verdictSub, note: sens.note
       } : null,
       insight: ai.insight || null,
+      life: (life && life.ai) ? { lead: life.lead, picks: life.picks } : null,
       srcNote: anyAi ? (fallbacks.length ? 'AI 生成 · 部分本地兜底' : 'AI 生成') : '本地兜底（AI 未返回）'
     };
 

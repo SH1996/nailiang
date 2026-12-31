@@ -160,7 +160,7 @@
     stopBtn.hidden = false;
     setStatus('AI 正在接入…');
 
-    /* AI 模式：10 个环节全部由 AI 生成。本地内核只算一遍做结构骨架与兜底，
+    /* AI 模式：11 个环节全部由 AI 生成（人生账本由本地词库定概率，AI 挑重点）。本地内核只算一遍做结构骨架与兜底，
        不拿本地文案当展示内容；等 AI 两组 JSON 回来一次性上屏。 */
     var local = core.run(question);
     if (!local || local.error){
