@@ -218,14 +218,16 @@
           </div>
           <div id="pane-insight"></div>
         </div>
-        <!-- 试算与补充：滑块在上一块，变量 / 说明 / 一键重推收在这里 -->
-        <div class="gblock gblock--tune" id="secTune">
-          <div class="gblock__head">
-            <h3 class="gblock__title">试算与补充</h3>
-            <p class="gblock__sub">滑块试算已经在上面；这里可以加上你自己的变量、补充说明，改完一键按新条件重推。</p>
-          </div>
+        <!-- 试算与补充：滑块在上一块，变量 / 说明 / 一键重推收在这里，默认折叠 -->
+        <details class="gblock gblock--tune gfold" id="secTune">
+          <summary class="gfold__sum">
+            <div class="gblock__head">
+              <h3 class="gblock__title">试算与补充</h3>
+              <p class="gblock__sub">加上你自己的变量或补充说明，改完一键按新条件重推。</p>
+            </div>
+          </summary>
           <div id="pane-tune"></div>
-        </div>
+        </details>
       </div>
       </section>
 
@@ -259,13 +261,16 @@
           </div>
           <div id="pane-chain"></div>
         </div>
-        <div class="gblock gblock--chess" id="chessBlock">
+        <div class="gblock gblock--chess is-collapsed" id="chessBlock">
           <div class="gblock__head gblock__head--chess">
             <div>
               <h3 class="gblock__title">像下棋一样走一遍</h3>
               <p class="gblock__sub">AI 出招提问，你据实回答，看这件事的把握是涨是跌。</p>
             </div>
-            <button type="button" class="btn btn--ghost btn--sm" id="chessRestartBtn" data-action="chessRestart" hidden>换对手</button>
+            <div class="chess-head-acts">
+              <button type="button" class="btn btn--ghost btn--sm" id="chessOpenBtn" data-action="openChess">开始对弈</button>
+              <button type="button" class="btn btn--ghost btn--sm" id="chessRestartBtn" data-action="chessRestart" hidden>换对手</button>
+            </div>
           </div>
           <div class="chess-embed">
             <div class="chess-anchor" id="chessAnchor">

@@ -127,7 +127,21 @@
       case 'chainFocus':
       case 'simFocus':
         chainFocus = parseInt(el.getAttribute('data-index'), 10) || 0;
+        scenTab = null;
         if (lastResult) renderSim();
+        break;
+
+      case 'scenTab':
+        scenTab = parseInt(el.getAttribute('data-index'), 10) || 0;
+        if (lastResult) renderSim();
+        break;
+
+      case 'lifeShowMore':
+        var moreList = document.querySelector('#pane-life .life__list:not(.life__list--all)');
+        if (moreList){
+          var opened = moreList.classList.toggle('is-open');
+          el.textContent = opened ? '收起，只看前 4 笔' : ('展开全部 ' + moreList.querySelectorAll('.life__row').length + ' 笔');
+        }
         break;
 
       case 'tuneAddVar':
@@ -277,7 +291,9 @@
         resetExtras();
         tuneNotes = ''; tuneVars = []; tuneApplied = false;
         lifeCustomOpen = false; lifeCustomEdit = ''; lifeCustomErr = '';
-        loopSearch = { state:'idle', query:'', items:[], error:'', q:'' };
+        loopSearch = { state:'idle', query:'', queries:[], plan:null, phase:'', items:[], error:'', q:'' };
+        scenTab = null;
+        var chessBlkReset = $('chessBlock'); if (chessBlkReset) chessBlkReset.classList.add('is-collapsed');
         topProgress.classList.add('u-hidden');
         stopBtn.hidden = true;
         copyBtn.hidden = true;

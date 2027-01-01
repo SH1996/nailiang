@@ -638,85 +638,194 @@ function NLCounterLoop(){
       }
     });
   }
-  this.webQueryOf = function(question, st){
-    var q = String(question || '').replace(/[\u0000-\u001f]/g, ' ').replace(/[，。？！?!,.;；:：、"'「」“”（）()]/g, ' ').replace(/\s+/g, ' ').trim();
-    var kinds = [];
+  /* 从问题里提炼「能拿去搜」的短词：不把整段话丢给搜索引擎 */
+  function queryClean(s){
+    return String(s || '').replace(/[\u0000-\u001f]/g, ' ')
+      .replace(/[，。？！?!,.;；:：、"'「」“”‘’（）()]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  var QUERY_STOP = ['该不该','要不要','是不是','能不能','可不可以','值不值得','应不应该','我们','你们','他们',
+    '自己','现在','今天','明天','这个','那个','一个','一些','还是','或者','但是','不过','因为','所以','如果',
+    '的话','手上','手里','目前','已经','机会','问题','事情','怎么','如何','为什么','有没有','什么','哪些',
+    '多少','以及','然后','而且','还有','没有','可是','只是','觉得','感觉','想要','打算','准备','开始','继续',
+    '去做','看看','想想','考虑','一下','能不能','值不值','的','地','得','了','吗','呢','吧','啊'];
+  function coreTerms(question){
+    var q = queryClean(question);
+    /* 数字 + 单位 + 紧跟的名词先整体保护住：「8 万存款」不能被拆成「万存款」 */
+    var nums = [];
+    q = q.replace(/\d+(?:\.\d+)?\s*(?:万|千|百|亿|块|元|个月|年|天|周|小时|公里|%|岁|人|份|平(?:米)?)?\s*[\u4e00-\u9fa5]{0,4}/g, function(m){
+      var k = 'QN' + nums.length;
+      nums.push(m.replace(/\s+/g, ''));
+      return ' ' + k + ' ';
+    });
+    QUERY_STOP.slice().sort(function(a, b){ return b.length - a.length; }).forEach(function(w){
+      q = q.split(w).join(' ');
+    });
+    var chunks = q.split(/\s+/).map(function(x){ return x.trim(); })
+      .filter(function(x){ return x.length >= 2 && !/^[的了吗呢吧啊呀哦我你他她它]+$/.test(x); });
+    var out = [];
+    chunks.forEach(function(x){
+      var m = x.match(/^QN(\d+)$/);
+      if (m) x = nums[parseInt(m[1], 10)] || '';
+      if (!x) return;
+      if (/^(去做|去|做|是|有|在|和|跟|与|就|都|也|很|太|更|最|但|却|而)$/.test(x)) return;
+      if (out.indexOf(x) < 0) out.push(x);
+    });
+    if (!out.length){
+      var fb = queryClean(question).slice(0, 14);
+      if (fb) out.push(fb);
+    }
+    return out.slice(0, 4);
+  }
+
+  /* 搜索词计划：核心 / 同向 / 对立面（本地提炼；AI 模式会在 UI 层先请 AI 精简） */
+  this.webQueryPlan = function(question, st){
+    var terms = coreTerms(question);
+    var core = terms.slice(0, 4).join(' ');
+    if (!core) core = queryClean(question).slice(0, 16);
+    var risk = '';
     ((st && st.accepted) || []).forEach(function(c){
       var lb = c && c.label;
-      if (lb && lb !== '其他' && kinds.indexOf(lb) < 0) kinds.push(lb);
+      if (lb && lb !== '其他' && !risk) risk = lb;
     });
-    var core = q.slice(0, 30);
-    return kinds.length ? (core + ' ' + kinds[0]) : core;
+    var base = core.slice(0, 22);
+    var queries = [
+      { id:'core', label:'核心', q:base },
+      { id:'pro', label:'同向', q:(base + ' 经验').slice(0, 26) },
+      { id:'con', label:'对立面', q:(base + ' ' + (risk ? risk + ' 失败' : '失败 教训')).slice(0, 28) }
+    ];
+    return {
+      source:'local',
+      brief:'核心词：' + (terms.length ? terms.slice(0, 4).join('、') : base),
+      terms:terms,
+      queries:queries.filter(function(x){ return !!x.q; })
+    };
   };
-  this.webSearch = function(question, st){
-    var q = this.webQueryOf(question, st);
-    if (!q) return Promise.resolve({ query:'', items:[], ok:false, error:'没有问题可搜' });
-    var enc = encodeURIComponent(q);
-    var wik = 'https://zh.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + enc + '&srlimit=4&format=json&origin=*';
-    var ddg = 'https://api.duckduckgo.com/?q=' + enc + '&format=json&no_html=1&skip_disambig=1';
-    var hn = 'https://hn.algolia.com/api/v1/search?query=' + enc + '&tags=story&hitsPerPage=4';
-    return Promise.all([fetchJSON(wik, 9000), fetchJSON(ddg, 9000), fetchJSON(hn, 9000)]).then(function(res){
-      var out = [], seen = {};
-      function add(it){
+
+  /* 把 AI 返回的搜索计划归一：最多 4 条、每条不超过 28 字、去重；不合格退回本地提炼 */
+  this.normPlan = function(raw, question, st){
+    var local = this.webQueryPlan(question, st);
+    if (!raw || typeof raw !== 'object') return local;
+    var labels = ['核心','同向','对立面','风险'];
+    var arr = Array.isArray(raw.queries) ? raw.queries : [];
+    var qs = [];
+    arr.forEach(function(x, i){
+      var q = '', lb = '';
+      if (typeof x === 'string'){ q = x; }
+      else if (x && typeof x === 'object'){ q = x.q || x.query || x.text || ''; lb = x.label || x.kind || ''; }
+      q = queryClean(q).slice(0, 28);
+      if (q.length < 2) return;
+      for (var k = 0; k < qs.length; k++) if (qs[k].q === q) return;
+      qs.push({ id:'q' + (i + 1), label:String(lb || labels[i] || '相关').slice(0, 6), q:q });
+    });
+    if (qs.length < 2) return local;
+    return {
+      source: raw.source === 'ai' ? 'ai' : local.source,
+      brief: String(raw.brief || '').replace(/\s+/g, ' ').slice(0, 48),
+      terms: [],
+      queries: qs.slice(0, 4)
+    };
+  };
+
+  this.webQueryOf = function(question, st){
+    var p = this.webQueryPlan(question, st);
+    return (p.queries && p.queries.length) ? p.queries[0].q : '';
+  };
+
+  /* 按提炼好的几组词并行搜公开接口；结果带上「从哪组词搜来」的标签 */
+  this.webSearch = function(question, st, plan){
+    plan = plan || this.webQueryPlan(question, st);
+    if (plan && typeof plan === 'object' && !plan.queries && (plan.q || plan.query)) plan = this.normPlan(plan, question, st);
+    var qs = (plan && plan.queries) || [];
+    if (!qs.length){
+      var fallbackQ = queryClean(question).slice(0, 26);
+      if (!fallbackQ) return Promise.resolve({ query:'', queries:[], plan:plan, items:[], ok:false, error:'没有问题可搜' });
+      qs = [{ id:'core', label:'核心', q:fallbackQ }];
+      plan = { source:'local', brief:'', terms:[], queries:qs };
+    }
+    var tasks = [];
+    qs.forEach(function(qu, qi){
+      var enc = encodeURIComponent(qu.q);
+      var wik = 'https://zh.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + enc + '&srlimit=3&format=json&origin=*';
+      var ddg = 'https://api.duckduckgo.com/?q=' + enc + '&format=json&no_html=1&skip_disambig=1';
+      var hn = 'https://hn.algolia.com/api/v1/search?query=' + enc + '&tags=story&hitsPerPage=2';
+      tasks.push(fetchJSON(wik, 9000).then(function(j){ return { kind:'wiki', j:j, qi:qi, enc:enc }; }));
+      tasks.push(fetchJSON(ddg, 9000).then(function(j){ return { kind:'ddg', j:j, qi:qi, enc:enc }; }));
+      tasks.push(fetchJSON(hn, 9000).then(function(j){ return { kind:'hn', j:j, qi:qi, enc:enc }; }));
+    });
+    return Promise.all(tasks).then(function(list){
+      var out = [], seen = {}, okAny = false;
+      function add(it, qu){
         if (!it || !it.title || !it.url) return;
-        var key = String(it.title).toLowerCase();
+        var key = String(it.title).toLowerCase().replace(/\s+/g, ' ');
         if (seen[key]) return;
         seen[key] = 1;
         out.push({
-          title: clip(it.title, 80),
-          snippet: clip(it.snippet || '', 160),
-          url: it.url,
-          source: it.source || '网页'
+          title:clip(it.title, 80),
+          snippet:clip(it.snippet || '', 150),
+          url:it.url,
+          source:it.source || '网页',
+          via:qu ? qu.label : '',
+          viaQ:qu ? qu.q : ''
         });
       }
-      var w = res[0];
-      if (w && w.query && Array.isArray(w.query.search)){
-        w.query.search.forEach(function(x){
-          add({
-            title: stripHtml(x.title), snippet: stripHtml(x.snippet), source: '维基百科',
-            url: 'https://zh.wikipedia.org/wiki/' + encodeURIComponent(String(x.title || '').replace(/ /g, '_'))
-          });
-        });
-      }
-      var d = res[1];
-      if (d){
-        if (d.AbstractText){
-          add({
-            title: d.Heading || q, snippet: d.AbstractText, source: 'DuckDuckGo',
-            url: d.AbstractURL || 'https://duckduckgo.com/?q=' + enc
-          });
-        }
-        (d.RelatedTopics || []).forEach(function(t){
-          if (!t) return;
-          if (t.FirstURL && t.Text){
-            var parts = String(t.Text).split(' - ');
-            add({ title: parts[0] || t.Text, snippet: parts.slice(1).join(' - ') || t.Text, url: t.FirstURL, source: 'DuckDuckGo' });
-          } else if (Array.isArray(t.Topics)){
-            t.Topics.slice(0, 2).forEach(function(x2){
-              if (x2 && x2.FirstURL && x2.Text){
-                var p2 = String(x2.Text).split(' - ');
-                add({ title: p2[0] || x2.Text, snippet: p2.slice(1).join(' - ') || x2.Text, url: x2.FirstURL, source: 'DuckDuckGo' });
-              }
+      list.forEach(function(t){
+        if (!t || !t.j) return;
+        okAny = true;
+        var qu = qs[t.qi] || {};
+        if (t.kind === 'wiki'){
+          var w = t.j;
+          if (w.query && Array.isArray(w.query.search)){
+            w.query.search.forEach(function(x){
+              add({
+                title:stripHtml(x.title), snippet:stripHtml(x.snippet), source:'维基百科',
+                url:'https://zh.wikipedia.org/wiki/' + encodeURIComponent(String(x.title || '').replace(/ /g, '_'))
+              }, qu);
             });
           }
-        });
-      }
-      var h = res[2];
-      if (h && Array.isArray(h.hits)){
-        h.hits.forEach(function(x){
-          if (!x || !x.title) return;
-          var snip = stripHtml(x.story_text || x.comment_text || '');
-          if (!snip) snip = (x.points ? x.points + ' 个赞' : '') + (x.num_comments != null ? ' · ' + x.num_comments + ' 条讨论' : '');
-          add({
-            title: x.title, snippet: snip, source: 'Hacker News',
-            url: x.url || ('https://news.ycombinator.com/item?id=' + x.objectID)
+        } else if (t.kind === 'ddg'){
+          var d = t.j;
+          if (d.AbstractText){
+            add({
+              title:d.Heading || qu.q, snippet:d.AbstractText, source:'DuckDuckGo',
+              url:d.AbstractURL || ('https://duckduckgo.com/?q=' + t.enc)
+            }, qu);
+          }
+          (d.RelatedTopics || []).forEach(function(x){
+            if (!x) return;
+            if (x.FirstURL && x.Text){
+              var parts = String(x.Text).split(' - ');
+              add({ title:parts[0] || x.Text, snippet:parts.slice(1).join(' - ') || x.Text, url:x.FirstURL, source:'DuckDuckGo' }, qu);
+            } else if (Array.isArray(x.Topics)){
+              x.Topics.slice(0, 1).forEach(function(x2){
+                if (x2 && x2.FirstURL && x2.Text){
+                  var p2 = String(x2.Text).split(' - ');
+                  add({ title:p2[0] || x2.Text, snippet:p2.slice(1).join(' - ') || x2.Text, url:x2.FirstURL, source:'DuckDuckGo' }, qu);
+                }
+              });
+            }
           });
-        });
-      }
-      var ok = !!(w || d || h);
+        } else if (t.kind === 'hn'){
+          var h = t.j;
+          if (Array.isArray(h.hits)){
+            h.hits.forEach(function(x){
+              if (!x || !x.title) return;
+              var snip = stripHtml(x.story_text || x.comment_text || '');
+              if (!snip) snip = (x.points ? x.points + ' 个赞' : '') + (x.num_comments != null ? ' · ' + x.num_comments + ' 条讨论' : '');
+              add({
+                title:x.title, snippet:snip, source:'Hacker News',
+                url:x.url || ('https://news.ycombinator.com/item?id=' + x.objectID)
+              }, qu);
+            });
+          }
+        }
+      });
       return {
-        query: q, items: out.slice(0, 6), ok: ok,
-        error: ok ? '' : '联网搜索暂时连不上（网络或接口被拦），可以点下面的链接去浏览器搜。'
+        query: qs.map(function(x){ return x.q; }).join(' / '),
+        queries: qs,
+        plan: plan,
+        items: out.slice(0, 9),
+        ok: okAny,
+        error: okAny ? '' : '联网搜索暂时连不上（网络或接口被拦），可以点下面的链接去浏览器搜。'
       };
     });
   };

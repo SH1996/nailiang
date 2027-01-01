@@ -461,28 +461,141 @@
 
   /* ---------- 反例审查：本轮抓到的反例 / 沉淀的教训 / 教训库 ---------- */
   var loopSearchToken = 0;
+  var WEB_PLAN_KEY = 'nailiang_loop_webplan_v1';
+  var WEB_PLAN_TTL = 7 * 86400000;
+  function webPlanCacheLoad(q){
+    try {
+      var o = JSON.parse(localStorage.getItem(WEB_PLAN_KEY) || '{}');
+      var e = o && o[q];
+      if (e && e.plan && Date.now() - (e.ts || 0) < WEB_PLAN_TTL) return e.plan;
+    } catch (e) {}
+    return null;
+  }
+  function webPlanCacheSave(q, plan){
+    try {
+      var o = {};
+      try { o = JSON.parse(localStorage.getItem(WEB_PLAN_KEY) || '{}') || {}; } catch (e) {}
+      o[q] = { ts:Date.now(), plan:plan };
+      var keys = Object.keys(o).sort(function(a, b){ return (o[b].ts || 0) - (o[a].ts || 0); });
+      while (keys.length > 12){ delete o[keys.pop()]; }
+      localStorage.setItem(WEB_PLAN_KEY, JSON.stringify(o));
+    } catch (e) {}
+  }
+  /* 请 AI 把问题精简成几组短搜索词（核心 / 同向 / 对立面），不把整段原话丢给搜索引擎。
+     失败或没填 Key 时返回 null，由本地提炼兜底。 */
+  function aiSearchPlan(question, st){
+    return new Promise(function(resolve){
+      var cfg = (typeof loadConfig === 'function') ? loadConfig() : null;
+      if (!cfg || !cfg.apiKey){ resolve(null); return; }
+      var url = String(cfg.baseUrl || DEFAULT_BASE).replace(/\/+$/, '') + '/chat/completions';
+      var labels = [];
+      ((st && st.accepted) || []).forEach(function(c){
+        var lb = c && c.label;
+        if (lb && lb !== '其他' && labels.indexOf(lb) < 0) labels.push(lb);
+      });
+      var sys = [
+        '你是搜索策略助手。请把用户的问题精简成 3 组用于搜索真实案例的短搜索词，不要复述整段话，也不要写成问句。',
+        '每组 4 到 16 个字，像普通人会往搜索引擎里敲的关键词，三组各管一个角度：',
+        '1) 核心：事件 + 关键条件（例如「裸辞 自由职业 存款」）；',
+        '2) 同向：别人做成这件事的经验（加「经验」或场景词）；',
+        '3) 对立面：反方观点、失败案例或踩坑教训（加「失败」「教训」「后悔」等）。',
+        '只输出一个 JSON 对象，不要解释：',
+        '{"brief":"一句话概括核心（12 字内）","queries":[{"label":"核心","q":"..."},{"label":"同向","q":"..."},{"label":"对立面","q":"..."}]}'
+      ].join('\n');
+      var user = '用户的问题：' + String(question || '').slice(0, 300) +
+        (labels.length ? '\n本地已抓到的反例类型：' + labels.join('、') : '');
+      var payload = {
+        model: cfg.model || DEFAULT_MODEL,
+        messages: [{ role:'system', content:sys }, { role:'user', content:user }],
+        stream: false
+      };
+      var deep = /deepseek/i.test(String(cfg.model || '')) || /deepseek\.com/i.test(String(cfg.baseUrl || ''));
+      payload.temperature = 0.3;
+      if (deep){
+        payload.thinking = { type:'disabled' };
+        payload.max_tokens = 400;
+      }
+      var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = 0, done = false;
+      function finish(v){
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(v || null);
+      }
+      timer = setTimeout(function(){
+        if (ctl){ try { ctl.abort(); } catch (e) {} }
+        finish(null);
+      }, 14000);
+      fetch(url, {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + cfg.apiKey },
+        body:JSON.stringify(payload),
+        signal:ctl ? ctl.signal : undefined
+      }).then(function(res){
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(function(data){
+        if (data && data.usage && window.NLLedger){ try { NLLedger.record(data.usage, cfg.model); } catch (e) {} }
+        var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        if (typeof content !== 'string' || !content.trim()) return finish(null);
+        var raw = (typeof aiFull !== 'undefined' && aiFull.parse) ? aiFull.parse(content) : null;
+        if (!raw){
+          try { var m = content.match(/\{[\s\S]*\}/); if (m) raw = JSON.parse(m[0]); } catch (e) { raw = null; }
+        }
+        if (!raw || typeof raw !== 'object') return finish(null);
+        raw.source = 'ai';
+        var plan = NLLoop.normPlan(raw, question, st);
+        finish(plan && plan.source === 'ai' ? plan : null);
+      }).catch(function(){ finish(null); });
+    });
+  }
   function runLoopWebSearch(){
     if (loopSearch.state === 'loading') return;
     var q = currentQuestion || '';
-    loopSearch = { state:'loading', query:'', items:[], error:'', q:q };
+    loopSearch = { state:'loading', phase:'plan', query:'', queries:[], plan:null, items:[], error:'', q:q };
     renderLoop();
     var token = ++loopSearchToken;
     var st = lastResult && lastResult.__loop;
-    var p = (typeof NLLoop !== 'undefined' && NLLoop.webSearch)
-      ? NLLoop.webSearch(q, st)
-      : Promise.resolve({ query:'', items:[], ok:false, error:'这个版本不支持联网搜索' });
-    Promise.resolve(p).then(function(res){
-      if (token !== loopSearchToken || q !== currentQuestion) return;
-      res = res || {};
+    var localPlan = (typeof NLLoop !== 'undefined' && NLLoop.webQueryPlan) ? NLLoop.webQueryPlan(q, st) : null;
+    var cfg = (typeof loadConfig === 'function') ? loadConfig() : null;
+    var pPlan;
+    if (cfg && cfg.apiKey && typeof aiSearchPlan === 'function'){
+      var cachedPlan = webPlanCacheLoad(q);
+      pPlan = cachedPlan ? Promise.resolve(cachedPlan) : aiSearchPlan(q, st).then(function(plan){
+        if (plan) webPlanCacheSave(q, plan);
+        return plan;
+      }).catch(function(){ return null; });
+    } else {
+      pPlan = Promise.resolve(null);
+    }
+    Promise.resolve(pPlan).then(function(aiPlan){
+      if (token !== loopSearchToken || q !== currentQuestion) return null;
+      var plan = aiPlan || localPlan;
+      if (plan && typeof NLLoop !== 'undefined' && NLLoop.normPlan) plan = NLLoop.normPlan(plan, q, st);
       loopSearch = {
-        state:'done', query:res.query || '',
-        items:Array.isArray(res.items) ? res.items : [],
-        error:res.error || '', q:q
+        state:'loading', phase:'search', query:'',
+        queries:(plan && plan.queries) || [], plan:plan, items:[], error:'', q:q
       };
       renderLoop();
+      var p = (typeof NLLoop !== 'undefined' && NLLoop.webSearch)
+        ? NLLoop.webSearch(q, st, plan)
+        : Promise.resolve({ query:'', queries:[], plan:plan, items:[], ok:false, error:'这个版本不支持联网搜索' });
+      return Promise.resolve(p).then(function(res){
+        if (token !== loopSearchToken || q !== currentQuestion) return;
+        res = res || {};
+        loopSearch = {
+          state:'done', phase:'', query:res.query || '',
+          queries:res.queries || (plan && plan.queries) || [],
+          plan:res.plan || plan,
+          items:Array.isArray(res.items) ? res.items : [],
+          error:res.error || '', q:q
+        };
+        renderLoop();
+      });
     }).catch(function(){
       if (token !== loopSearchToken || q !== currentQuestion) return;
-      loopSearch = { state:'done', query:'', items:[], error:'联网搜索失败，稍后再试。', q:q };
+      loopSearch = { state:'done', phase:'', query:'', queries:[], plan:null, items:[], error:'联网搜索失败，稍后再试。', q:q };
       renderLoop();
     });
   }
@@ -509,25 +622,46 @@
       '<div class="loop__stat"><span>教训库生效</span><strong>' + stats.active + ' 条</strong></div>' +
       '</div>';
 
-    /* 联网搜索类似真实案例 */
-    var ws = loopSearch || { state:'idle', query:'', items:[], error:'', q:'' };
-    if (ws.q && ws.q !== currentQuestion) ws = { state:'idle', query:'', items:[], error:'', q:'' };
-    var bq = ws.query || (typeof NLLoop !== 'undefined' && NLLoop.webQueryOf ? NLLoop.webQueryOf(currentQuestion, st) : String(currentQuestion || '').slice(0, 30));
-    var encQ = encodeURIComponent(bq || String(currentQuestion || '').slice(0, 30));
+    /* 联网搜索类似真实案例：先提炼几组短搜索词（AI 优先，本地兜底），再按词搜 */
+    var ws = loopSearch || { state:'idle', query:'', queries:[], plan:null, phase:'', items:[], error:'', q:'' };
+    if (ws.q && ws.q !== currentQuestion) ws = { state:'idle', query:'', queries:[], plan:null, phase:'', items:[], error:'', q:'' };
+    var plan = ws.plan || null;
+    var queries = (ws.queries && ws.queries.length) ? ws.queries : ((plan && plan.queries) || []);
+    var bq = (queries.length && queries[0].q) || ws.query ||
+      (typeof NLLoop !== 'undefined' && NLLoop.webQueryOf ? NLLoop.webQueryOf(currentQuestion, st) : String(currentQuestion || '').slice(0, 24));
+    var encQ = encodeURIComponent(bq || String(currentQuestion || '').slice(0, 24));
     h += '<div class="loop__block loop__web">';
-    h += '<div class="loop__webtop"><div class="loop__bt">联网搜索类似案例 <span>去公开信息里找真实发生过、和这次相似的事</span></div>' +
+    h += '<div class="loop__webtop"><div class="loop__bt">联网搜索类似案例 <span>先把问题提成几组短词，再去找真实发生过的事</span></div>' +
       '<button type="button" class="loop__webbtn" data-action="loopWebSearch"' + (ws.state === 'loading' ? ' disabled' : '') + '>' +
-      (ws.state === 'loading' ? '搜索中…' : '联网搜索类似案例') + '</button></div>';
+      (ws.state === 'loading' ? (ws.phase === 'plan' ? '提炼搜索词…' : '搜索中…') : '联网搜索类似案例') + '</button></div>';
+    if (queries.length){
+      h += '<div class="loop__qplan">' +
+        '<div class="loop__qplan-top"><span class="loop__qplan-tag">' +
+          ((plan && plan.source === 'ai') ? 'AI 提炼的搜索词' : '提炼的搜索词') + '</span>' +
+          (plan && plan.brief ? '<span class="loop__qplan-brief">' + esc(plan.brief) + '</span>' : '') +
+        '</div><div class="loop__qchips">';
+      queries.forEach(function(qu){
+        var qq = qu.q || '';
+        var label = qu.label || '搜索';
+        h += '<a class="loop__qchip" href="https://www.bing.com/search?q=' + encodeURIComponent(qq) +
+             '" target="_blank" rel="noopener noreferrer" title="去必应搜这组词">' +
+             '<b>' + esc(label) + '</b>' + esc(qq) + '</a>';
+      });
+      h += '</div></div>';
+    }
     if (ws.state === 'loading'){
-      h += '<p class="loop__none">正在网上找相似的真实案例，稍等一下…</p>';
+      h += '<p class="loop__none">' + (ws.phase === 'plan'
+        ? '正在把问题精简成几组短搜索词（核心 / 同向 / 对立面）…'
+        : '正在按这 ' + queries.length + ' 组词找相似的真实案例，稍等一下…') + '</p>';
     } else if (ws.state === 'done'){
       if (ws.items && ws.items.length){
-        h += '<p class="loop__webq">搜的是「' + esc(ws.query || bq) + '」，找到 ' + ws.items.length + ' 条：</p>';
+        var qtxt = ws.query || queries.map(function(x){ return x.q; }).join(' / ');
+        h += '<p class="loop__webq">搜的是「' + esc(qtxt) + '」，找到 ' + ws.items.length + ' 条：</p>';
         h += '<ul class="loop__webres">';
         ws.items.forEach(function(it){
           h += '<li class="loop__webres-item">' +
             '<a class="loop__webres-title" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(it.title) + '</a>' +
-            '<span class="loop__webres-src">' + esc(it.source || '网页') + '</span>' +
+            '<span class="loop__webres-src">' + esc(it.source || '网页') + (it.via ? ' · ' + esc(it.via) : '') + '</span>' +
             (it.snippet ? '<p class="loop__webres-snip">' + esc(it.snippet) + '</p>' : '') +
             '</li>';
         });

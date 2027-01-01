@@ -16,7 +16,7 @@
     if (!(opts && opts.keepTune)){
       tuneNotes = ''; tuneVars = []; tuneApplied = false;
     }
-    loopSearch = { state:'idle', query:'', items:[], error:'', q:'' };
+    loopSearch = { state:'idle', query:'', queries:[], plan:null, phase:'', items:[], error:'', q:'' };
     resetChess();
     var ctaReset = $('chessCta'); if (ctaReset) ctaReset.hidden = true;
     rememberQuestion(question, mode);
@@ -37,6 +37,8 @@
     chatHistory = [];
     radarFocus = 0;
     chainFocus = 0;
+    scenTab = null;
+    var chessBlkNew = $('chessBlock'); if (chessBlkNew) chessBlkNew.classList.add('is-collapsed');
     sensLevels = {};
     resetLensStore();
     placeholder.style.display = 'block';

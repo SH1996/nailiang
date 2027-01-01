@@ -328,6 +328,8 @@
       chessResetAll();
     }
     if (!chess.question) chess.question = currentQuestion;
+    var blk = $('chessBlock');
+    if (blk) blk.classList.remove('is-collapsed');
     renderChess();
     scrollToSection('chessBlock');
   }

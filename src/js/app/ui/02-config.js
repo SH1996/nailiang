@@ -45,7 +45,8 @@
   var lifeCustomEdit = '';    // 正在编辑的自定义账目 id
   var lifeCustomErr = '';
   /* 反例区块的联网搜索状态 */
-  var loopSearch = { state:'idle', query:'', items:[], error:'', q:'' };
+  var loopSearch = { state:'idle', query:'', queries:[], plan:null, phase:'', items:[], error:'', q:'' };
+  var scenTab = null;          // 三情景当前展开的那一格（null = 跟着中性情景走）
   var journalDays = 30;       // 钉住决定时选的回访天数
   var renderScheduled = false;
   var pendingStart = false;

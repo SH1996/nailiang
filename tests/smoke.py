@@ -9,7 +9,7 @@
 深度内核按需加载 / 报告文案拼接 / 复制导出 / 离线可用 / XSS 转义 /
 响应式无横向溢出 / CSP 无违规 / 宽松 JSON 解析 / 对弈模式端到端 /
 弹层焦点 / 云端与设置失败反馈 / 清除本机数据 / 两遍互证 / 分歧定夺 / 本地复核 / 经验回流 / 追问折叠 / 万级人生账本与年龄精挑 /
-分步降档与跨会话缓存 / 反例回流（本地复算 + AI 反例审查 + 教训生效与防污染）/ 页面级重构（全局合并 · 推演换路 · 试算重推 · 人生账补充 · 反例联网搜索 · 对弈内嵌）（共 258 项）。
+分步降档与跨会话缓存 / 反例回流（本地复算 + AI 反例审查 + 教训生效与防污染）/ 页面级重构（全局合并 · 推演换路 · 试算重推 · 人生账补充 · 反例联网搜索 · 对弈内嵌）（共 268 项）。
 """
 import asyncio
 import http.server
@@ -2456,6 +2456,24 @@ async def main():
         await page.route("https://zh.wikipedia.org/**", _web_route)
         await page.route("https://api.duckduckgo.com/**", _web_route)
         await page.route("https://hn.algolia.com/**", _web_route)
+        ai_plan = {"calls": 0, "body": None}
+
+        async def _ai_route(route):
+            ai_plan["calls"] += 1
+            ai_plan["body"] = json.loads(route.request.post_data or "{}")
+            plan_txt = json.dumps({
+                "brief": "辞职做自由职业前的现金与客户验证",
+                "queries": [
+                    {"label": "核心", "q": "裸辞 自由职业 存款"},
+                    {"label": "同向", "q": "副业试单 转全职 经验"},
+                    {"label": "对立面", "q": "裸辞 创业 失败 教训"},
+                ],
+            }, ensure_ascii=False)
+            await route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                "choices": [{"message": {"content": plan_txt}}]
+            }, ensure_ascii=False))
+
+        await page.route("https://api.deepseek.com/**", _ai_route)
         await page.goto(base, wait_until="load")
         await page.wait_for_timeout(300)
         await page.fill("#promptInput", "我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。")
@@ -2481,6 +2499,49 @@ async def main():
         check("去掉右侧目录后结果直接上下滚动，旧目录节点不再存在",
               not st["hasFab"] and st["scrollable"] and st["simItems"] >= 2, st)
 
+        ui = await page.evaluate("""() => {
+          const cs = e => getComputedStyle(e);
+          const before = e => getComputedStyle(e, '::before');
+          const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+          const cx = cv.getContext('2d');
+          const rgbOf = c => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return 'rgb(' + d[0] + ', ' + d[1] + ', ' + d[2] + ')'; };
+          const rc = document.getElementById('resultContent');
+          const rsec = document.getElementById('secSim');
+          const gblock = document.getElementById('secRadar');
+          const title = rsec.querySelector('.rsec__title');
+          const pill = document.querySelector('#simFocus .sim-pick__item.is-active');
+          const tab = document.querySelector('#pane-scenario .scen-tab.is-active');
+          const fold = document.querySelector('#pane-insight .viz-fold');
+          const sum = fold ? fold.querySelector('summary') : null;
+          const vp = document.querySelector('#verdictCard .verdict__path');
+          const why = document.querySelector('#verdictCard .verdict__why li');
+          const ac = (cs(rc).getPropertyValue('--v20-ac') || '').trim();
+          return {
+            rsecBorder: parseFloat(cs(rsec).borderTopWidth) + parseFloat(cs(rsec).borderLeftWidth),
+            rsecBg: cs(rsec).backgroundColor,
+            gTop: parseFloat(cs(gblock).borderTopWidth),
+            titleNo: before(title).content, titleFs: parseFloat(cs(title).fontSize),
+            pillBg: cs(pill).backgroundColor, pillColor: cs(pill).color, pillRadius: cs(pill).borderTopLeftRadius,
+            acRgb: rgbOf(ac),
+            tabBg: tab ? cs(tab).backgroundColor : '', tabRadius: tab ? cs(tab).borderTopLeftRadius : '',
+            foldBg: fold ? cs(fold).backgroundColor : '', foldLeft: fold ? parseFloat(cs(fold).borderLeftWidth) : -1,
+            sumBorder: sum ? parseFloat(cs(sum).borderTopWidth) : -1, sumBg: sum ? cs(sum).backgroundColor : '',
+            vpFont: vp ? parseFloat(cs(vp).fontSize) : 0, vpFF: vp ? cs(vp).fontFamily : '',
+            whyNo: why ? before(why).content : ''
+          };
+        }""")
+        check("界面融合：大节不再套卡片（无边框、无底色），模块之间只用一条细线分隔",
+              ui["rsecBorder"] == 0 and ui["rsecBg"] == "rgba(0, 0, 0, 0)" and ui["gTop"] == 1, ui)
+        check("界面融合：大节标题带序号徽标且字号够大",
+              "counter" in ui["titleNo"] and ui["titleFs"] >= 18, (ui["titleNo"], ui["titleFs"]))
+        check("界面融合：路径与三情景共用同一种实心强调色胶囊（选中态一致）",
+              ui["pillBg"] == ui["acRgb"] and ui["pillRadius"] == "999px" and
+              ui["tabBg"] == ui["pillBg"] and ui["tabRadius"] == ui["pillRadius"], ui)
+        check("界面融合：折叠收成细线一行不再套盒，结论主句放大用衬线、理由自动编号",
+              ui["foldBg"] == "rgba(0, 0, 0, 0)" and ui["foldLeft"] == 0 and ui["sumBorder"] == 0 and
+              ui["sumBg"] == "rgba(0, 0, 0, 0)" and ui["vpFont"] >= 26 and "serif" in ui["vpFF"].lower() and
+              "counter" in ui["whyNo"] and "why" in ui["whyNo"], ui)
+
         before = await page.evaluate("""() => ({
           active: document.querySelector('#simFocus .sim-pick__item.is-active b').textContent,
           scen: document.getElementById('pane-scenario').innerText,
@@ -2499,6 +2560,34 @@ async def main():
               after["active"] in after["scope"] and after["chain"] != before["chain"] and len(after["scen"]) > 50,
               (after["active"], after["scope"]))
 
+        await page.evaluate("""() => {
+          const s = document.getElementById('secScenario');
+          if (s.classList.contains('is-quiet')){
+            const b = s.querySelector('[data-action="triageToggle"]');
+            if (b) b.click();
+          }
+        }""")
+        await page.wait_for_timeout(200)
+        tabs0 = await page.evaluate("""() => ({
+          n: document.querySelectorAll('#pane-scenario .scen-tab').length,
+          active: (document.querySelector('#pane-scenario .scen-tab.is-active span') || {}).textContent || '',
+          shown: [...document.querySelectorAll('#pane-scenario .scen')].filter(x => x.offsetParent !== null).length
+        })""")
+        await page.evaluate("() => document.querySelectorAll('#pane-scenario .scen-tab')[0].click()")
+        await page.wait_for_timeout(250)
+        tabs1 = await page.evaluate("""() => ({
+          active: (document.querySelector('#pane-scenario .scen-tab.is-active span') || {}).textContent || '',
+          shown: [...document.querySelectorAll('#pane-scenario .scen')].filter(x => x.offsetParent !== null).length,
+          text: (document.querySelector('#pane-scenario .scen.is-active') || {}).innerText || ''
+        })""")
+        check("三情景改成标签切换：默认露中性，同一时间只展开一格，点乐观切过去",
+              tabs0["n"] == 3 and tabs0["shown"] == 1 and tabs0["active"] == "中性" and
+              tabs1["shown"] == 1 and tabs1["active"] == "乐观" and len(tabs1["text"]) > 30,
+              (tabs0, tabs1))
+
+        tune_closed = await page.evaluate("() => { const s = document.getElementById('secTune'); const p = document.getElementById('pane-tune'); return !s.open && !p.checkVisibility() && s.offsetHeight < 120; }")
+        check("试算与补充默认收起，不占半屏", tune_closed, tune_closed)
+        await page.evaluate("() => { document.getElementById('secTune').open = true; }")
         await page.evaluate("() => document.querySelector('[data-action=\"tuneAddVar\"]').click()")
         await page.wait_for_timeout(200)
         await page.fill('#pane-tune [data-tune-var="name"]', "每月固定开销")
@@ -2517,6 +2606,17 @@ async def main():
         check("自定义变量 + 补充说明改完一键重推：结论重新渲染，补充内容保留",
               tu["name"] == "每月固定开销" and tu["val"] == "6500 元" and "两单小活" in tu["note"] and
               "已带上" in tu["ok"] and len(tu["verdict"]) > 0, tu)
+
+        life0 = await page.evaluate("""() => ({
+          all: document.querySelectorAll('#pane-life .life__list:not(.life__list--all) > .life__row').length,
+          shown: [...document.querySelectorAll('#pane-life .life__list:not(.life__list--all) > .life__row')].filter(x => x.offsetParent !== null).length,
+          btn: (document.querySelector('#pane-life .life__morebtn') || {}).textContent || ''
+        })""")
+        await page.evaluate("() => document.querySelector('#pane-life .life__morebtn').click()")
+        await page.wait_for_timeout(200)
+        life1 = await page.evaluate("() => [...document.querySelectorAll('#pane-life .life__list:not(.life__list--all) > .life__row')].filter(x => x.offsetParent !== null).length")
+        check("人生账默认只摆前 4 笔大账，点「展开全部」再摊开整张列表",
+              life0["all"] >= 10 and life0["shown"] == 4 and "展开全部" in life0["btn"] and life1 == life0["all"], (life0, life1))
 
         l0 = await page.evaluate("() => document.querySelector('#pane-life .life__stat--wide').innerText")
         await page.evaluate("() => document.querySelector('[data-action=\"lifeAddOpen\"]').click()")
@@ -2566,6 +2666,38 @@ async def main():
               any("维基百科" in x for x in ws["items"]) and any("Hacker News" in x for x in ws["items"]), (web, ws))
         check("联网搜索结果都是新窗口外链，带 noopener，并给出必应 / 百度手工搜索入口",
               len(ws["links"]) == 2 and all(x[1] == "_blank" and "noopener" in (x[2] or "") for x in ws["links"]), ws["links"])
+        qs0 = await page.evaluate("""() => ({
+          tag: (document.querySelector('#secLoop .loop__qplan-tag') || {}).textContent || '',
+          chips: [...document.querySelectorAll('#secLoop .loop__qchip')].map(x => x.textContent),
+          plan: NLLoop.webQueryPlan('我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。', null)
+        })""")
+        check("没填 Key 也先本地提炼成 3 组短搜索词（核心 / 同向 / 对立面），不再拿整段原话去搜",
+              "提炼的搜索词" in qs0["tag"] and len(qs0["chips"]) == 3 and
+              any("核心" in x and "8万存款" in x for x in qs0["chips"]) and
+              any("对立面" in x and "失败" in x for x in qs0["chips"]) and
+              all(len(x["q"]) <= 30 for x in qs0["plan"]["queries"]) and
+              all(x["q"] != "我该不该现在辞职，去做那个自由职业的机会？手上有 8 万存款，但没有稳定客户。" for x in qs0["plan"]["queries"]),
+              (qs0["tag"], qs0["chips"]))
+
+        # 填了 Key：先让 AI 精简出核心词与对立面，再用 AI 给的词去搜
+        await page.evaluate("""() => localStorage.setItem('nailiang_settings_v1', JSON.stringify({baseUrl:'https://api.deepseek.com/v1', apiKey:'sk-test', model:'deepseek-flash'}))""")
+        await page.evaluate("() => document.querySelector('[data-action=\"loopWebSearch\"]').click()")
+        await page.wait_for_function("() => { const el = document.querySelector('#secLoop .loop__qplan-tag'); return !!el && el.textContent.indexOf('AI') >= 0 && document.querySelectorAll('#secLoop .loop__webres-item').length > 0; }", timeout=15000)
+        ai_res = await page.evaluate("""() => ({
+          tag: (document.querySelector('#secLoop .loop__qplan-tag') || {}).textContent || '',
+          chips: [...document.querySelectorAll('#secLoop .loop__qchip')].map(x => x.textContent),
+          brief: (document.querySelector('#secLoop .loop__qplan-brief') || {}).textContent || ''
+        })""")
+        ai_sys = "\n".join(m.get("content", "") for m in (ai_plan["body"] or {}).get("messages", []) if m.get("role") == "system")
+        check("填了 Key 时先请 AI 精简搜索词：要求 3 组短词并覆盖对立面，关闭思考省钱",
+              ai_plan["calls"] == 1 and "对立面" in ai_sys and "4 到 16 个字" in ai_sys and
+              (ai_plan["body"] or {}).get("thinking") == {"type": "disabled"} and
+              "AI 提炼" in ai_res["tag"] and len(ai_res["chips"]) == 3 and
+              any("裸辞 自由职业" in x for x in ai_res["chips"]) and
+              any("对立面" in x and "失败 教训" in x for x in ai_res["chips"]) and
+              "现金" in ai_res["brief"],
+              (ai_plan["calls"], ai_res, ai_sys[:80]))
+
         web["ok"] = False
         await page.evaluate("() => document.querySelector('[data-action=\"loopWebSearch\"]').click()")
         await page.wait_for_function("() => !document.querySelector('#secLoop .loop__webres-item') && document.querySelector('#secLoop .loop__none')", timeout=15000)
@@ -2575,6 +2707,12 @@ async def main():
               len(wf["none"]) > 4 and "搜索类似案例" in wf["btn"], wf)
         logs.clear()
 
+        chess0 = await page.evaluate("""() => ({
+          collapsed: document.getElementById('chessBlock').classList.contains('is-collapsed'),
+          display: getComputedStyle(document.querySelector('#chessBlock .chess-embed')).display,
+          openBtn: !!document.querySelector('#chessOpenBtn')
+        })""")
+        check("棋盘默认收成一条入口，不先摊开占半屏", chess0["collapsed"] and chess0["display"] == "none" and chess0["openBtn"], chess0)
         await page.evaluate("() => document.querySelector('#view-result [data-action=\"openChess\"]').click()")
         await page.wait_for_timeout(500)
         ch = await page.evaluate("""() => {

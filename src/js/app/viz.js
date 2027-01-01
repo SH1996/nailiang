@@ -369,10 +369,12 @@ function Viz(){
            (c.narrowing ? '走到第三步以后就很难掉头了' : '到第三步之前都还能退') + '。</p>';
     }
 
-    // 变化树：第一步 → 三种回应 → 下一步 → 结果（只给最可能的那条路铺开）
+    // 变化树：第一步 → 三种回应 → 下一步 → 结果（默认收成一行，想看再展开）
     if (isBest && sc){
+      h += '<details class="viz-fold tree-fold"><summary>展开看：这一步出去，后面会分出哪三种情况</summary>';
       h += '<h3 class="tree__title">走出这一步，后面会分出三种情况</h3>';
       h += say.tree(result, sc);
+      h += '</details>';
       if (aiC && aiC.notes && aiC.notes[focusIdx]){
         h += '<div class="chain-note' + (c.narrowing ? ' chain-note--warn' : '') + '">' + esc(aiC.notes[focusIdx]) + '</div>';
       }
@@ -409,16 +411,29 @@ function Viz(){
 
   /* ---------- 4. 三情景卡片 ----------
      乐观/中性/悲观，概率来自情景引擎基于脆弱度的推导 */
-  this.scenarioBoard = function(sc, result, focusIdx){
+  this.scenarioBoard = function(sc, result, focusIdx, activeIdx){
     if (!sc || !result || !Array.isArray(result.paths)) return '';
     var h = '<div class="viz-card">';
     var isBase = (typeof focusIdx !== 'number') || !result.prob || focusIdx === result.prob.bestIdx;
     var aiSc = (isBase && result && result.__ai && result.__ai.scenario) || null;
+    var active = 0;
+    if (typeof activeIdx === 'number' && activeIdx >= 0 && activeIdx < sc.scenarios.length){
+      active = activeIdx;
+    } else {
+      sc.scenarios.forEach(function(s, i){ if (s.tone === 'flat') active = i; });
+    }
     h += '<p class="scen-scope">看这条路的三种局面：<b>' + esc(sc.baseId || '?') + '</b> · ' + esc(shorten(sc.baseTitle || '', 22)) + '</p>';
     h += '<p class="viz-card__hint">' + esc(aiSc && aiSc.hint ? aiSc.hint : voice.scenarioHint(sc, result)) + '</p>';
-    h += '<div class="scen-grid">';
-    sc.scenarios.forEach(function(s){
-      h += '<div class="scen scen--' + s.tone + '">';
+    h += '<div class="scen-tabs" role="tablist" aria-label="三种局面">';
+    sc.scenarios.forEach(function(s, i){
+      h += '<button type="button" class="scen-tab' + (i === active ? ' is-active' : '') + '" role="tab"' +
+           ' aria-selected="' + (i === active ? 'true' : 'false') + '" data-action="scenTab" data-index="' + i + '">' +
+           '<span>' + esc(s.label) + '</span><b>' + esc(s.p) + '%</b></button>';
+    });
+    h += '</div>';
+    h += '<div class="scen-grid" data-active="' + active + '">';
+    sc.scenarios.forEach(function(s, i){
+      h += '<div class="scen scen--' + s.tone + (i === active ? ' is-active' : '') + '" data-index="' + i + '" role="tabpanel">';
       h += '<div class="scen__top"><span class="scen__label">' + esc(s.label) + '</span>' +
            '<span class="scen__p">' + esc(say.chance(s.p)) + '</span></div>';
       h += '<div class="scen__bar"><div class="scen__bar-fill" style="--p:' + s.p + '%"></div></div>';
@@ -565,6 +580,7 @@ function Viz(){
     if (aiI && aiI.steps && aiI.steps.length){
       var ah = '<div class="viz-card">';
       if (aiI.lead) ah += '<p class="ker__lead">' + esc(aiI.lead) + '</p>';
+      ah += '<details class="viz-fold ker-fold"><summary>展开看它是怎么一步步推出来的</summary>';
       ah += '<ol class="ker">';
       aiI.steps.slice(0, 4).forEach(function(st, si){
         ah += '<li class="ker__item"><span class="ker__no">' + (si + 1) + '</span><div class="ker__body">' +
@@ -582,7 +598,7 @@ function Viz(){
         });
         ah += '</div></details>';
       }
-      ah += '</div>';
+      ah += '</details></div>';
       return ah;
     }
     var a = result.analysis, p = result.prob, paths = result.paths;
@@ -599,6 +615,7 @@ function Viz(){
     var h = '<div class="viz-card">';
     var insLead = voice.insightLead(result);
     if (insLead) h += '<p class="ker__lead">' + esc(insLead) + '</p>';
+    h += '<details class="viz-fold ker-fold"><summary>展开看它是怎么一步步推出来的</summary>';
     h += '<ol class="ker">';
 
     // 1 读懂
@@ -654,16 +671,17 @@ function Viz(){
     h += metric('一二名差距', gap + ' 点', gw.short);
     h += metric('命中规则', a.rules.length + ' 条', a.rules.length ? a.rules.map(function(r){ return r.id; }).slice(0, 3).join('、') : '无');
     h += '</div></details>';
+    h += '</details>';
 
     h += '</div>';
     return h;
   };
 
   /* ---------- 人生账本：1667 个账目 × 6 档城市 × 5 档生活标准 = 50,010 笔本地词库（含 667 笔网络与手机消费） ---------- */
-  function lifeRow(x, i, showProfile, showWhen){
+  function lifeRow(x, i, showProfile, showWhen, extra){
     var why = x.why || x.note || '';
     var p = Math.max(0, Math.min(100, Number(x.p) || 0));
-    return '<li class="life__row life-lv--' + x.lv + (x.rel ? ' is-rel' : '') + '">' +
+    return '<li class="life__row life-lv--' + x.lv + (x.rel ? ' is-rel' : '') + (extra ? ' is-extra' : '') + '">' +
       '<span class="life__no">' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</span>' +
       '<div class="life__main">' +
         '<div class="life__top">' +
@@ -767,8 +785,11 @@ function Viz(){
         (L.age ? '（按约 <b>' + esc(L.age) + '</b> 岁估）' : '') + '</span>' +
       '</div>';
     h += '<ol class="life__list">';
-    list.forEach(function(x, i){ h += lifeRow(x, i, false, true); });
+    list.forEach(function(x, i){ h += lifeRow(x, i, false, true, i >= 4); });
     h += '</ol>';
+    if (list.length > 4){
+      h += '<button type="button" class="life__morebtn" data-action="lifeShowMore">展开全部 ' + list.length + ' 笔</button>';
+    }
 
     /* 全词库翻阅：搜索 + 按阶段筛 + 分页，避免一次渲染上万行 */
     h += '<details class="life__all"><summary>翻全部 ' + esc(fmtInt(L.count)) + ' 笔词库 · 搜账目 / 按阶段看</summary>' +

@@ -105,7 +105,9 @@
     var idx = Math.max(0, Math.min((lastResult.paths || []).length - 1, chainFocus || 0));
     renderSimFocus();
     var sc = simScenarioFor(idx);
-    $('pane-scenario').innerHTML = sc ? viz.scenarioBoard(sc, lastResult, idx) : vizEmpty('情景分析未就绪');
+    var active = null;
+    if (sc && typeof scenTab === 'number' && scenTab >= 0 && scenTab < sc.scenarios.length) active = scenTab;
+    $('pane-scenario').innerHTML = sc ? viz.scenarioBoard(sc, lastResult, idx, active) : vizEmpty('情景分析未就绪');
     $('pane-chain').innerHTML = viz.chainTimeline(lastResult, idx, sc);
   }
 
